@@ -16,7 +16,7 @@
 
 	async function checkAgain() {
 		checking = true;
-		const result = await createApi(page.url.origin).health.get();
+		const result = await createApi(page.url.origin).internal.health.get();
 		health = result.data;
 		checking = false;
 	}

@@ -19,5 +19,5 @@ test('passes /api/auth requests to Better Auth', async () => {
 });
 
 test('answers 500, not ok, when the database binding is broken', async () => {
-	expect((await get('/api/health')).status).toBe(500);
+	expect((await get('/api/internal/health')).status).toBe(500);
 });

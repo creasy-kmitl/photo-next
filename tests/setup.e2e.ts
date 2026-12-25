@@ -29,7 +29,7 @@ test('reads D1 on the server, and again from the browser through Eden', async ({
 	await page.goto('/');
 	await expect(page.getByTestId('database')).toHaveText('อ่านจาก D1 ได้แล้ว');
 
-	const response = page.waitForResponse('**/api/health');
+	const response = page.waitForResponse('**/api/internal/health');
 	await page.getByRole('button', { name: 'เช็กอีกครั้ง' }).click();
 
 	expect(await (await response).json()).toEqual({
@@ -52,4 +52,10 @@ test('switches to English and remembers it', async ({ page }) => {
 
 test('serves Better Auth', async ({ request }) => {
 	expect(await (await request.get('/api/auth/ok')).json()).toEqual({ ok: true });
+});
+
+test('has no API docs page in production', async ({ request }) => {
+	for (const path of ['/api/openapi', '/api/openapi/json', '/api/openapi/login.json']) {
+		expect((await request.get(path)).status()).toBe(404);
+	}
 });

@@ -13,7 +13,7 @@ export default defineConfig({
 		{ command: 'bun tests/support/serve-fake-creasy.ts', url: fakeCreasy },
 		{
 			command: 'bun run build && bun run preview',
-			url: 'http://localhost:4173/api/health',
+			url: 'http://localhost:4173/api/internal/health',
 			env: {
 				GOOGLE_CLIENT_ID: 'google-client',
 				GOOGLE_CLIENT_SECRET: 'google-secret',

@@ -42,6 +42,7 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 
 - `alchemy.run.ts`: D1, R2 และ Worker ทั้งหมด
 - `src/lib/server/api/`: Elysia ที่ `/api` เรียกแบบมี type ผ่าน `createApi()` ใน `src/lib/api.ts`
+- `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด เปิดได้เฉพาะตอน `bun run dev`
 - `src/lib/server/auth.ts`: Better Auth ที่ `/api/auth`
 - `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
 - `messages/`: ข้อความไทยและอังกฤษ ภาษาหลักคือไทย

@@ -6,7 +6,7 @@
 	"font_reading": "ใช้กับข้อความยาวที่ต้องอ่านต่อเนื่อง",
 	"font_sample": "ช่างภาพเก็บภาพงานตั้งแต่เช้าจนค่ำ แล้วอัปโหลดรูปทั้งหมดขึ้นอัลบั้มเดียว ผู้ร่วมงานเปิดลิงก์เพื่อดูรูป เลือกรูปที่ชอบ และดาวน์โหลดเก็บไว้ได้ทันที",
 	"system_title": "สถานะระบบ",
-	"system_description": "เรียก /api/health ของ Elysia ผ่าน Eden",
+	"system_description": "เรียก /api/internal/health ของ Elysia ผ่าน Eden",
 	"system_database": "ฐานข้อมูล D1",
 	"system_storage": "ที่เก็บไฟล์ R2",
 	"system_ready": "พร้อมใช้งาน",

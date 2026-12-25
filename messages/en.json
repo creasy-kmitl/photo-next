@@ -6,7 +6,7 @@
 	"font_reading": "For longer text that people read through",
 	"font_sample": "The photographer covers the event from morning to night and uploads every photo to one album. Guests open the link, pick the photos they like and download them right away.",
 	"system_title": "System status",
-	"system_description": "Calls the Elysia route /api/health through Eden",
+	"system_description": "Calls the Elysia route /api/internal/health through Eden",
 	"system_database": "D1 database",
 	"system_storage": "R2 storage",
 	"system_ready": "Ready",
