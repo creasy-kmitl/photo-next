@@ -1,0 +1,1 @@
+# CreasyPhoto@NEXT
