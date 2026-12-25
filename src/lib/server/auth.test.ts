@@ -12,6 +12,7 @@ import {
 import { createAuth } from './auth';
 import { createDb } from './db';
 import { account, user } from './db/schema';
+import { promoteFirstSuperAdmin } from './super-admin';
 
 const site = 'http://localhost:5173';
 const page = `${site}/album/a?section=stage`;
@@ -202,6 +203,17 @@ test('does not make an unverified email super admin', async () => {
 	const { cookie } = await login({ ...people.ploy, email_verified: false });
 
 	expect((await session(cookie))?.user.role).toBe('user');
+});
+
+test('needs a verified email for super admin even when the address matches', async () => {
+	const db = createDb(d1.DB);
+	await addGoogleUser(people.ploy.email, false);
+	await promoteFirstSuperAdmin(db, 'u1', people.ploy.email);
+	expect((await users())[0]?.role).toBe('user');
+
+	await db.update(user).set({ emailVerified: true });
+	await promoteFirstSuperAdmin(db, 'u1', people.ploy.email);
+	expect((await users())[0]?.role).toBe('super_admin');
 });
 
 test('people cannot change their own role or suspension', async () => {
