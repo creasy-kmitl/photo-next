@@ -1,0 +1,15 @@
+@import '../../../src/routes/layout.css';
+@source '../../../src/lib/components';
+
+.dark {
+	color-scheme: dark;
+}
+@utility scroll-row {
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
+}
