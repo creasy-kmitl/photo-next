@@ -3,6 +3,7 @@
 	import { createApi } from '#lib/api.js';
 	import AccountLink from '#lib/components/account-link.svelte';
 	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
+	import Logo from '#lib/components/logo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
@@ -29,7 +30,7 @@
 <main class="mx-auto flex max-w-4xl flex-col gap-10 px-5 py-10 sm:py-16">
 	<header class="flex flex-col gap-6">
 		<div class="flex items-center justify-between gap-4">
-			<p class="font-semibold">CreasyPhoto NEXT</p>
+			<Logo />
 			<div class="flex items-center gap-3">
 				<LanguageSwitcher />
 				<AccountLink user={data.user} />

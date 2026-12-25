@@ -42,7 +42,9 @@ test('reads D1 on the server, and again from the browser through Eden', async ({
 
 test('switches to English and remembers it', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('button', { name: 'English' }).click();
+	await page.getByRole('button', { name: 'ภาษา ไทย' }).click();
+	await expect(page.getByRole('menuitemradio', { name: 'ไทย' })).toBeChecked();
+	await page.getByRole('menuitemradio', { name: 'English' }).click();
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	await page.reload();

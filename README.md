@@ -45,6 +45,7 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 - `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด เปิดได้เฉพาะตอน `bun run dev`
 - `src/lib/server/auth.ts`: Better Auth ที่ `/api/auth`
 - `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
+- `src/lib/components/logo.svelte`: โลโก้บนหน้าเว็บ ส่วน `brand/` เป็นไฟล์โลโก้สำหรับใช้นอกเว็บ
 - `messages/`: ข้อความไทยและอังกฤษ ภาษาหลักคือไทย
 - `src/routes/fonts.css`: สลับหน้าที่ของสองฟอนต์ได้ที่นี่
 - `src/routes/layout.css`: ธีมจาก shadcn-svelte preset `b38BnVzik`
