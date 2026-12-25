@@ -1,7 +1,7 @@
 // Writes the logo files to svg/ and the comparison page to index.html.
 // Run: node previews/logo/build.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { marks } from './marks.mjs';
+import { marks, OUTLINE_GRADIENT } from './marks.mjs';
 
 const here = (path) => new URL(path, import.meta.url);
 const word = JSON.parse(readFileSync(here('wordmark.json'), 'utf8'));
@@ -15,8 +15,10 @@ const STOPS = [
 	[0.77, '#00D5BE'],
 	[1, '#51A2FF']
 ];
-const gradient = (id) =>
-	`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="70" y1="230" x2="186" y2="26">${STOPS.map(([at, color]) => `<stop offset="${at}" stop-color="${color}"/>`).join('')}</linearGradient>`;
+const SOLID_GRADIENT = { x1: 70, y1: 230, x2: 186, y2: 26 };
+const isOutline = (name) => name.startsWith('outline');
+const gradient = (id, { x1, y1, x2, y2 }) =>
+	`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${STOPS.map(([at, color]) => `<stop offset="${at}" stop-color="${color}"/>`).join('')}</linearGradient>`;
 
 const WORD_SCALE = 1.7;
 const LOCKUP_WIDTH = Math.ceil(256 + 40 + word.width * WORD_SCALE);
@@ -28,7 +30,10 @@ function svg(name, { ink, mono = false, lockup = false, standalone = false, attr
 	const id = standalone ? 'front' : `front-${count++}`;
 	const paint = standalone ? 'spectrum' : 'spectrum-page';
 	const art = marks[name]({ ink, spectrum: mono ? ink : `url(#${paint})`, id, mono });
-	const defs = standalone && !mono ? `<defs>${gradient(paint)}</defs>` : '';
+	const defs =
+		standalone && !mono
+			? `<defs>${gradient(paint, isOutline(name) ? OUTLINE_GRADIENT : SOLID_GRADIENT)}</defs>`
+			: '';
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${lockup ? LOCKUP_WIDTH : 256} 256" role="img" aria-label="CreasyPhoto" ${attrs}>${defs}${art}${lockup ? wordmark(ink) : ''}</svg>`;
 }
 
@@ -51,31 +56,24 @@ for (const name of Object.keys(marks)) {
 
 const options = [
 	{
-		name: 'focus',
-		title: 'แบบ 1 กรอบโฟกัส',
-		idea: 'เอาวงเล็บ < > ของ Creasy มาหักเป็นมุมกรอบโฟกัสของกล้อง แล้วเก็บขีดสีรุ้งไว้เหมือนเดิม',
-		good: 'ดูเป็นพี่น้องกับ Creasy ที่สุด และไม่ซ้ำกับไอคอนรูปทั่วไป',
-		risk: 'คนที่ไม่รู้จัก Creasy อาจต้องมองสักครู่ถึงจะนึกถึงกล้อง'
+		name: 'outlineView',
+		title: 'แบบ 3.1 มีวิวในรูป',
+		idea: 'รูปสองใบซ้อนกันเป็นเส้นล้วน ใบหน้ามีเส้นภูเขา ใบหลังเป็นเส้นสีรุ้งเอียงเท่ากับขีดของ Creasy',
+		good: 'ดูออกทันทีว่าเป็นรูปถ่าย',
+		risk: 'เส้นเยอะกว่าแบบ 3.2 เล็กน้อย'
 	},
 	{
-		name: 'view',
-		title: 'แบบ 2 รูปวิว',
-		idea: 'กรอบรูปที่มีภูเขากับดวงอาทิตย์ ขีดสีรุ้งเป็นด้านที่โดนแดด',
-		good: 'เห็นแล้วรู้ทันทีว่าเกี่ยวกับรูป',
-		risk: 'คล้ายไอคอนรูปภาพที่แอปอื่นใช้กันเยอะ เลยจำยากกว่า'
-	},
-	{
-		name: 'album',
-		title: 'แบบ 3 รูปซ้อนกัน',
-		idea: 'รูปสองใบวางซ้อนกัน ใบหลังเอียงเท่ากับขีดของ Creasy',
-		good: 'สื่อถึงอัลบั้มที่มีหลายรูป และดูเป็นกันเองที่สุด',
-		risk: 'รายละเอียดเยอะกว่าแบบอื่น พอย่อเล็กมากจะเริ่มดูแน่น'
+		name: 'outline',
+		title: 'แบบ 3.2 รูปโพลารอยด์',
+		idea: 'ใบหน้ามีแค่เส้นเดียวคั่นขอบล่าง เหมือนรูปโพลารอยด์',
+		good: 'เรียบที่สุด และใกล้กับแบบ 3 เดิมที่สุด',
+		risk: 'ไม่มีภาพข้างใน บางคนอาจมองเป็นมือถือหรือสมุด'
 	}
 ];
 
 const header = (name, theme) => {
 	const ink = theme === 'dark' ? DARK : LIGHT;
-	return `<div class="site ${theme}"><div class="tab">${svg(name, { ink, attrs: 'width="16" height="16"' })}<span>CreasyPhoto</span></div><div class="bar">${svg(name, { ink, lockup: true, attrs: 'height="30"' })}<span class="login">เข้าสู่ระบบ</span></div></div>`;
+	return `<div class="site ${theme}"><div class="tab">${svg('outlineSmall', { ink, attrs: 'width="16" height="16"' })}<span>CreasyPhoto</span></div><div class="bar">${svg(name, { ink, lockup: true, attrs: 'height="30"' })}<span class="login">เข้าสู่ระบบ</span></div></div>`;
 };
 const section = ({ name, title, idea, good, risk }, index) => `
 <section>
@@ -91,7 +89,7 @@ const section = ({ name, title, idea, good, risk }, index) => `
 	</div>
 	<div class="real">${header(name, 'light')}${header(name, 'dark')}</div>
 	<div class="sizes light">
-		${[64, 32, 16].map((size) => `<figure>${svg(name, { ink: LIGHT, attrs: `width="${size}" height="${size}"` })}<figcaption>${size} px</figcaption></figure>`).join('')}
+		${[64, 32, 16].map((size) => `<figure>${svg(size <= 24 ? 'outlineSmall' : name, { ink: LIGHT, attrs: `width="${size}" height="${size}"` })}<figcaption>${size} px</figcaption></figure>`).join('')}
 		<figure>${svg(name, { ink: LIGHT, mono: true, attrs: 'width="64" height="64"' })}<figcaption>สีเดียว</figcaption></figure>
 	</div>
 </section>`;
@@ -100,8 +98,8 @@ const page = `<!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>โลโก้ CreasyPhoto 3 แบบ</title>
-<meta name="claude:search" content="Three logo options for the photo album site CreasyPhoto, in Thai. Each is shown large, in a site header, in a browser tab, at small sizes, in one colour, and on light and dark backgrounds, with its strength and its weak point.">
+<title>โลโก้ CreasyPhoto ลายเส้น</title>
+<meta name="claude:search" content="Two outline logo options, each two stacked prints, for the photo album site CreasyPhoto, in Thai. Each is shown large, in a site header, in a browser tab, at small sizes, in one colour, and on light and dark backgrounds, with its strength and its weak point.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
 <style>
@@ -132,10 +130,10 @@ figure{margin:0;display:grid;justify-items:center;gap:8px}figcaption{font-size:1
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${gradient('spectrum-page')}</defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${gradient('spectrum-page', OUTLINE_GRADIENT)}</defs></svg>
 <main>
-<h1>โลโก้ CreasyPhoto 3 แบบ</h1>
-<p>ทุกแบบใช้ขีดสีรุ้งจากโลโก้ &lt;/&gt; ของ Creasy ให้ดูเป็นเว็บในกลุ่มเดียวกัน แถบเว็บด้านล่างของแต่ละแบบเป็นภาพจำลอง</p>
+<h1>โลโก้ CreasyPhoto ลายเส้น</h1>
+<p>แบบ 3 รูปซ้อนกันที่เลือกไว้ วาดใหม่เป็นลายเส้น ต่างกันแค่ข้างในรูปใบหน้า ขนาดเล็กมากอย่างบนแท็บเบราว์เซอร์ใช้เส้นหนาขึ้นและตัดเส้นข้างในออกให้ยังดูชัด แถบเว็บเป็นภาพจำลอง</p>
 ${options.map(section).join('\n')}
 </main>
 </body>

@@ -13,6 +13,24 @@ export function bar(cx, cy, length, width, deg) {
 
 const p = (d, fill, extra = '') => `<path d="${d}" fill="${fill}"${extra}/>`;
 
+/** Rainbow direction for the outline marks, so the short line still shows every colour. */
+export const OUTLINE_GRADIENT = { x1: 186, y1: 206, x2: 128, y2: 22 };
+
+const line = (d, stroke, width) =>
+	`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+/** The print behind: an open outline that stops short of the front print. */
+function printBehind(end, height, width, tail, radius) {
+	const [sin, cos] = [Math.sin(15 * RAD), Math.cos(15 * RAD)];
+	const move = ([x, y], up, right) => [x + up * sin + right * cos, y - up * cos + right * sin];
+	const at = (up, right) => move(end, up, right).map(n).join(' ');
+	const arc = `A${radius} ${radius} 0 0 0 `;
+	return `M${at(0, 0)}L${at(height - radius, 0)}${arc}${at(height, -radius)}L${at(height, radius - width)}${arc}${at(height - radius, -width)}L${at(height - tail, -width)}`;
+}
+const FRONT =
+	'M46 84H134A16 16 0 0 1 150 100V216A16 16 0 0 1 134 232H46A16 16 0 0 1 30 216V100A16 16 0 0 1 46 84Z';
+const BEHIND = printBehind([183, 190], 142, 118, 28, 16);
+
 export const marks = {
 	// The Creasy "<" and ">" turned into the corners of a viewfinder.
 	focus: ({ ink, spectrum }) =>
@@ -38,5 +56,14 @@ export const marks = {
 			' fill-rule="evenodd"'
 		) +
 		(mono ? '' : p('M50 98H134V186H50Z', spectrum)) +
-		'</g>'
+		'</g>',
+	// The stacked prints as lines only.
+	outline: ({ ink, spectrum }) =>
+		line(BEHIND, spectrum, 20) + line(FRONT, ink, 20) + line('M34 180H146', ink, 20),
+	outlineView: ({ ink, spectrum }) =>
+		line(BEHIND, spectrum, 18) +
+		line(FRONT, ink, 18) +
+		line('M34 212L78 156L104 188L118 172L146 204', ink, 18),
+	// For 24 px and below: thicker lines and no inner line.
+	outlineSmall: ({ ink, spectrum }) => line(BEHIND, spectrum, 25) + line(FRONT, ink, 25)
 };
