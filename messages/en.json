@@ -24,6 +24,7 @@
 	"login_error_failed": "Login did not work. Try again or use another method.",
 	"login_error_passkey": "The passkey did not work. Try again or use another method.",
 	"account_title": "My account",
+	"account_email_unverified": "No verified email yet",
 	"account_logout": "Log out",
 	"account_suspended": "This account is suspended.",
 	"account_passkeys": "Passkeys",

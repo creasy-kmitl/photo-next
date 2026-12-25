@@ -73,3 +73,4 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 - `patches/` แก้ D1 `batch` ใน Alchemy รุ่น beta.88 ซึ่งพังเฉพาะตอนรันในเครื่อง เมื่ออัปเกรด Alchemy ให้ลองลบ patch ออก ถ้า `src/lib/server/db/index.test.ts` ยังผ่านก็ไม่ต้องใช้แล้ว
 - สถานะระงับและ role อ่านจาก D1 ทุก request จึงห้ามเปิด `session.cookieCache` ใน Better Auth
 - บัญชีที่อีเมลตรงกันจะรวมกันเฉพาะเมื่อยืนยันอีเมลแล้วทั้งสองฝั่ง จึงห้ามใส่ `trustedProviders`
+- บัญชี Creasy ที่ยังไม่ยืนยันอีเมล จะเก็บเป็นที่อยู่แทนใน `@unverified.invalid` ก่อนส่งอีเมลหรือแสดงอีเมล ให้เช็ก `emailVerified` เสมอ

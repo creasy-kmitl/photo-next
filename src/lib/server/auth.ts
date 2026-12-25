@@ -78,8 +78,12 @@ export function createAuth(env: Env, { creasy = false, event }: Options = {}) {
 									clientId: env.CREASY_CLIENT_ID,
 									clientSecret: env.CREASY_CLIENT_SECRET,
 									scopes: ['openid', 'profile', 'email'],
-									mapProfileToUser: ({ email }) =>
-										email && isPlaceholderEmail(email) ? { emailVerified: false } : {}
+									mapProfileToUser: ({ sub, email, emailVerified }) =>
+										emailVerified && email && !isPlaceholderEmail(email)
+											? {}
+											: // Emails are unique, so storing an unverified one would lock out its real
+												// owner. Show an address to people only when `emailVerified` is true.
+												{ email: `creasy-${sub}@unverified.invalid`, emailVerified: false }
 								}
 							]
 						: []

@@ -146,12 +146,35 @@ test('merges with a Google account when both emails are verified', async () => {
 	expect(await users()).toHaveLength(1);
 });
 
-test.each([
-	['Creasy', false, true],
-	['Google', true, false]
-])('does not merge when the %s email is unverified', async (_, creasyVerified, googleVerified) => {
-	await addGoogleUser(people.ploy.email, googleVerified);
-	const { to, cookie } = await login({ ...people.ploy, email_verified: creasyVerified });
+test('an unverified Creasy email gets its own account and leaves the address free', async () => {
+	const { to, cookie } = await login({ ...people.ploy, email_verified: false });
+	const first = (await session(cookie))!.user;
+	expect(to).toBe(page);
+	expect(first.emailVerified).toBe(false);
+	expect(first.email).not.toBe(people.ploy.email);
+
+	// The real owner arrives with the same address, verified.
+	const owner = await login({ ...people.ploy, sub: 'creasy-owner' });
+	const second = (await session(owner.cookie))!.user;
+	expect(second).toMatchObject({ email: people.ploy.email, emailVerified: true });
+	expect(second.id).not.toBe(first.id);
+
+	// The first person still gets back into their own account.
+	const again = await login({ ...people.ploy, email_verified: false });
+	expect((await session(again.cookie))?.user.id).toBe(first.id);
+});
+
+test('an unverified Creasy email never opens an existing Google account', async () => {
+	await addGoogleUser(people.ploy.email, true);
+	const { cookie } = await login({ ...people.ploy, email_verified: false });
+
+	expect((await session(cookie))?.user.id).not.toBe('u1');
+	expect(await users()).toHaveLength(2);
+});
+
+test('does not merge into an account whose own email is unverified', async () => {
+	await addGoogleUser(people.ploy.email, false);
+	const { to, cookie } = await login(people.ploy);
 
 	expect(new URL(to!).searchParams.get('error')).toBe('account_not_linked');
 	expect(await session(cookie)).toBeNull();

@@ -16,6 +16,9 @@
 		timeZone: 'Asia/Bangkok'
 	});
 
+	// The device shows this name when it asks which passkey to use.
+	const passkeyName = $derived(data.account.email ?? (data.account.name || m.account_title()));
+
 	async function run(change: () => Promise<{ error: unknown }>) {
 		waiting = true;
 		const { error } = await change();
@@ -33,9 +36,11 @@
 	<header class="flex items-start justify-between gap-4">
 		<div class="flex min-w-0 flex-col gap-1">
 			<h1 class="truncate text-2xl leading-snug font-semibold">
-				{data.account.name || data.account.email}
+				{data.account.name || m.account_title()}
 			</h1>
-			<p class="truncate text-muted-foreground">{data.account.email}</p>
+			<p class="truncate text-muted-foreground">
+				{data.account.email ?? m.account_email_unverified()}
+			</p>
 		</div>
 		<form method="POST" action="?/logout">
 			<Button type="submit" variant="outline">{m.account_logout()}</Button>
@@ -72,7 +77,10 @@
 			</div>
 		</Card.Content>
 		<Card.Footer>
-			<Button disabled={waiting} onclick={() => run(() => authClient.passkey.addPasskey())}>
+			<Button
+				disabled={waiting}
+				onclick={() => run(() => authClient.passkey.addPasskey({ name: passkeyName }))}
+			>
 				{m.account_passkey_add()}
 			</Button>
 		</Card.Footer>

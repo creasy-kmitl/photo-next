@@ -24,6 +24,7 @@
 	"login_error_failed": "เข้าสู่ระบบไม่สำเร็จ ลองใหม่หรือใช้วิธีอื่น",
 	"login_error_passkey": "ใช้ passkey ไม่สำเร็จ ลองใหม่หรือใช้วิธีอื่น",
 	"account_title": "บัญชีของฉัน",
+	"account_email_unverified": "ยังไม่มีอีเมลที่ยืนยันแล้ว",
 	"account_logout": "ออกจากระบบ",
 	"account_suspended": "บัญชีนี้ถูกระงับ",
 	"account_passkeys": "Passkey",

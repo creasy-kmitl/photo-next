@@ -10,7 +10,7 @@
 
 {#if user}
 	<Button href="/account" variant="outline" size="sm">
-		<span class="max-w-40 truncate">{user.name}</span>
+		<span class="max-w-40 truncate">{user.name || m.account_title()}</span>
 	</Button>
 {:else}
 	<Button href="/login?returnTo={returnTo}" size="sm">{m.login_title()}</Button>

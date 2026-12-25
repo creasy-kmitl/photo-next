@@ -4,11 +4,11 @@ import { requireUser } from '#lib/server/require-user.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
-	const { name, email, suspendedAt } = requireUser(event);
+	const { name, email, emailVerified, suspendedAt } = requireUser(event);
 	const auth = createAuth(event.platform!.env, { event });
 	const passkeys = await auth.api.listPasskeys({ headers: event.request.headers });
 	return {
-		account: { name, email, suspended: suspendedAt != null },
+		account: { name, email: emailVerified ? email : null, suspended: suspendedAt != null },
 		passkeys: passkeys.map(({ id, createdAt }) => ({ id, createdAt }))
 	};
 };

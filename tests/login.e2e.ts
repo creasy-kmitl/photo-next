@@ -86,6 +86,7 @@ test('a passkey added on the account page logs in and returns to page A', async 
 
 	await page.goto('/login?returnTo=/account');
 	await logInWithCreasy(page, 'unverified');
+	await expect(page.getByText('ยังไม่มีอีเมลที่ยืนยันแล้ว')).toBeVisible();
 	await page.getByRole('button', { name: 'เพิ่ม passkey' }).click();
 	await expect(page.getByText('เพิ่มเมื่อ')).toBeVisible();
 	await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
