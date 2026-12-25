@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { createApi } from '#lib/api.js';
+	import AccountLink from '#lib/components/account-link.svelte';
 	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -29,7 +30,10 @@
 	<header class="flex flex-col gap-6">
 		<div class="flex items-center justify-between gap-4">
 			<p class="font-semibold">CreasyPhoto NEXT</p>
-			<LanguageSwitcher />
+			<div class="flex items-center gap-3">
+				<LanguageSwitcher />
+				<AccountLink user={data.user} />
+			</div>
 		</div>
 		<h1 class="text-3xl leading-snug font-semibold text-balance sm:text-4xl sm:leading-snug">
 			{m.page_title()}

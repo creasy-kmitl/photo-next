@@ -1,14 +1,93 @@
+import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2';
+import { passkey } from '@better-auth/passkey';
+import type { RequestEvent } from '@sveltejs/kit';
 import { betterAuth } from 'better-auth';
+import { genericOAuth } from 'better-auth/plugins/generic-oauth';
+import { sveltekitCookies } from 'better-auth/svelte-kit';
+import { createDb } from './db';
+import * as schema from './db/schema';
+import { promoteFirstSuperAdmin } from './super-admin';
 
-type AuthEnv = Pick<App.Platform['env'], 'BETTER_AUTH_URL' | 'BETTER_AUTH_SECRET'>;
+type Env = App.Platform['env'];
 
-// No database or sign-in method yet: Better Auth refuses the Drizzle adapter until the
-// user, session, account and verification tables exist.
-export const createAuth = (env: AuthEnv) =>
-	betterAuth({
+type Options = {
+	/**
+	 * Load Creasy login. Better Auth fetches Creasy's settings each time it is created with
+	 * this on, so only turn it on to start or finish a Creasy login.
+	 */
+	creasy?: boolean;
+	/** Pass the event outside /api/auth, so that Better Auth can set cookies on the page. */
+	event?: RequestEvent;
+};
+
+/** Creasy accounts made through EasyDonate can have an address here, which receives no email. */
+const isPlaceholderEmail = (email: string) => email.toLowerCase().endsWith('@ezdn.invalid');
+
+export const loginProviders = (env: Env) => ({
+	google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+	creasy: Boolean(env.CREASY_CLIENT_ID && env.CREASY_CLIENT_SECRET)
+});
+
+export function createAuth(env: Env, { creasy = false, event }: Options = {}) {
+	const db = createDb(env.DB);
+	const enabled = loginProviders(env);
+
+	return betterAuth({
 		appName: 'CreasyPhoto',
 		baseURL: env.BETTER_AUTH_URL,
 		secret: env.BETTER_AUTH_SECRET,
-		// Rate limits count per visitor, and Cloudflare sets this header itself.
-		advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } }
+		database: drizzleAdapter(db, { provider: 'sqlite', schema }),
+		user: {
+			additionalFields: {
+				// `input: false` stops people from setting these on themselves.
+				role: { type: [...schema.roles], required: true, defaultValue: 'user', input: false },
+				suspendedAt: { type: 'date', required: false, input: false }
+			}
+		},
+		// Leave `session.cookieCache` off: role and suspension must come from D1 on every request.
+		account: {
+			encryptOAuthTokens: true
+			// Accounts with the same email merge only when both sides verified it. That is the
+			// default, and adding `trustedProviders` would turn it off.
+		},
+		socialProviders: enabled.google
+			? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
+			: {},
+		databaseHooks: {
+			session: {
+				create: { after: ({ userId }) => promoteFirstSuperAdmin(db, userId, env.SUPER_ADMIN_EMAIL) }
+			}
+		},
+		onAPIError: { errorURL: new URL('/login', env.BETTER_AUTH_URL).href },
+		advanced: {
+			// Better Auth turns this check off by itself when NODE_ENV is "test".
+			disableOriginCheck: false,
+			// Rate limits count per visitor, and Cloudflare sets this header itself.
+			ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] }
+		},
+		plugins: [
+			passkey({ rpName: 'CreasyPhoto' }),
+			genericOAuth({
+				config:
+					creasy && enabled.creasy
+						? [
+								{
+									providerId: 'creasy',
+									discoveryUrl: env.CREASY_DISCOVERY_URL,
+									requireIdTokenVerification: true,
+									clientId: env.CREASY_CLIENT_ID,
+									clientSecret: env.CREASY_CLIENT_SECRET,
+									scopes: ['openid', 'profile', 'email'],
+									mapProfileToUser: ({ email }) =>
+										email && isPlaceholderEmail(email) ? { emailVerified: false } : {}
+								}
+							]
+						: []
+			}),
+			// Must stay last.
+			sveltekitCookies(() => event as RequestEvent)
+		]
 	});
+}
+
+export type AuthUser = ReturnType<typeof createAuth>['$Infer']['Session']['user'];

@@ -1,8 +1,10 @@
 import type { Handle } from '@sveltejs/kit/hooks';
+import { sequence } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { createAuth } from '#lib/server/auth.js';
 
-export const handle: Handle = ({ event, resolve }) =>
+const language: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) =>
 		resolve(event, {
 			transformPageChunk: ({ html }) =>
@@ -11,3 +13,16 @@ export const handle: Handle = ({ event, resolve }) =>
 					.replace('%paraglide.dir%', getTextDirection(locale))
 		})
 	);
+
+const currentUser: Handle = async ({ event, resolve }) => {
+	event.locals.user = null;
+	// Better Auth reads the session itself in its own routes.
+	if (event.platform && !event.url.pathname.startsWith('/api/auth/')) {
+		const auth = createAuth(event.platform.env, { event });
+		const session = await auth.api.getSession({ headers: event.request.headers });
+		event.locals.user = session?.user ?? null;
+	}
+	return resolve(event);
+};
+
+export const handle = sequence(language, currentUser);

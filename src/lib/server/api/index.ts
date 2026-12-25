@@ -15,6 +15,10 @@ export const app = new Elysia({ prefix: '/api' })
 		},
 		() => checkHealth(getEnv())
 	)
-	.all('/auth/*', { parse: 'none' }, ({ request }) => createAuth(getEnv()).handler(request));
+	.all('/auth/*', { parse: 'none' }, ({ request }) =>
+		createAuth(getEnv(), {
+			creasy: new URL(request.url).pathname === '/api/auth/callback/creasy'
+		}).handler(request)
+	);
 
 export type Api = typeof app;

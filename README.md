@@ -1,6 +1,6 @@
 # CreasyPhoto@NEXT
 
-ตอนนี้มีแค่โครงโปรเจกต์ ยังไม่มีฟีเจอร์ และยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
+ตอนนี้มีโครงโปรเจกต์และระบบ login ยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
 
 ## เริ่มใช้งาน
 
@@ -8,7 +8,7 @@
 
 ```sh
 bun install
-bun run setup   # สร้าง .env พร้อม secret แบบสุ่ม (ไม่แสดงค่า และไม่เข้า git)
+bun run setup   # สร้าง .env หรือเติมค่าที่ขาด พร้อม secret แบบสุ่ม (ไม่แสดงค่า และไม่เข้า git)
 bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำลองในเครื่อง
 ```
 
@@ -23,6 +23,20 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 | `bun run db:generate` | สร้าง migration จาก `src/lib/server/db/schema.ts`                   |
 
 ก่อนรัน `test:e2e` ครั้งแรก ให้ลงเบราว์เซอร์ด้วย `PLAYWRIGHT_SKIP_BROWSER_GC=1 bunx playwright install chromium --only-shell` ตัวแปรข้างหน้ากันไม่ให้ Playwright ลบเบราว์เซอร์ของโปรเจกต์อื่นในเครื่อง
+
+## เปิดใช้ login
+
+ปุ่ม Google และ Creasy จะขึ้นเมื่อใส่ client ID และ secret ใน `.env` แล้วเปิด `bun run dev` ใหม่
+
+| วิธี     | สร้าง client ที่                                     | Redirect URI ในเครื่อง                             | ใส่ใน `.env`                                |
+| ------ | ------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| Google | Google Cloud Console, แบบ Web application         | `http://localhost:5173/api/auth/callback/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Creasy | Developer Dashboard ของ creasy.club, แยกจากแอปเดิม | `http://localhost:5173/api/auth/callback/creasy` | `CREASY_CLIENT_ID`, `CREASY_CLIENT_SECRET` |
+
+- `SUPER_ADMIN_EMAIL`: คนที่ login ด้วยอีเมลนี้และยืนยันอีเมลแล้วจะเป็น super admin ใช้ได้เฉพาะตอนที่ยังไม่มี super admin
+- Passkey เพิ่มได้ที่ `/account` หลัง login ด้วยวิธีอื่นแล้ว และผูกกับโดเมน ถ้าเปลี่ยนโดเมนต้องเพิ่มใหม่
+- หน้าที่ต้อง login ให้เรียก `requireUser(event)` ใน `load` แล้วจะพากลับหน้านั้นเอง
+- `/return-check/a` ใช้แทนหน้าอัลบั้มชั่วคราว ลบได้เมื่อมีหน้าอัลบั้มจริง
 
 ## อะไรอยู่ที่ไหน
 
@@ -40,4 +54,6 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 - `bun run dev` แยก `ALCHEMY_HOME` ไว้ในโปรเจกต์ จึงไม่แตะบัญชีที่ล็อกอินไว้ในเครื่อง
 - Alchemy v2 รับเฉพาะ migration ของ Drizzle v1 จึงใช้ Drizzle รุ่น RC ตารางประกาศด้วย `snakeCase.table()` แทน option `casing` เดิม
 - Workers ไม่ยอมให้สร้างโค้ดระหว่างรับ request จึงคอมไพล์ route ของ Elysia ตอน build (`aot` ใน `vite.config.ts`) โค้ดใน `src/lib/server/api/` จึง import `$app/server` ไม่ได้ ให้ใช้ `getEnv()`
-- Better Auth ยังไม่ต่อฐานข้อมูล เพราะต้องมีตาราง user, session, account และ verification ก่อน
+- `patches/` แก้ D1 `batch` ใน Alchemy รุ่น beta.88 ซึ่งพังเฉพาะตอนรันในเครื่อง เมื่ออัปเกรด Alchemy ให้ลองลบ patch ออก ถ้า `src/lib/server/db/index.test.ts` ยังผ่านก็ไม่ต้องใช้แล้ว
+- สถานะระงับและ role อ่านจาก D1 ทุก request จึงห้ามเปิด `session.cookieCache` ใน Better Auth
+- บัญชีที่อีเมลตรงกันจะรวมกันเฉพาะเมื่อยืนยันอีเมลแล้วทั้งสองฝั่ง จึงห้ามใส่ `trustedProviders`

@@ -3,9 +3,10 @@ import { withEnv } from '../env';
 import { app } from './index';
 
 const env = {
+	DB: {},
 	BETTER_AUTH_URL: 'http://localhost:5173',
 	BETTER_AUTH_SECRET: 'a-test-only-secret-that-is-long-enough'
-} as App.Platform['env'];
+} as unknown as App.Platform['env'];
 
 const get = (path: string) =>
 	withEnv(env, () => app.handle(new Request(`http://localhost:5173${path}`)));
