@@ -1,2 +1,5 @@
 [install]
 exact = true
+# Wait 7 days before using a new package version, so that a hijacked release has time to be caught.
+# To install an urgent fix sooner, add the package to minimumReleaseAgeExcludes.
+minimumReleaseAge = 604800

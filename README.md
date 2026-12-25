@@ -48,6 +48,21 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 - `src/routes/fonts.css`: สลับหน้าที่ของสองฟอนต์ได้ที่นี่
 - `src/routes/layout.css`: ธีมจาก shadcn-svelte preset `b38BnVzik`
 
+## ตรวจความปลอดภัย
+
+`.github/workflows/security.yml` รันใน pull request, บน `main` และทุกวันจันทร์
+
+| งาน          | ตรวจอะไร                                             | ผลเมื่อเจอ                            |
+| ------------ | ---------------------------------------------------- | ----------------------------------- |
+| Secrets      | รหัสลับที่หลุดในทุก commit (Gitleaks)                      | ไม่ผ่าน                               |
+| Code         | โค้ดเสี่ยง (Semgrep) และ `{@html}` ในไฟล์ Svelte         | ไม่ผ่านเมื่อเป็นระดับ `ERROR` นอกนั้นแค่แสดง |
+| Workflows    | ช่องโหว่ใน GitHub Actions (zizmor)                     | ไม่ผ่าน                               |
+| Dependencies | ช่องโหว่ที่ประกาศแล้วของแพ็กเกจใน `bun.lock` (OSV-Scanner) | แค่รายงานใน PR แต่รอบวันจันทร์จะไม่ผ่าน    |
+
+- Semgrep อ่านไฟล์ `.svelte` ได้ไม่ครบ ตรรกะที่สำคัญจึงควรอยู่ในไฟล์ `.ts`
+- Dependabot เสนออัปเดตแพ็กเกจและ Actions ทุกสัปดาห์ ยกเว้น Alchemy, Effect, Drizzle และ Elysia ที่ต้องอัปเกรดเอง
+- Bun จะไม่ติดตั้งเวอร์ชันที่เพิ่งออกไม่ถึง 7 วัน (`minimumReleaseAge` ใน `bunfig.toml`)
+
 ## ข้อควรรู้
 
 - ไม่มีคำสั่ง deploy โดยตั้งใจ จนกว่าจะเลือกบัญชี Cloudflare และโดเมน เมื่อถึงตอนนั้นให้ทบทวน `state` ใน `alchemy.run.ts` ด้วย
