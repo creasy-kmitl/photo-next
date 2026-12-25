@@ -42,6 +42,7 @@
 		"eslint-config-prettier": "10.2.0",
 		"eslint-plugin-svelte": "3.24.1",
 		"globals": "17.15.1",
+		"jose": "6.3.1",
 		"playwright": "1.66.1",
 		"prettier": "3.10.3",
 		"prettier-plugin-svelte": "4.2.0",
@@ -60,6 +61,7 @@
 	},
 	"dependencies": {
 		"@alchemy.run/cloudflare": "2.0.0-beta.88",
+		"@better-auth/passkey": "1.7.32",
 		"@better-svelte-email/components": "2.4.0",
 		"@better-svelte-email/server": "2.4.0",
 		"@effect/platform-bun": "4.2.2",
@@ -75,5 +77,8 @@
 		"exact-mirror": "1.2.8",
 		"openapi-types": "13.1.1",
 		"typebox": "1.4.12"
+	},
+	"patchedDependencies": {
+		"@alchemy.run/cloudflare-runtime@2.0.0-beta.88": "patches/@alchemy.run%2Fcloudflare-runtime@2.0.0-beta.88.patch"
 	}
 }
