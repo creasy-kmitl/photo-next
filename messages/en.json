@@ -1,0 +1,16 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"page_title": "The project base is ready",
+	"page_intro": "This page checks that the theme, fonts, API and database work together. Real pages will replace it.",
+	"font_interface": "For buttons, menus and headings",
+	"font_reading": "For longer text that people read through",
+	"font_sample": "The photographer covers the event from morning to night and uploads every photo to one album. Guests open the link, pick the photos they like and download them right away.",
+	"system_title": "System status",
+	"system_description": "Calls the Elysia route /api/health through Eden",
+	"system_database": "D1 database",
+	"system_storage": "R2 storage",
+	"system_ready": "Ready",
+	"system_failed": "The API call failed",
+	"system_check_again": "Check again",
+	"language": "Language"
+}

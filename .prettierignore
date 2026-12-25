@@ -1,0 +1,15 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Miscellaneous
+/static/
+
+# Installed or generated, not ours to format
+/.claude/
+/skills-lock.json
+/drizzle/
+/src/lib/paraglide/

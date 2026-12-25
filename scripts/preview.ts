@@ -1,0 +1,88 @@
+// Serves the production build in workerd, the Cloudflare Workers runtime, with a throwaway
+// local D1 and R2. Run `bun run build` first. Nothing here reaches Cloudflare.
+import { randomBytes } from 'node:crypto';
+import { globSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as NodeRuntime from '@effect/platform-node/NodeRuntime';
+import * as NodeServices from '@effect/platform-node/NodeServices';
+import { Credentials } from '@alchemy.run/cloudflare';
+import { layerRuntime, PlatformProxy, Runtime } from '@alchemy.run/cloudflare-runtime/core';
+import * as Assets from '@alchemy.run/cloudflare-runtime/core/bindings/assets/Assets';
+import * as D1 from '@alchemy.run/cloudflare-runtime/core/bindings/d1/D1';
+import * as R2 from '@alchemy.run/cloudflare-runtime/core/bindings/r2-bucket/R2Bucket';
+import * as Text from '@alchemy.run/cloudflare-runtime/core/bindings/Text';
+import * as WorkerProxy from '@alchemy.run/cloudflare-runtime/core/proxy/WorkerProxy';
+import {
+	readServerModulesFromDisk,
+	sortServerModules
+} from '@alchemy.run/frontend-frameworks/core';
+import type { D1Database } from '@cloudflare/workers-types';
+import * as Effect from 'effect/Effect';
+import * as FetchHttpClient from 'effect/http/FetchHttpClient';
+import * as Layer from 'effect/Layer';
+
+const port = 4173;
+const storage = { directory: mkdtempSync(join(tmpdir(), 'photo-next-preview-')) };
+const client = '.svelte-kit/cloudflare';
+
+process.on('exit', () => rmSync(storage.directory, { recursive: true, force: true }));
+const database = await PlatformProxy.getPlatformProxy<{ DB: D1Database }>({
+	bindings: [D1.local({ binding: 'DB' })],
+	persist: storage
+});
+for (const file of globSync('drizzle/*/migration.sql').sort()) {
+	for (const statement of readFileSync(file, 'utf8').split('--> statement-breakpoint')) {
+		await database.env.DB.prepare(statement).run();
+	}
+}
+await database.dispose();
+
+const preview = Effect.gen(function* () {
+	const runtime = yield* Runtime;
+	const proxy = yield* (yield* WorkerProxy.WorkerProxy).serve({ port, strictPort: true });
+	const modules = sortServerModules(
+		yield* readServerModulesFromDisk({ directory: 'dist/server', prefix: 'server' }),
+		'server/index.js'
+	);
+	const upstream = yield* runtime.start({
+		name: 'photo-next',
+		compatibilityDate: '2026-11-17',
+		compatibilityFlags: [],
+		bindings: [
+			Assets.local('ASSETS'),
+			D1.local({ binding: 'DB' }),
+			R2.local({ binding: 'FILES' }),
+			Text.local('NODE_ENV', 'production'),
+			Text.local('BETTER_AUTH_URL', `http://localhost:${port}`),
+			Text.local('BETTER_AUTH_SECRET', randomBytes(32).toString('base64url'))
+		],
+		modules: modules.map(({ name, content }) => ({
+			name,
+			type: 'ESModule' as const,
+			content: content.toString()
+		})),
+		assets: { directory: client, headers: readFileSync(`${client}/_headers`, 'utf8') },
+		logging: { verbose: true }
+	});
+	yield* proxy.set(upstream);
+	console.log(`Preview: ${proxy.url.href}`);
+	return yield* Effect.never;
+});
+
+const noCredentials = Layer.succeed(
+	Credentials,
+	Effect.die(
+		new Error('The preview must stay local, but something asked for Cloudflare credentials.')
+	)
+);
+
+NodeRuntime.runMain(
+	Effect.scoped(preview).pipe(
+		Effect.provide(
+			layerRuntime({ api: { accountId: 'local' }, storage }).pipe(
+				Layer.provideMerge(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer, noCredentials))
+			)
+		)
+	)
+);
