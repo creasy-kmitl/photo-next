@@ -33,7 +33,9 @@ html = html
 		() =>
 			`<script>window.samplePhotos=${JSON.stringify(photos)}</script><script type="module">${js
 				.replace(source, () => `window.samplePhotos[${source}]`)
-				.replaceAll('</script', '<\\/script')}</script></body>`
+				.replaceAll('</script', '<\\/script')
+				// Publishing refuses this character, which a library uses in a string.
+				.replaceAll('"\uFFFD"', 'String.fromCharCode(0xfffd)')}</script></body>`
 	);
 mkdirSync(new URL('single/', dist), { recursive: true });
 writeFileSync(new URL('single/index.html', dist), html);
