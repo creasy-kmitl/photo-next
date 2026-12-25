@@ -1,5 +1,7 @@
 import { Elysia, t } from 'elysia';
+import { listAlbums, listCategories } from '../albums';
 import { createAuth } from '../auth';
+import { createDb } from '../db';
 import { getEnv } from '../env';
 import { checkHealth } from '../health';
 import { problem } from './problem';
@@ -20,7 +22,7 @@ export const app = new Elysia({ prefix: '/api' })
 				200: t.Object(
 					{
 						status: t.Literal('ok', { description: 'Always `ok`. A problem answers 500 instead.' }),
-						database: t.String({ description: 'A line of text read from the database' }),
+						database: t.Literal('ok', { description: 'The database answered' }),
 						storage: t.Literal('ok', { description: 'The file storage answered' })
 					},
 					{ description: 'The database and the file storage both answered' }
@@ -29,6 +31,93 @@ export const app = new Elysia({ prefix: '/api' })
 			}
 		},
 		() => checkHealth(getEnv())
+	)
+	.get(
+		'/v1/albums',
+		{
+			detail: {
+				summary: 'List published albums',
+				description:
+					'Newest first, by the date of the event. Hidden and unlisted albums are never included, whoever asks. To get the next page, send `next` back as `after`.',
+				tags: ['Albums']
+			},
+			query: t.Object({
+				q: t.Optional(
+					t.String({
+						maxLength: 100,
+						description:
+							'Words to look for in the name, slug, category and tags. An album must match all of them.'
+					})
+				),
+				category: t.Optional(
+					t.String({ maxLength: 100, description: 'Slug of the category to show' })
+				),
+				after: t.Optional(
+					t.String({
+						maxLength: 100,
+						pattern: '^\\d{4}-\\d{2}-\\d{2}_.+$',
+						description: 'The `next` value of the page before this one'
+					})
+				),
+				limit: t.Optional(
+					t.Integer({ minimum: 1, maximum: 50, description: 'Albums per page, 12 if left out' })
+				)
+			}),
+			response: {
+				200: t.Object(
+					{
+						albums: t.Array(
+							t.Object({
+								slug: t.String({ description: 'Name in the URL, as in `/album/<slug>`' }),
+								name: t.String({ description: 'Name of the album' }),
+								date: t.Union([t.String(), t.Null()], {
+									description: 'Date of the event as YYYY-MM-DD, or null if it has none'
+								}),
+								photos: t.Integer({ description: 'How many photos are ready to view' }),
+								coverUrl: t.Union([t.String(), t.Null()], {
+									description: 'Address of the cover picture, or null if there is none yet'
+								})
+							}),
+							{ description: 'The albums on this page' }
+						),
+						next: t.Union([t.String(), t.Null()], {
+							description: 'Send this as `after` to get older albums. Null on the last page.'
+						})
+					},
+					{ description: 'One page of albums. Empty when nothing matches.' }
+				),
+				422: problem('A query value is too long or has the wrong form'),
+				500: problem('The database cannot be reached')
+			}
+		},
+		({ query }) => listAlbums(createDb(getEnv().DB), query)
+	)
+	.get(
+		'/v1/categories',
+		{
+			detail: {
+				summary: 'List categories',
+				description:
+					'In the order set by the admins. Leaves out categories that have no published album.',
+				tags: ['Albums']
+			},
+			response: {
+				200: t.Object(
+					{
+						categories: t.Array(
+							t.Object({
+								slug: t.String({ description: 'Send this as `category` when listing albums' }),
+								name: t.String({ description: 'Name of the category' })
+							}),
+							{ description: 'The categories' }
+						)
+					},
+					{ description: 'Every category with at least one published album' }
+				),
+				500: problem('The database cannot be reached')
+			}
+		},
+		async () => ({ categories: await listCategories(createDb(getEnv().DB)) })
 	)
 	// Better Auth describes its own routes. docs.ts shows them as a separate document.
 	.all('/auth/*', { parse: 'none', detail: { hide: true } }, ({ request }) =>

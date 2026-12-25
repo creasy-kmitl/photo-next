@@ -54,7 +54,10 @@ export const docs = new Elysia()
 					description: 'The API behind CreasyPhoto.',
 					version: '0.0.0'
 				},
-				tags: [{ name: 'System', description: 'Whether the service works' }]
+				tags: [
+					{ name: 'Albums', description: 'Albums that anyone can see' },
+					{ name: 'System', description: 'Whether the service works' }
+				]
 			},
 			scalar: {
 				// The page runs this script from a CDN, so pin it.

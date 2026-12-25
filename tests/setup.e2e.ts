@@ -1,15 +1,19 @@
 import { expect, test } from '@playwright/test';
 
-test('shows Thai first, with both fonts loaded', async ({ page }) => {
+test('shows Thai first', async ({ page }) => {
 	await page.goto('/');
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'th');
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('โครงโปรเจกต์พร้อมแล้ว');
-	await expect(page.getByTestId('font-interface')).toHaveCSS(
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('อัลบั้ม');
+});
+
+test('loads both fonts', async ({ page }) => {
+	await page.goto('/return-check/a');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
 		'font-family',
 		/^"IBM Plex Sans Thai",/
 	);
-	await expect(page.getByTestId('font-reading')).toHaveCSS(
+	await expect(page.getByText('ใช้แทนหน้าอัลบั้มชั่วคราว')).toHaveCSS(
 		'font-family',
 		/^"IBM Plex Sans Thai Looped",/
 	);
@@ -25,19 +29,12 @@ test('shows Thai first, with both fonts loaded', async ({ page }) => {
 	);
 });
 
-test('reads D1 on the server, and again from the browser through Eden', async ({ page }) => {
-	await page.goto('/');
-	await expect(page.getByTestId('database')).toHaveText('อ่านจาก D1 ได้แล้ว');
-
-	const response = page.waitForResponse('**/api/internal/health');
-	await page.getByRole('button', { name: 'เช็กอีกครั้ง' }).click();
-
-	expect(await (await response).json()).toEqual({
+test('reaches D1 and R2', async ({ request }) => {
+	expect(await (await request.get('/api/internal/health')).json()).toEqual({
 		status: 'ok',
-		database: 'อ่านจาก D1 ได้แล้ว',
+		database: 'ok',
 		storage: 'ok'
 	});
-	await expect(page.getByTestId('database')).toHaveText('อ่านจาก D1 ได้แล้ว');
 });
 
 test('switches to English and remembers it', async ({ page }) => {

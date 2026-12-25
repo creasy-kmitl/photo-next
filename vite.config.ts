@@ -4,9 +4,16 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
+import sirv from 'sirv';
 
 export default defineConfig({
 	plugins: [
+		// Pictures of the sample albums. Only the dev server has them, not the build.
+		{
+			name: 'sample-photos',
+			configureServer: ({ middlewares }) =>
+				void middlewares.use('/samples', sirv('samples/photos', { dev: true }))
+		},
 		tailwindcss(),
 		// Workers refuse to compile code during a request, so routes are compiled at build time.
 		{

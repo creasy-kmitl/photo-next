@@ -1,6 +1,6 @@
 # CreasyPhoto@NEXT
 
-ตอนนี้มีโครงโปรเจกต์และระบบ login ยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
+ตอนนี้มีหน้าแรกที่รวมอัลบั้มและระบบ login ยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
 
 ## เริ่มใช้งาน
 
@@ -10,17 +10,19 @@
 bun install
 bun run setup   # สร้าง .env หรือเติมค่าที่ขาด พร้อม secret แบบสุ่ม (ไม่แสดงค่า และไม่เข้า git)
 bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำลองในเครื่อง
+bun run samples # ใส่อัลบั้มตัวอย่าง ให้รันในอีกหน้าต่างหลังเปิด dev แล้ว
 ```
 
-| คำสั่ง                  | ทำอะไร                                                             |
-| --------------------- | ------------------------------------------------------------------ |
-| `bun run check`       | ตรวจ type                                                          |
-| `bun run lint`        | Prettier และ ESLint                                                |
-| `bun run test:unit`   | Vitest                                                             |
-| `bun run test:e2e`    | Playwright กับ production build บน workerd (runtime ของ Cloudflare) |
-| `bun run build`       | production build                                                   |
-| `bun run preview`     | เปิด build ล่าสุดบน workerd ที่ http://localhost:4173                   |
-| `bun run db:generate` | สร้าง migration จาก `src/lib/server/db/schema.ts`                   |
+| คำสั่ง                  | ทำอะไร                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------------------------- |
+| `bun run check`       | ตรวจ type                                                                                       |
+| `bun run lint`        | Prettier และ ESLint                                                                             |
+| `bun run test:unit`   | Vitest                                                                                          |
+| `bun run test:e2e`    | Playwright กับ production build บน workerd (runtime ของ Cloudflare)                              |
+| `bun run build`       | production build                                                                                |
+| `bun run preview`     | เปิด build ล่าสุดบน workerd ที่ http://localhost:4173 พร้อมอัลบั้มตัวอย่าง เติม `--empty` เพื่อดูเว็บที่ยังไม่มีอัลบั้ม |
+| `bun run samples`     | ใส่อัลบั้มตัวอย่างในฐานข้อมูลของ `bun run dev` เติม `--remove` เพื่อเอาออก                                 |
+| `bun run db:generate` | สร้าง migration จาก `src/lib/server/db/schema.ts`                                                |
 
 ก่อนรัน `test:e2e` ครั้งแรก ให้ลงเบราว์เซอร์ด้วย `PLAYWRIGHT_SKIP_BROWSER_GC=1 bunx playwright install chromium --only-shell` ตัวแปรข้างหน้ากันไม่ให้ Playwright ลบเบราว์เซอร์ของโปรเจกต์อื่นในเครื่อง
 
@@ -45,6 +47,8 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 - `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด เปิดได้เฉพาะตอน `bun run dev`
 - `src/lib/server/auth.ts`: Better Auth ที่ `/api/auth`
 - `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
+- `src/lib/server/albums.ts`: ดึงและค้นหาอัลบั้มสำหรับหน้ารวม ซึ่งมีเฉพาะอัลบั้มที่ publish
+- `samples/`: อัลบั้มและภาพวาดตัวอย่างสำหรับรันในเครื่องเท่านั้น ไม่อยู่ใน build
 - `src/lib/components/logo.svelte`: โลโก้บนหน้าเว็บ ส่วน `brand/` เป็นไฟล์โลโก้สำหรับใช้นอกเว็บ
 - `messages/`: ข้อความไทยและอังกฤษ ภาษาหลักคือไทย
 - `src/routes/fonts.css`: สลับหน้าที่ของสองฟอนต์ได้ที่นี่
@@ -73,6 +77,8 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 - Alchemy v2 รับเฉพาะ migration ของ Drizzle v1 จึงใช้ Drizzle รุ่น RC ตารางประกาศด้วย `snakeCase.table()` แทน option `casing` เดิม
 - Workers ไม่ยอมให้สร้างโค้ดระหว่างรับ request จึงคอมไพล์ route ของ Elysia ตอน build (`aot` ใน `vite.config.ts`) โค้ดใน `src/lib/server/api/` จึง import `$app/server` ไม่ได้ ให้ใช้ `getEnv()`
 - `patches/` แก้ D1 `batch` ใน Alchemy รุ่น beta.88 ซึ่งพังเฉพาะตอนรันในเครื่อง เมื่ออัปเกรด Alchemy ให้ลองลบ patch ออก ถ้า `src/lib/server/db/index.test.ts` ยังผ่านก็ไม่ต้องใช้แล้ว
+- D1 จำกัด pattern ของ `LIKE` ไว้ที่ 50 bytes หรือราว 16 ตัวอักษรไทย การค้นหาจึงใช้ `instr`
+- การ์ดอัลบั้มลิงก์ไป `/album/<slug>` ซึ่งยังไม่มีหน้านั้น จึงขึ้น 404 ไปก่อน
 - สถานะระงับและ role อ่านจาก D1 ทุก request จึงห้ามเปิด `session.cookieCache` ใน Better Auth
 - บัญชีที่อีเมลตรงกันจะรวมกันเฉพาะเมื่อยืนยันอีเมลแล้วทั้งสองฝั่ง จึงห้ามใส่ `trustedProviders`
 - บัญชี Creasy ที่ยังไม่ยืนยันอีเมล จะเก็บเป็นที่อยู่แทนใน `@unverified.invalid` ก่อนส่งอีเมลหรือแสดงอีเมล ให้เช็ก `emailVerified` เสมอ

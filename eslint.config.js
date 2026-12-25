@@ -40,6 +40,12 @@ export default defineConfig(
 	{
 		// Copied in by the shadcn-svelte CLI. A button takes any URL, so it cannot call resolve().
 		files: ['src/lib/components/ui/**'],
-		rules: { 'svelte/no-navigation-without-resolve': 'off' }
+		// ESLint cannot read types that come from another .svelte file. `bun run check` can.
+		rules: {
+			'svelte/no-navigation-without-resolve': 'off',
+			'@typescript-eslint/no-unsafe-argument': 'off',
+			'@typescript-eslint/no-unsafe-assignment': 'off',
+			'@typescript-eslint/no-unsafe-call': 'off'
+		}
 	}
 );

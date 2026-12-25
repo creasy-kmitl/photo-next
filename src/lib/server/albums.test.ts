@@ -1,0 +1,124 @@
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { openLocalD1 } from '../../../scripts/local-d1';
+import { listAlbums, listCategories } from './albums';
+import { createDb } from './db';
+import * as schema from './db/schema';
+
+let d1: Awaited<ReturnType<typeof openLocalD1>>;
+let db: ReturnType<typeof createDb>;
+
+const album = (id: string, values: Partial<typeof schema.album.$inferInsert> = {}) => ({
+	id,
+	slug: id,
+	name: id,
+	visibility: 'publish' as const,
+	storageConnectionId: 'storage',
+	createdBy: 'owner',
+	...values
+});
+
+beforeAll(async () => {
+	d1 = await openLocalD1();
+	db = createDb(d1.DB);
+	await db.insert(schema.user).values({ id: 'owner', name: 'Owner', email: 'owner@example.com' });
+	await db
+		.insert(schema.storageConnection)
+		.values({ id: 'storage', userId: 'owner', provider: 'test', accountId: 'test' });
+	await db.insert(schema.category).values([
+		{ id: 'sport', slug: 'sport', name: 'กีฬา', position: 2 },
+		{ id: 'concert', slug: 'concert', name: 'คอนเสิร์ต', position: 1 },
+		{ id: 'secret', slug: 'secret', name: 'ลับ', position: 0 }
+	]);
+	await db.insert(schema.tag).values({ id: 'night', slug: 'night', name: 'กลางคืน' });
+	await db.insert(schema.album).values([
+		album('sports-day', { name: 'กีฬาสี', eventDate: '2026-12-05', categoryId: 'sport' }),
+		album('freshy', { name: 'Freshy Night', eventDate: '2026-09-12', categoryId: 'concert' }),
+		// Made at 01:00 on 1 October in Thailand, which is still September in UTC.
+		album('undated', { name: 'No date', createdAt: new Date('2026-09-30T18:00:00Z') }),
+		album('same-day', { name: '100% fun_night', eventDate: '2026-09-12' }),
+		album('hidden', { eventDate: '2026-12-31', visibility: 'hide', categoryId: 'secret' }),
+		album('unlisted', { eventDate: '2026-12-30', visibility: 'unlist', categoryId: 'secret' })
+	]);
+	await db.insert(schema.albumTag).values([
+		{ albumId: 'freshy', tagId: 'night' },
+		{ albumId: 'hidden', tagId: 'night' }
+	]);
+	const takenAt = new Date();
+	const photos = (['ready', 'ready', 'uploading', 'deleting'] as const).map((status, index) => ({
+		id: `photo-${index}`,
+		status,
+		storageConnectionId: 'storage',
+		uploadedBy: 'owner',
+		fileName: 'photo.jpg',
+		mimeType: 'image/jpeg',
+		size: 1,
+		checksum: `${index}`,
+		takenAt
+	}));
+	await db.insert(schema.photo).values(photos);
+	await db.insert(schema.albumPhoto).values(
+		photos.map(({ id, checksum }) => ({
+			albumId: 'freshy',
+			photoId: id,
+			checksum,
+			takenAt,
+			addedBy: 'owner'
+		}))
+	);
+}, 30_000);
+afterAll(() => d1.close());
+
+const slugs = async (filter: Parameters<typeof listAlbums>[1] = {}) =>
+	(await listAlbums(db, filter)).albums.map(({ slug }) => slug);
+
+test('lists published albums, newest first', async () => {
+	expect(await slugs()).toEqual(['sports-day', 'undated', 'same-day', 'freshy']);
+});
+
+test('never finds hidden or unlisted albums', async () => {
+	expect(await slugs({ q: 'hidden' })).toEqual([]);
+	expect(await slugs({ q: 'unlisted' })).toEqual([]);
+	expect(await slugs({ category: 'secret' })).toEqual([]);
+	expect(await slugs({ q: 'กลางคืน' })).toEqual(['freshy']);
+});
+
+test('searches the name, slug, category and tags, and needs every word', async () => {
+	expect(await slugs({ q: 'FRESHY กลางคืน' })).toEqual(['freshy']);
+	expect(await slugs({ q: 'คอนเสิร์ต' })).toEqual(['freshy']);
+	expect(await slugs({ q: 'sports-day' })).toEqual(['sports-day']);
+	expect(await slugs({ q: 'freshy กีฬาสี' })).toEqual([]);
+	expect(await slugs({ q: 'night', category: 'concert' })).toEqual(['freshy']);
+});
+
+test('takes % and _ as plain letters, and long Thai words', async () => {
+	expect(await slugs({ q: '100%' })).toEqual(['same-day']);
+	expect(await slugs({ q: 'n_n' })).toEqual(['same-day']);
+	expect(await slugs({ q: 'ก'.repeat(100) })).toEqual([]);
+	expect(await slugs({ q: 'n '.repeat(50) })).toEqual(['undated', 'same-day', 'freshy']);
+});
+
+test('pages through every album once', async () => {
+	const seen: string[] = [];
+	let after: string | undefined;
+	do {
+		const { albums, next } = await listAlbums(db, { limit: 1, after });
+		seen.push(...albums.map(({ slug }) => slug));
+		after = next ?? undefined;
+	} while (after && seen.length < 10);
+
+	expect(seen).toEqual(await slugs());
+});
+
+test('counts only photos that are ready', async () => {
+	const { albums } = await listAlbums(db, { q: 'freshy' });
+	expect(albums).toEqual([
+		{ slug: 'freshy', name: 'Freshy Night', date: '2026-09-12', photos: 2, coverUrl: null }
+	]);
+});
+
+test('lists categories in order, without those that have nothing to show', async () => {
+	expect(await listCategories(db)).toEqual([
+		{ slug: 'concert', name: 'คอนเสิร์ต' },
+		{ slug: 'sport', name: 'กีฬา' }
+	]);
+});
