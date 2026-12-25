@@ -19,7 +19,6 @@ const messages = {
 		seeLess: 'ย่อ',
 		previous: 'ก่อนหน้า',
 		next: 'ถัดไป',
-		story: 'รูปเดินทางจากช่างภาพสองคน ผ่านคนดูแลห้องเซิร์ฟเวอร์และวัยรุ่นเขียนเว็บ ไปถึงอัลบั้ม',
 		footer: 'ดูและดาวน์โหลดรูปได้โดยไม่ต้องเข้าสู่ระบบ',
 		sample: 'อัลบั้มและรูปในหน้านี้เป็นตัวอย่าง',
 		photos: (n: string) => `${n} รูป`,
@@ -43,8 +42,6 @@ const messages = {
 		seeLess: 'Show less',
 		previous: 'Previous',
 		next: 'Next',
-		story:
-			'Photos travel from two photographers, past a server room keeper and a young web coder, into an album',
 		footer: 'View and download photos without logging in',
 		sample: 'Albums and pictures here are samples',
 		photos: (n: string) => `${n} photos`,
