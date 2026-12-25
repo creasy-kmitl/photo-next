@@ -59,6 +59,7 @@ bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำ�
 | Workflows    | ช่องโหว่ใน GitHub Actions (zizmor)                     | ไม่ผ่าน                               |
 | Dependencies | ช่องโหว่ที่ประกาศแล้วของแพ็กเกจใน `bun.lock` (OSV-Scanner) | แค่รายงานใน PR แต่รอบวันจันทร์จะไม่ผ่าน    |
 
+- ช่องโหว่ที่พักการเตือนไว้ พร้อมเหตุผลและวันหมดอายุ อยู่ใน `osv-scanner.toml`
 - Semgrep อ่านไฟล์ `.svelte` ได้ไม่ครบ ตรรกะที่สำคัญจึงควรอยู่ในไฟล์ `.ts`
 - Dependabot เสนออัปเดตแพ็กเกจและ Actions ทุกสัปดาห์ ยกเว้น Alchemy, Effect, Drizzle และ Elysia ที่ต้องอัปเกรดเอง
 - Bun จะไม่ติดตั้งเวอร์ชันที่เพิ่งออกไม่ถึง 7 วัน (`minimumReleaseAge` ใน `bunfig.toml`)

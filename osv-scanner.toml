@@ -1,0 +1,35 @@
+# Known vulnerabilities that OSV-Scanner stays quiet about until the date given. New ones still show.
+#
+# domutils 3.2.2 comes in through @better-svelte-email/server. The fix is in 4.1.0, which the HTML
+# parser it uses does not accept yet. The problems need huge or deeply nested HTML, and we only
+# give it emails that we wrote ourselves.
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+effectiveUntil = 2027-04-01
+reason = "domutils 3.2.2: no usable fix yet, and it only reads our own emails"
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+effectiveUntil = 2027-04-01
+reason = "domutils 3.2.2: no usable fix yet, and it only reads our own emails"
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+effectiveUntil = 2027-04-01
+reason = "domutils 3.2.2: no usable fix yet, and it only reads our own emails"
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+effectiveUntil = 2027-04-01
+reason = "domutils 3.2.2: no usable fix yet, and it only reads our own emails"
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+effectiveUntil = 2027-04-01
+reason = "domutils 3.2.2: no usable fix yet, and it only reads our own emails"
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+effectiveUntil = 2027-04-01
+reason = "domutils 3.2.2: no usable fix yet, and it only reads our own emails"
