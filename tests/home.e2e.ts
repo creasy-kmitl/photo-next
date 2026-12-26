@@ -160,6 +160,12 @@ test('keeps what is typed right after a click, before the page starts to change'
 	await expect(search(page)).toHaveValue('');
 });
 
+/** Playwright scrolls the page to reach something in a bar that is still sliding in. */
+const barToRest = (page: Page) =>
+	expect
+		.poll(async () => (await page.getByRole('banner').locator('[data-top-bar]').boundingBox())?.y)
+		.toBe(0);
+
 for (const viewport of [
 	{ width: 1280, height: 800 },
 	{ width: 390, height: 844 }
@@ -183,12 +189,14 @@ for (const viewport of [
 		await scrollBy(-100);
 		await expect(header.getByRole('link').first()).toBeInViewport();
 		await expect(categories).toBeInViewport();
+		await barToRest(page);
 
 		// A choice in the bar shows the start of the new list, right below the bar.
 		const listTop = () => cards(page).first().boundingBox();
 		await categories.getByRole('link', { name: 'ประเพณี' }).click();
 		await expect(page).toHaveURL('/?category=culture');
 		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(120);
+		await barToRest(page);
 
 		const inBar = header.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
 		await inBar.pressSequentially('ลอย', { delay: 60 });
@@ -205,6 +213,36 @@ for (const viewport of [
 		await expect(search(page)).toHaveValue('ลอยก');
 	});
 }
+
+test('a list that takes long after a choice in the bar still starts right below it', async ({
+	page
+}) => {
+	await page.goto('/');
+	await page.mouse.move(200, 500);
+	await page.mouse.wheel(0, 1000);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(1000);
+	await page.mouse.wheel(0, -100);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+	await barToRest(page);
+
+	// Long enough for the loading picture, which hides the old list.
+	await page.route('**/__data.json*', async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 900));
+		await route.continue();
+	});
+	const listTop = async () => Math.round((await cards(page).first().boundingBox())!.y);
+	await page.getByRole('link', { name: 'ประเพณี' }).click();
+	await expect(page.getByRole('main').getByText('กำลังโหลด')).toBeVisible();
+	await expect(page).toHaveURL('/?category=culture');
+	await expect.poll(listTop).toBe(120);
+	await barToRest(page);
+
+	const inBar = page.getByRole('banner').getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
+	await inBar.fill('ลอย');
+	await expect(cards(page)).toHaveCount(1);
+	await expect.poll(listTop).toBe(120);
+	await expect(inBar).toBeFocused();
+});
 
 test('keeps the bar in sight for the keyboard and for less motion', async ({ page }) => {
 	const logo = page.getByRole('banner').getByRole('link').first();
