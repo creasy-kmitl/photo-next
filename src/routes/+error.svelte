@@ -68,21 +68,20 @@
 					</InputGroup.Addon>
 				</InputGroup.Root>
 			</form>
-		{/if}
-		<!-- Equal columns, so that two buttons are as wide as the longer one. -->
-		<div class="grid auto-cols-fr grid-flow-col gap-3">
-			{#if !notFound}
+		{:else}
+			<!-- Equal columns, so that both buttons are as wide as the longer one. -->
+			<div class="grid auto-cols-fr grid-flow-col gap-3">
 				<!-- A full page load, because the app itself may be what failed. -->
 				<Button href={page.url.pathname + page.url.search} size="lg" data-sveltekit-reload>
 					<RotateCwIcon data-icon="inline-start" />
 					{m.error_retry()}
 				</Button>
-			{/if}
-			<Button href={resolve('/')} variant="outline" size="lg">
-				<HouseIcon data-icon="inline-start" />
-				{m.page_home()}
-			</Button>
-		</div>
+				<Button href={resolve('/')} variant="outline" size="lg">
+					<HouseIcon data-icon="inline-start" />
+					{m.page_home()}
+				</Button>
+			</div>
+		{/if}
 	</main>
 	<SiteFooter {user} />
 </div>

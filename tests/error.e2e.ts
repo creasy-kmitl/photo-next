@@ -12,9 +12,7 @@ test('says the same about a missing page, a missing album and a hidden album', a
 	expect(new Set(texts).size).toBe(1);
 	await expect(page).toHaveTitle('ไม่พบหน้านี้ · CreasyPhoto NEXT');
 	await expect(page.getByRole('link', { name: 'ลองใหม่' })).toBeHidden();
-
-	await page.getByRole('link', { name: 'กลับหน้าแรก' }).click();
-	await expect(page).toHaveURL('/');
+	await expect(page.getByRole('link', { name: 'กลับหน้าแรก' })).toBeHidden();
 });
 
 test('shows the missing page in English', async ({ page }) => {
