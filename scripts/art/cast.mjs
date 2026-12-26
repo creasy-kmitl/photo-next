@@ -63,6 +63,10 @@ const smile = (y = 27) =>
 		[0.75, 0.15, 25]
 	);
 const grin = (y = 28) => S(`M-9 ${y}L-3 ${y + 5}L3 ${y + 5}L9 ${y}`, C.ink, 3.4);
+const gasp = (y = 34) => F(E(0, y, 5, 6, 8), [0.45, 0.12, 25]);
+const frown = (y = 35) => S(`M-9 ${y}L-3 ${y - 5}L3 ${y - 5}L9 ${y}`, C.ink, 3.4);
+const worriedBrows = (x, y, col) =>
+	S(`M${-x - 9} ${y + 2}L${-x + 7} ${y - 4}M${x + 9} ${y + 2}L${x - 7} ${y - 4}`, col, 4);
 const face = (skin, eyes, mouth) =>
 	P(E(-58, 8, 10, 12, 7), skin) +
 	P(E(58, 8, 10, 12, 7), skin) +
@@ -234,6 +238,28 @@ export const photo = (s = 1, r = 0, kind = 0) =>
 							[25, 16]
 						],
 						C.coral
+					),
+				// A print that came out dark, with a streak where light got in.
+				F(R(-26, -28, 52, 44), [0.36, 0.02, 280]) +
+					F(
+						[
+							[8, -28],
+							[20, -28],
+							[2, 16],
+							[-16, 16]
+						],
+						C.coral,
+						0.55
+					) +
+					F(
+						[
+							[14, -28],
+							[19, -28],
+							[1, 16],
+							[-7, 16]
+						],
+						C.butter,
+						0.7
 					)
 			][kind],
 		r
@@ -288,7 +314,7 @@ const TORSO = [
 ];
 const shadow = (w) => F(E(0, 0, w, w * 0.13, 14), '#15131c', 0.18);
 
-export function eventPhotographer() {
+export function eventPhotographer({ spoiled = false } = {}) {
 	const hair = C.hairB;
 	const back = P(
 		[
@@ -330,8 +356,11 @@ export function eventPhotographer() {
 	);
 	const head =
 		back +
-		face(C.skin3, eye(-23, 4) + wink(23, 5), smile()) +
+		(spoiled
+			? face(C.skin3, eye(-23, 6) + eye(23, 6), frown())
+			: face(C.skin3, eye(-23, 4) + wink(23, 5), smile())) +
 		fringe +
+		(spoiled ? worriedBrows(23, -12, hair) : '') +
 		P(
 			[
 				[34, -62],
@@ -346,7 +375,7 @@ export function eventPhotographer() {
 		shadow(70) +
 		legs(C.sand, C.coral) +
 		P(limb(-37, -132, -52, -100, 15, 13), C.coral) +
-		P(limb(37, -132, 52, -100, 15, 13), C.coral) +
+		P(spoiled ? limb(37, -132, 74, -116, 15, 13) : limb(37, -132, 52, -100, 15, 13), C.coral) +
 		P(TORSO, C.coral, { s: 24 }) +
 		P(
 			[
@@ -378,9 +407,11 @@ export function eventPhotographer() {
 		S('M-22 -149L-30 -124M22 -149L30 -124', C.lime, 5) +
 		T(0, -108, 0.98, camera(1, true)) +
 		P(limb(-53, -100, -36, -96, 13, 11), C.coral) +
-		P(limb(53, -100, 36, -96, 13, 11), C.coral) +
+		(spoiled
+			? P(limb(74, -116, 88, -142, 13, 11), C.coral) + T(98, -192, 1.1, photo(1, 8, 3))
+			: P(limb(53, -100, 36, -96, 13, 11), C.coral)) +
 		hand(-34, -99, C.skin3) +
-		hand(34, -99, C.skin3)
+		(spoiled ? hand(90, -154, C.skin3) : hand(34, -99, C.skin3))
 	);
 }
 
@@ -412,7 +443,7 @@ export function networkKeeper({ unplugged = false } = {}) {
 		C.hairK,
 		4
 	);
-	const mouth = unplugged ? F(E(0, 34, 5, 6, 8), [0.45, 0.12, 25]) : grin(30);
+	const mouth = unplugged ? gasp() : grin(30);
 	const head =
 		face(C.skin2, eye(-22, 3) + eye(22, 3), mouth) +
 		fringe +
@@ -518,7 +549,7 @@ export function networkKeeper({ unplugged = false } = {}) {
 	);
 }
 
-export function webCoder() {
+export function webCoder({ alarmed = false } = {}) {
 	const hair = P(
 		[
 			[-62, 8],
@@ -552,7 +583,11 @@ export function webCoder() {
 		S('M-66 0L-64 -44L-40 -74L0 -86L40 -74L64 -44L66 0', C.ink, 9) +
 		P(RR(-79, -14, 23, 42, 7), C.lime, { s: 14 }) +
 		P(RR(56, -14, 23, 42, 7), C.lime, { s: 14 });
-	const head = face(C.skin, eye(-22, 6) + eye(22, 6), grin(28)) + hair + cans;
+	const head =
+		face(C.skin, eye(-22, 6) + eye(22, 6), alarmed ? gasp(33) : grin(28)) +
+		hair +
+		(alarmed ? worriedBrows(22, -14, C.hairB) : '') +
+		cans;
 	const hood = [0.56, 0.12, 305];
 	// seated behind the desk: the desk edge is y = 0
 	return (
@@ -582,17 +617,26 @@ export function webCoder() {
 		) +
 		S('M-13 -50L-14 -28M13 -50L14 -28', C.white, 4) +
 		T(0, -118, 1, head) +
-		P(limb(-55, -36, -68, -6, 16, 13), hood) +
-		P(limb(55, -36, 68, -6, 16, 13), hood)
+		(alarmed
+			? P(limb(-50, -42, -88, -40, 16, 13), hood) +
+				P(limb(50, -42, 88, -40, 16, 13), hood) +
+				P(limb(-88, -40, -72, -76, 13, 11), hood) +
+				P(limb(88, -40, 72, -76, 13, 11), hood) +
+				hand(-60, -88, C.skin, 12) +
+				hand(60, -88, C.skin, 12)
+			: P(limb(-55, -36, -68, -6, 16, 13), hood) + P(limb(55, -36, 68, -6, 16, 13), hood))
 	);
 }
-export const laptop = (s = 1) =>
+export const laptop = (s = 1, broken = false) =>
 	T(
 		0,
 		0,
 		s,
 		P(RR(-62, -80, 124, 80, 6), [0.82, 0.012, 265], { s: 34, z: 0.3, k: 0.16 }) +
 			S('M-13 -52L-25 -40L-13 -28M13 -52L25 -40L13 -28M5 -56L-5 -24', C.limeD, 6) +
+			(broken
+				? S('M62 -62L44 -58L50 -46L34 -40L40 -28M44 -58L36 -68M50 -46L60 -40', C.ink, 3)
+				: '') +
 			P(
 				[
 					[-74, 0],
@@ -671,7 +715,7 @@ function wheel(x, y, r) {
 		P(E(x, y, 9, 9, 8), C.grey, { s: 9 })
 	);
 }
-export function bigBikeRider() {
+export function bigBikeRider({ lost = false } = {}) {
 	const red = [0.62, 0.19, 28],
 		jac = [0.36, 0.025, 270];
 	const bikeBack =
@@ -854,6 +898,7 @@ export function bigBikeRider() {
 		eye(47, -5) +
 		cheek(-12, 10) +
 		cheek(64, 9) +
+		(lost ? S('M-3 -19L13 -24M56 -19L41 -24', C.hairK, 4) : '') +
 		P(
 			[
 				[-44, -30],

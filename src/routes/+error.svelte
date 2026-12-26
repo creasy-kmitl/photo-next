@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import unplugged from '#lib/assets/unplugged.svg';
+	import brokenLaptop from '#lib/assets/broken-laptop.svg';
+	import wrongTurn from '#lib/assets/wrong-turn.svg';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -28,7 +29,9 @@
 	<main class="flex flex-1 flex-col pt-2 pb-16">
 		<Empty.Root class="px-0">
 			<Empty.Header>
-				<Empty.Media><img src={unplugged} alt="" class="h-44 w-auto" /></Empty.Media>
+				<Empty.Media>
+					<img src={notFound ? wrongTurn : brokenLaptop} alt="" class="h-48 w-auto" />
+				</Empty.Media>
 				<p class="text-muted-foreground">{error.status}</p>
 				<h1><Empty.Title class="text-xl">{title}</Empty.Title></h1>
 				<Empty.Description>
