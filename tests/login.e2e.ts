@@ -21,6 +21,25 @@ test('Creasy login from page A returns to page A', async ({ page }) => {
 	await expect(page.getByRole('link', { name: 'พลอย' })).toBeVisible();
 });
 
+test('every login link carries the current address, search included', async ({ page }) => {
+	const target = '/login?returnTo=%2F%3Fcategory%3Dconcert%26sort%3Dphotos';
+	await page.goto('/');
+	await page.getByRole('link', { name: 'คอนเสิร์ต', exact: true }).click();
+	await page.getByRole('button', { name: 'เรียงตาม' }).click();
+	await page.getByRole('menuitemradio', { name: 'รูปเยอะสุด' }).click();
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+	for (const part of ['banner', 'contentinfo'] as const) {
+		const link = page.getByRole(part).getByRole('link', { name: 'เข้าสู่ระบบ' });
+		await expect(link).toHaveAttribute('href', target);
+	}
+
+	await page.getByRole('contentinfo').getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
+	await expect(page.getByRole('link', { name: 'เข้าสู่ระบบ' })).toHaveCount(0);
+	await logInWithCreasy(page, 'ploy');
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+	await expect(page.getByRole('banner').getByRole('link', { name: 'พลอย' })).toBeVisible();
+});
+
 test('cancelling keeps page A for the next try', async ({ page }) => {
 	await openLoginFromAlbumA(page);
 	await logInWithCreasy(page, 'cancel');

@@ -12,5 +12,3 @@ export function safeReturnTo(value: unknown) {
 	if (pathname === '/login' || pathname.startsWith('/api/')) return '/';
 	return pathname + search + hash;
 }
-
-export const loginPath = (returnTo: string) => `/login?returnTo=${encodeURIComponent(returnTo)}`;

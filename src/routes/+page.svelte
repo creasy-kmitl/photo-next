@@ -7,13 +7,11 @@
 	import { albumAddress } from '#lib/album-address.js';
 	import unplugged from '#lib/assets/unplugged.svg';
 	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
-	import AccountLink from '#lib/components/account-link.svelte';
 	import AlbumCard from '#lib/components/album-card.svelte';
 	import AlbumSortMenu from '#lib/components/album-sort-menu.svelte';
-	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
-	import Logo from '#lib/components/logo.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
+	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
@@ -66,13 +64,7 @@
 {/snippet}
 
 <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
-	<header class="flex h-16 shrink-0 items-center justify-between gap-4">
-		<Logo />
-		<div class="flex items-center gap-3">
-			<LanguageSwitcher />
-			<AccountLink user={data.user} />
-		</div>
-	</header>
+	<SiteHeader user={data.user} />
 
 	<main class="flex flex-1 flex-col gap-5 pt-2 pb-16">
 		<h1 class="sr-only">{m.albums_title()}</h1>

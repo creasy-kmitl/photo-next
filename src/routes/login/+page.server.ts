@@ -1,7 +1,8 @@
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import { isAPIError } from 'better-auth/api';
+import { loginPath } from '#lib/login-path.js';
 import { createAuth, loginProviders } from '#lib/server/auth.js';
-import { loginPath, safeReturnTo } from '#lib/server/return-to.js';
+import { safeReturnTo } from '#lib/server/return-to.js';
 import type { Actions, PageServerLoad } from './$types';
 
 // Better Auth keeps the return address with the login attempt. This copy covers the case where

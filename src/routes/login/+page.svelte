@@ -1,7 +1,8 @@
 <script lang="ts">
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 	import { authClient } from '#lib/auth-client.js';
-	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
+	import SiteFooter from '#lib/components/site-footer.svelte';
+	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -35,39 +36,44 @@
 	<title>{m.login_title()} · CreasyPhoto NEXT</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 px-5 py-10">
-	<div class="flex justify-end"><LanguageSwitcher /></div>
-	<Card.Root>
-		<Card.Header>
-			<h1><Card.Title class="text-xl">{m.login_title()}</Card.Title></h1>
-			<Card.Description>{m.login_description()}</Card.Description>
-		</Card.Header>
-		<Card.Content class="flex flex-col gap-4">
-			<div role="alert" class="text-sm text-destructive empty:hidden">
-				{passkeyFailed ? m.login_error_passkey() : data.error ? errors[data.error]() : ''}
-			</div>
-			<form method="POST" class="flex flex-col gap-3">
-				<input type="hidden" name="returnTo" value={data.returnTo} />
-				{#if data.providers.google}
-					<Button type="submit" name="provider" value="google" variant="outline" size="lg">
-						{m.login_google()}
-					</Button>
+<div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
+	<SiteHeader user={data.user} />
+	<main class="flex flex-1 flex-col items-center justify-center py-10 sm:py-16">
+		<Card.Root class="w-full max-w-md">
+			<Card.Header>
+				<h1><Card.Title class="text-xl">{m.login_title()}</Card.Title></h1>
+				<Card.Description>{m.login_description()}</Card.Description>
+			</Card.Header>
+			<Card.Content class="flex flex-col gap-4">
+				<div role="alert" class="text-sm text-destructive empty:hidden">
+					{passkeyFailed ? m.login_error_passkey() : data.error ? errors[data.error]() : ''}
+				</div>
+				{#if data.providers.google || data.providers.creasy}
+					<form method="POST" class="flex flex-col gap-3">
+						<input type="hidden" name="returnTo" value={data.returnTo} />
+						{#if data.providers.google}
+							<Button type="submit" name="provider" value="google" variant="outline" size="lg">
+								{m.login_google()}
+							</Button>
+						{/if}
+						{#if data.providers.creasy}
+							<Button type="submit" name="provider" value="creasy" size="lg">
+								{m.login_creasy()}
+							</Button>
+						{/if}
+					</form>
 				{/if}
-				{#if data.providers.creasy}
-					<Button type="submit" name="provider" value="creasy" size="lg">
-						{m.login_creasy()}
-					</Button>
-				{/if}
-			</form>
-			<Button variant="ghost" size="lg" onclick={usePasskey} disabled={waiting}>
-				<KeyRoundIcon data-icon="inline-start" />
-				{m.login_passkey()}
-			</Button>
-		</Card.Content>
-		<Card.Footer>
-			<p class="font-reading text-sm leading-relaxed text-muted-foreground">
-				{m.login_passkey_hint()}
-			</p>
-		</Card.Footer>
-	</Card.Root>
-</main>
+				<Button variant="ghost" size="lg" onclick={usePasskey} disabled={waiting}>
+					<KeyRoundIcon data-icon="inline-start" />
+					{m.login_passkey()}
+				</Button>
+			</Card.Content>
+			<Card.Footer>
+				<p class="font-reading text-sm leading-relaxed text-muted-foreground">
+					{m.login_passkey_hint()}
+				</p>
+			</Card.Footer>
+		</Card.Root>
+	</main>
+	<SiteFooter user={data.user} />
+</div>

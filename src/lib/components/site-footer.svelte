@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
 	import Logo from '#lib/components/logo.svelte';
+	import { loginPath } from '#lib/login-path.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	let { user }: { user: { name: string } | null } = $props();
@@ -19,8 +21,9 @@
 			<a href={resolve('/')} class={link}>{m.albums_title()}</a>
 			{#if user}
 				<a href={resolve('/account')} class={link}>{m.account_title()}</a>
-			{:else}
-				<a href={resolve('/login')} class={link}>{m.login_title()}</a>
+			{:else if page.route.id !== '/login'}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- loginPath() starts at the root -->
+				<a href={loginPath(page.url)} class={link}>{m.login_title()}</a>
 			{/if}
 			<a href="https://creasy.club" class={link}>creasy.club</a>
 		</nav>
