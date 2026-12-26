@@ -428,7 +428,12 @@
 {/if}
 {#if page.state.slideshow}
 	<div class="contents" {@attach slideshowClosed}>
-		<Slideshow {photos} album={name} onclose={() => history.back()} />
+		<Slideshow
+			{photos}
+			{album}
+			href={address({ section: '', favorites: false })}
+			onclose={() => history.back()}
+		/>
 	</div>
 {/if}
 <!-- Only while it is open, so that it comes after the photo in full screen and lies above it. -->

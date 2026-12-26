@@ -79,7 +79,8 @@
 		"elysia": "2.0.0-rc.13",
 		"exact-mirror": "1.2.8",
 		"openapi-types": "13.1.1",
-		"typebox": "1.4.12"
+		"typebox": "1.4.12",
+		"uqr": "0.1.3"
 	},
 	"patchedDependencies": {
 		"@alchemy.run/cloudflare-runtime@2.0.0-beta.88": "patches/@alchemy.run%2Fcloudflare-runtime@2.0.0-beta.88.patch"

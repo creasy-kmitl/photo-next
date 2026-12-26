@@ -108,7 +108,7 @@ afterAll(() => d1.close());
 
 test('finds an album by slug or ID, and a slug wins', async () => {
 	expect((await getAlbum(db, 'open-slug', false))?.id).toBe('open');
-	expect((await getAlbum(db, 'link', false))?.slug).toBe('link-slug');
+	expect(await getAlbum(db, 'link', false)).toMatchObject({ slug: 'link-slug', hidden: false });
 	expect((await getAlbum(db, 'open', false))?.id).toBe('other');
 	expect(await getAlbum(db, 'nothing', true)).toBeUndefined();
 });
@@ -135,7 +135,7 @@ test('hides a hidden album and what is only in it, except from staff', async () 
 	for (const name of ['secret', 'secret-slug']) {
 		expect(await getAlbum(db, name, false)).toBeUndefined();
 		expect(await listPhotos(db, name, false, {})).toBeUndefined();
-		expect((await getAlbum(db, name, true))?.id).toBe('secret');
+		expect(await getAlbum(db, name, true)).toMatchObject({ id: 'secret', hidden: true });
 	}
 	expect(await getPhoto(db, 'hidden', false)).toBeUndefined();
 	expect(await getOriginal(db, 'hidden', false)).toBeUndefined();

@@ -6,27 +6,45 @@
 	import PauseIcon from '@lucide/svelte/icons/pause';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import XIcon from '@lucide/svelte/icons/x';
+	import { SvelteMap } from 'svelte/reactivity';
 	import type { AlbumPhotos } from '#lib/album-photos.svelte.js';
+	import { createApi } from '#lib/api.js';
 	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { randomOrder } from '#lib/random-order.js';
-	import { readSlideshowTime, saveSlideshowTime } from '#lib/slideshow-time.js';
-	import SlideshowTimeMenu from './slideshow-time-menu.svelte';
+	import {
+		readSlideshowSettings,
+		saveSlideshowSettings,
+		type SlideshowSettings
+	} from '#lib/slideshow-settings.js';
+	import SlideshowBadge from './slideshow-badge.svelte';
+	import SlideshowSettingsMenu from './slideshow-settings-menu.svelte';
 
 	/** Shows all photos of the list in full screen, one after the other in a random order. */
-	type Props = { photos: AlbumPhotos; album: string; onclose: () => void };
-	let { photos, album, onclose }: Props = $props();
+	type Props = {
+		photos: AlbumPhotos;
+		album: { name: string; nameEn: string | null; logoUrl: string | null; hidden: boolean };
+		/** Path of the album, for the QR code. */
+		href: string;
+		onclose: () => void;
+	};
+	let { photos, album, href, onclose }: Props = $props();
+
+	const name = $derived(localized(album.name, album.nameEn));
+	/** A hidden album opens only for staff, so a code would lead everyone else nowhere. */
+	const url = $derived(album.hidden ? undefined : new URL(href, location.origin).href);
 
 	const alone = $derived(photos.total < 2);
 	let playing = $state(true);
-	let seconds = $state(readSlideshowTime());
+	let settings = $state.raw(readSlideshowSettings());
 	/** Until the next photo, in milliseconds. */
 	// svelte-ignore state_referenced_locally
-	let left = $state(seconds * 1000);
+	let left = $state(settings.seconds * 1000);
 
-	type Slide = { index: number; url: string };
+	type Slide = { id: string; index: number; url: string };
 	/** The photos so far, for the way back. */
 	let shown = $state.raw<Slide[]>([]);
 	let place = $state(-1);
@@ -52,6 +70,22 @@
 			return false;
 		}
 	}
+	async function fetchDetails(id: string) {
+		const { data } = await createApi(location.origin).v1.photos({ photo: id }).get();
+		return data;
+	}
+	type Details = NonNullable<Awaited<ReturnType<typeof fetchDetails>>>;
+	/** What the badge says about a photo, by its ID. */
+	const details = new SvelteMap<string, Details>();
+	async function loadDetails(id: string | undefined) {
+		if (!id || !settings.badge || details.has(id)) return;
+		try {
+			const found = await fetchDetails(id);
+			if (found) details.set(id, found);
+		} catch {
+			// The badge then shows the album alone.
+		}
+	}
 	async function findNext() {
 		while (!closed) {
 			const index = order.next().value;
@@ -59,7 +93,8 @@
 			const photo = photos.at(index);
 			const url = photo && (photo.previewUrl ?? photo.thumbUrl);
 			if (url && (await load(url))) {
-				next = { index, url };
+				next = { id: photo.id, index, url };
+				void loadDetails(photo.id);
 				if (wanted) forward();
 				return;
 			}
@@ -69,7 +104,7 @@
 	}
 	function show(at: number) {
 		place = at;
-		left = seconds * 1000;
+		left = settings.seconds * 1000;
 		wanted = false;
 	}
 	function forward() {
@@ -88,10 +123,12 @@
 		// A button that can no longer be pressed would keep the keys to itself.
 		if (place < 1) content?.focus({ preventScroll: true });
 	}
-	function changeTime(next: number) {
-		seconds = next;
-		left = next * 1000;
-		saveSlideshowTime(next);
+	function changeSettings(changed: SlideshowSettings) {
+		if (changed.seconds !== settings.seconds) left = changed.seconds * 1000;
+		settings = changed;
+		saveSlideshowSettings(changed);
+		void loadDetails(slide?.id);
+		void loadDetails(next?.id);
 	}
 
 	let before = 0;
@@ -108,8 +145,8 @@
 
 	// The buttons fade while it plays, until something is pressed or the mouse moves.
 	let resting = $state(false);
-	let choosingTime = $state(false);
-	const buttonsHidden = $derived(resting && playing && !choosingTime);
+	let settingsOpen = $state(false);
+	const buttonsHidden = $derived(resting && playing && !settingsOpen);
 	let restTimer: ReturnType<typeof setTimeout> | undefined;
 	function wake() {
 		resting = false;
@@ -185,109 +222,124 @@
 		onOpenAutoFocus={focusView}
 		onCloseAutoFocus={(event: Event) => event.preventDefault()}
 		class={[
-			'dark inset-0 block max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none bg-black p-0 text-foreground ring-0 sm:max-w-none data-open:zoom-in-100',
+			'dark inset-0 flex max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-black p-0 text-foreground ring-0 sm:max-w-none data-open:zoom-in-100',
 			buttonsHidden && 'cursor-none'
 		]}
 	>
-		{#if slide}
-			{#key place}
-				<img
-					src={slide.url}
-					alt={m.photo_number({ number: slide.index + 1 })}
-					draggable="false"
-					class="absolute inset-0 size-full object-contain select-none"
-					in:fade={{ duration: fadeTime }}
-					out:fade={{ duration: fadeTime }}
-				/>
-			{/key}
-		{:else}
-			<p
-				role="status"
-				class="flex size-full items-center justify-center text-sm text-muted-foreground"
-			>
-				{photos.failed ? m.photos_failed() : m.loading()}
-			</p>
-		{/if}
-
-		<div
-			class={[
-				bar,
-				'top-0 flex h-24 items-start justify-between bg-linear-to-b from-black/70 to-transparent pt-3'
-			]}
-		>
-			<Dialog.Title class="min-w-0 truncate px-1 text-sm leading-9" title={album}>
-				{album}
-			</Dialog.Title>
-			<Dialog.Close>
-				{#snippet child({ props })}
-					<Button {...props} variant="ghost" size="icon" aria-label={m.photo_close()}>
-						<XIcon class="size-5" />
-					</Button>
-				{/snippet}
-			</Dialog.Close>
-		</div>
-
-		<div
-			class={[
-				bar,
-				'bottom-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-linear-to-t from-black/80 via-black/50 to-transparent pt-12 pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-			]}
-		>
-			<!-- The time left, as a number and as a ring that runs out. -->
-			<div class="relative size-9 justify-self-end" aria-hidden="true" data-countdown>
-				{#if !alone}
-					<svg viewBox="0 0 36 36" fill="none" stroke-width="2" class="size-full -rotate-90">
-						<circle cx="18" cy="18" r="15" class="stroke-white/25" />
-						<circle
-							cx="18"
-							cy="18"
-							r="15"
-							pathLength="1"
-							stroke-dasharray="1"
-							stroke-dashoffset={1 - left / (seconds * 1000)}
-							class="stroke-white"
-						/>
-					</svg>
-					<span class="absolute inset-0 grid place-items-center text-xs tabular-nums">
-						{Math.ceil(left / 1000)}
-					</span>
-				{/if}
-			</div>
-			<div class="flex items-center gap-1">
-				<Button
-					variant="ghost"
-					size="icon"
-					aria-label={m.photo_previous()}
-					disabled={place < 1}
-					onclick={() => step(-1)}
-				>
-					<ChevronLeftIcon class="size-5" />
-				</Button>
-				<Button variant="ghost" class="max-sm:w-9 max-sm:px-0" disabled={alone} onclick={toggle}>
-					{#if playing}
-						<PauseIcon />
-					{:else}
-						<PlayIcon />
-					{/if}
-					<SteadyLabel
-						options={[m.slideshow_pause(), m.slideshow_play()]}
-						current={playing ? m.slideshow_pause() : m.slideshow_play()}
-						class="max-sm:sr-only"
+		<div class="relative min-h-0 flex-1">
+			{#if slide}
+				{#key place}
+					<img
+						src={slide.url}
+						alt={m.photo_number({ number: slide.index + 1 })}
+						draggable="false"
+						class="absolute inset-0 size-full object-contain select-none"
+						in:fade={{ duration: fadeTime }}
+						out:fade={{ duration: fadeTime }}
 					/>
-				</Button>
-				<Button
-					variant="ghost"
-					size="icon"
-					aria-label={m.photo_next()}
-					disabled={alone}
-					onclick={() => step(1)}
+				{/key}
+			{:else}
+				<p
+					role="status"
+					class="flex size-full items-center justify-center text-sm text-muted-foreground"
 				>
-					<ChevronRightIcon class="size-5" />
-				</Button>
+					{photos.failed ? m.photos_failed() : m.loading()}
+				</p>
+			{/if}
+
+			<div
+				class={[
+					bar,
+					'top-0 flex h-24 items-start justify-between bg-linear-to-b from-black/70 to-transparent pt-3'
+				]}
+			>
+				<!-- The badge already shows the name. -->
+				<Dialog.Title
+					class={['min-w-0 truncate px-1 text-sm leading-9', settings.badge && 'invisible']}
+					title={name}
+				>
+					{name}
+				</Dialog.Title>
+				<Dialog.Close>
+					{#snippet child({ props })}
+						<Button {...props} variant="ghost" size="icon" aria-label={m.photo_close()}>
+							<XIcon class="size-5" />
+						</Button>
+					{/snippet}
+				</Dialog.Close>
 			</div>
-			<div class="justify-self-start">
-				<SlideshowTimeMenu {seconds} bind:open={choosingTime} onselect={changeTime} />
+
+			<div
+				class={[
+					bar,
+					settings.badge ? 'pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+					'bottom-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-linear-to-t from-black/80 via-black/50 to-transparent pt-12'
+				]}
+			>
+				<!-- The time left, as a number and as a ring that runs out. -->
+				<div class="relative size-9 justify-self-end" aria-hidden="true" data-countdown>
+					{#if !alone}
+						<svg viewBox="0 0 36 36" fill="none" stroke-width="2" class="size-full -rotate-90">
+							<circle cx="18" cy="18" r="15" class="stroke-white/25" />
+							<circle
+								cx="18"
+								cy="18"
+								r="15"
+								pathLength="1"
+								stroke-dasharray="1"
+								stroke-dashoffset={1 - left / (settings.seconds * 1000)}
+								class="stroke-white"
+							/>
+						</svg>
+						<span class="absolute inset-0 grid place-items-center text-xs tabular-nums">
+							{Math.ceil(left / 1000)}
+						</span>
+					{/if}
+				</div>
+				<div class="flex items-center gap-1">
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label={m.photo_previous()}
+						disabled={place < 1}
+						onclick={() => step(-1)}
+					>
+						<ChevronLeftIcon class="size-5" />
+					</Button>
+					<Button variant="ghost" class="max-sm:w-9 max-sm:px-0" disabled={alone} onclick={toggle}>
+						{#if playing}
+							<PauseIcon />
+						{:else}
+							<PlayIcon />
+						{/if}
+						<SteadyLabel
+							options={[m.slideshow_pause(), m.slideshow_play()]}
+							current={playing ? m.slideshow_pause() : m.slideshow_play()}
+							class="max-sm:sr-only"
+						/>
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label={m.photo_next()}
+						disabled={alone}
+						onclick={() => step(1)}
+					>
+						<ChevronRightIcon class="size-5" />
+					</Button>
+				</div>
+				<div class="justify-self-start">
+					<SlideshowSettingsMenu {settings} bind:open={settingsOpen} onchange={changeSettings} />
+				</div>
 			</div>
 		</div>
+		{#if settings.badge}
+			<SlideshowBadge
+				album={name}
+				logoUrl={album.logoUrl}
+				{url}
+				photo={slide && details.get(slide.id)}
+			/>
+		{/if}
 	</Dialog.Content>
 </Dialog.Root>

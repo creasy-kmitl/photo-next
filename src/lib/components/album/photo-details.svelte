@@ -3,6 +3,7 @@
 	import UserRoundIcon from '@lucide/svelte/icons/user-round';
 	import type { AlbumPhoto } from '#lib/album-photos.svelte.js';
 	import { createApi } from '#lib/api.js';
+	import { cameraSettings } from '#lib/camera-settings.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 
@@ -26,8 +27,6 @@
 		bytes < 1_000_000
 			? `${number.format(Math.max(1, Math.round(bytes / 1000)))} KB`
 			: `${number.format(bytes / 1_000_000)} MB`;
-	const exposure = (seconds: number) =>
-		seconds < 0.4 ? `1/${Math.round(1 / seconds)} s` : `${number.format(seconds)} s`;
 </script>
 
 {#snippet row(label: string, value: string | undefined)}
@@ -68,17 +67,7 @@
 			{@render row(m.photo_taken(), time.format(new Date(found.takenAt)))}
 			{@render row(m.photo_camera(), camera.camera)}
 			{@render row(m.photo_lens(), camera.lens)}
-			{@render row(
-				m.photo_settings(),
-				[
-					camera.focalLength && `${number.format(camera.focalLength)} mm`,
-					camera.aperture && `f/${number.format(camera.aperture)}`,
-					camera.exposure && exposure(camera.exposure),
-					camera.iso && `ISO ${camera.iso}`
-				]
-					.filter(Boolean)
-					.join(' · ')
-			)}
+			{@render row(m.photo_settings(), cameraSettings(camera, locale).join(' · '))}
 			{@render row(
 				m.photo_file(),
 				[

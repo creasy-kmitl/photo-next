@@ -255,6 +255,10 @@ export const app = new Elysia({ prefix: '/api' })
 						}),
 						coverUrl: textOrNull('Address of the cover picture, or null if there is none yet'),
 						logoUrl: textOrNull("Address of the album's own logo, or null if it has none"),
+						hidden: t.Boolean({
+							description:
+								'Whether only staff can see the album. Do not hand out links to it then, because they lead nowhere for anyone else.'
+						}),
 						category: t.Union(
 							[
 								t.Object({

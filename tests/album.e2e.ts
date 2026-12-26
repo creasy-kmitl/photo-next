@@ -1,3 +1,4 @@
+import { encode } from 'uqr';
 import { expect, test, type Page } from '@playwright/test';
 import { logInWithCreasy } from './support/log-in';
 
@@ -755,7 +756,7 @@ test('full screen shows the name of the album, cut when it is too long', async (
 });
 
 const startSlideshow = async (page: Page) => {
-	await page.addInitScript(() => localStorage.setItem('slideshow-seconds', '3'));
+	await page.addInitScript(() => localStorage.setItem('slideshow', '{"seconds":3}'));
 	await page.goto(album);
 	await page.getByRole('button', { name: 'สไลด์โชว์' }).click();
 	await expect(viewer(page).getByRole('img')).toBeVisible();
@@ -799,13 +800,14 @@ test('the slideshow goes on by itself, waits when paused, and goes back', async 
 
 test('the slideshow remembers its time, hides its buttons and closes', async ({ page }) => {
 	await startSlideshow(page);
-	const time = viewer(page).getByRole('button', { name: 'เปลี่ยนรูปทุก' });
-	await expect(time).toHaveAccessibleName(/3 วินาที$/);
-	await time.click();
+	const settings = viewer(page).getByRole('button', { name: 'ตั้งค่า' });
+	await settings.click();
+	await expect(page.getByRole('menuitemradio', { name: '3 วินาที' })).toBeChecked();
 	await page.getByRole('menuitemradio', { name: '10 วินาที' }).click();
-	await expect(time).toHaveAccessibleName(/10 วินาที$/);
 	await expect(viewer(page).locator('[data-countdown]')).toHaveText('10');
-	expect(await page.evaluate(() => localStorage.getItem('slideshow-seconds'))).toBe('10');
+	expect(await page.evaluate(() => localStorage.getItem('slideshow'))).toBe(
+		JSON.stringify({ seconds: 10, badge: false })
+	);
 
 	const shown = () =>
 		viewer(page)
@@ -826,6 +828,78 @@ test('the slideshow remembers its time, hides its buttons and closes', async ({ 
 	await page.goBack();
 	await expect(viewer(page)).toHaveCount(0);
 	await expect(page).toHaveURL(album);
+});
+
+/** Answers for the details of every photo. The slideshow takes them in a random order. */
+const answerDetails = (page: Page, details: { camera: object; uploader: object | null }) =>
+	page.route(/\/api\/v1\/photos\/[^/]+$/, (route) => route.fulfill({ json: details }));
+const showBadge = async (page: Page) => {
+	await page.getByRole('button', { name: 'สไลด์โชว์' }).click();
+	await viewer(page).getByRole('button', { name: 'ตั้งค่า' }).click();
+	await page.getByRole('menuitemcheckbox', { name: 'แสดงป้าย' }).click();
+	return viewer(page).locator('[data-badge]');
+};
+const name = 'กีฬาสีสัมพันธ์ 2569';
+const qrName = 'QR สำหรับเปิดอัลบั้มนี้';
+
+for (const width of [360, 1280])
+	test(`the badge names the album, the photographer and the camera at ${width} px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 740 });
+		await answerDetails(page, {
+			camera: { camera: 'Test One', lens: 'Lens 35', focalLength: 35, aperture: 2, iso: 400 },
+			uploader: { name: 'คนถ่าย', username: null, avatarUrl: null }
+		});
+		await page.goto(`${album}?section=football`);
+		const badge = await showBadge(page);
+		await expect(badge).toContainText(name);
+		await expect(badge).toContainText('ภาพโดย คนถ่าย');
+		await expect(badge).toContainText(/35 mm\s+f\/2\s+ISO 400/);
+		await expect(badge).toContainText('Test One · Lens 35');
+
+		// The code opens the whole album. It is drawn from the same address here to compare.
+		const qr = badge.getByRole('img', { name: qrName });
+		const { data } = encode(new URL(album, page.url()).href, { ecc: 'M', border: 0 });
+		const dark = data.flat().filter(Boolean).length;
+		const path = (await qr.locator('path').getAttribute('d'))!;
+		expect(path.split('M').length - 1).toBe(dark);
+		const [code, strip, image, next] = await Promise.all(
+			[
+				qr,
+				badge,
+				viewer(page).getByRole('img', { name: /^รูปที่/ }).last(),
+				viewer(page).getByRole('button', { name: 'รูปถัดไป' })
+			].map(async (part) => (await part.boundingBox())!)
+		);
+		expect(code.width).toBeGreaterThanOrEqual(88);
+		expect(code.x + code.width).toBeLessThanOrEqual(width);
+		// Neither the photo nor the buttons are under it.
+		expect(image.y + image.height).toBeLessThanOrEqual(strip.y + 1);
+		expect(next.y + next.height).toBeLessThanOrEqual(strip.y);
+
+		// It is still there the next time.
+		await page.reload();
+		await page.getByRole('button', { name: 'สไลด์โชว์' }).click();
+		await expect(badge).toBeVisible();
+	});
+
+test('the badge leaves out what is not known, and a hidden album has no code', async ({ page }) => {
+	await answerDetails(page, { camera: {}, uploader: null });
+	// Only staff can open a hidden album, so this turns an open one into one.
+	await page.route(new RegExp(`${album}$`), async (route) => {
+		const response = await route.fetch();
+		const body = await response.text();
+		expect(body).toContain('hidden:false');
+		await route.fulfill({ response, body: body.replace('hidden:false', 'hidden:true') });
+	});
+	await page.goto(album);
+	const answered = page.waitForResponse(/\/api\/v1\/photos\/[^/]+$/);
+	const badge = await showBadge(page);
+	await answered;
+	await expect(badge).toBeVisible();
+	await expect(badge).toHaveText(name);
+	await expect(badge.getByRole('img', { name: qrName })).toHaveCount(0);
 });
 
 test('the slideshow and its buttons fit a phone, after a photo from a link', async ({ page }) => {
