@@ -8,11 +8,13 @@
 	import InfoIcon from '@lucide/svelte/icons/info';
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
+	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { downloadAddress } from '#lib/download-photos.js';
 	import type { Favorites } from '#lib/favorites.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import FilmStrip from './film-strip.svelte';
 	import FavoriteButton from './favorite-button.svelte';
 	import PhotoDetails from './photo-details.svelte';
 
@@ -54,6 +56,13 @@
 	function close() {
 		clearTimeout(settled);
 		onclose(index);
+	}
+
+	let content = $state<HTMLElement | null>(null);
+	/** Not the first button, which Safari would then show with a ring. */
+	function focusView(event: Event) {
+		event.preventDefault();
+		content?.focus({ preventScroll: true });
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -107,6 +116,8 @@
 	<Dialog.Content
 		showCloseButton={false}
 		{onkeydown}
+		bind:ref={content}
+		onOpenAutoFocus={focusView}
 		onCloseAutoFocus={(event: Event) => event.preventDefault()}
 		class="dark inset-0 flex max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-black p-0 text-foreground ring-0 sm:max-w-none data-open:zoom-in-100"
 		style={down ? `opacity: ${1 - Math.min(down / 400, 0.6)}` : undefined}
@@ -115,12 +126,45 @@
 			<Dialog.Title class="px-1 text-sm font-normal tabular-nums">
 				{m.photo_position({ number: index + 1, total: photos.total })}
 			</Dialog.Title>
-			<div class="flex gap-1">
+			<!-- On phones only the icons show, to fit in one row. -->
+			<div class="flex items-center gap-1">
 				<FavoriteButton
 					favorite={Boolean(photo && favorites.has(photo))}
 					disabled={!photo}
 					onclick={() => photo && onfavorite(photo)}
 				/>
+				<Button variant="ghost" class="max-sm:w-9 max-sm:px-0" onclick={copyLink}>
+					{#if copied}
+						<CheckIcon />
+					{:else}
+						<CopyIcon />
+					{/if}
+					<SteadyLabel
+						options={[m.photo_copy_link(), m.login_link_copied()]}
+						current={copied ? m.login_link_copied() : m.photo_copy_link()}
+						class="max-sm:sr-only"
+					/>
+				</Button>
+				<Button
+					variant="ghost"
+					class="max-sm:w-9 max-sm:px-0"
+					aria-expanded={showDetails}
+					aria-controls="photo-details"
+					onclick={() => (showDetails = !showDetails)}
+				>
+					<InfoIcon />
+					<span class="max-sm:sr-only">{m.photo_details()}</span>
+				</Button>
+				<Button
+					href={photo && downloadAddress(photo.id)}
+					download
+					disabled={!photo}
+					variant="ghost"
+					class="max-sm:w-9 max-sm:px-0"
+				>
+					<DownloadIcon />
+					<span class="max-sm:sr-only">{m.photo_download()}</span>
+				</Button>
 				<Dialog.Close>
 					{#snippet child({ props })}
 						<Button {...props} variant="ghost" size="icon" aria-label={m.photo_close()}>
@@ -201,41 +245,10 @@
 			{/if}
 		</div>
 
-		<div
-			class="flex shrink-0 justify-center px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-		>
-			<div class="grid w-full max-w-lg auto-cols-fr grid-flow-col gap-2 sm:gap-3">
-				<Button
-					href={photo && downloadAddress(photo.id)}
-					download
-					disabled={!photo}
-					size="lg"
-					class="px-2"
-				>
-					<DownloadIcon data-icon="inline-start" />
-					{m.photo_download()}
-				</Button>
-				<Button variant="secondary" size="lg" class="px-2" onclick={copyLink}>
-					{#if copied}
-						<CheckIcon data-icon="inline-start" />
-						{m.login_link_copied()}
-					{:else}
-						<CopyIcon data-icon="inline-start" />
-						{m.photo_copy_link()}
-					{/if}
-				</Button>
-				<Button
-					variant="secondary"
-					size="lg"
-					class="px-2"
-					aria-expanded={showDetails}
-					aria-controls="photo-details"
-					onclick={() => (showDetails = !showDetails)}
-				>
-					<InfoIcon data-icon="inline-start" />
-					{m.photo_details()}
-				</Button>
-			</div>
+		<div class="shrink-0 pb-[env(safe-area-inset-bottom)]">
+			{#if photos.total > 1}
+				<FilmStrip {photos} {index} onselect={show} />
+			{/if}
 		</div>
 	</Dialog.Content>
 </Dialog.Root>

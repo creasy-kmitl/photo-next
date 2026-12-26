@@ -554,3 +554,72 @@ test('the layout button keeps its size', async ({ page }) => {
 	await expect(layoutMenu(page)).toHaveAccessibleName(/Masonry$/);
 	expect(await box()).toEqual(before);
 });
+
+const strip = (page: Page) => viewer(page).getByRole('group', { name: 'รูปทั้งหมดในรายการนี้' });
+/** How far the open photo's small copy is from the middle of the screen. */
+const offCentre = (page: Page) =>
+	strip(page)
+		.locator('[aria-current]')
+		.evaluate((small) => {
+			const { left, width } = small.getBoundingClientRect();
+			return Math.abs(left + width / 2 - innerWidth / 2);
+		});
+
+for (const width of [1280, 360]) {
+	test(`full screen has every action at the top right and small photos below, ${width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 740 });
+		await page.goto(album);
+		await tiles(page).nth(57).click();
+		await expect(viewer(page).getByText('58 จาก 1204')).toBeVisible();
+		for (const action of [
+			viewer(page).getByRole('button', { name: 'ถูกใจ' }),
+			viewer(page).getByRole('button', { name: 'คัดลอกลิงก์' }),
+			viewer(page).getByRole('button', { name: 'รายละเอียด' }),
+			viewer(page).getByRole('link', { name: 'ดาวน์โหลด' }),
+			viewer(page).getByRole('button', { name: 'ปิด' })
+		]) {
+			const { x, y, height, width: wide } = (await action.boundingBox())!;
+			expect(y + height).toBeLessThan(60);
+			expect(x).toBeGreaterThan(width * 0.35);
+			expect(x + wide).toBeLessThanOrEqual(width);
+		}
+		await expect.poll(() => offCentre(page)).toBeLessThan(2);
+
+		// Past the first 60, which are all that is here so far.
+		for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+		await expect(viewer(page).getByText('63 จาก 1204')).toBeVisible();
+		await expect.poll(() => offCentre(page)).toBeLessThan(2);
+		const next = strip(page).getByRole('button', { name: 'รูปที่ 64', exact: true });
+		await expect(next.locator('img')).toBeVisible();
+		await next.click();
+		await expect(viewer(page).getByText('64 จาก 1204')).toBeVisible();
+		await expect.poll(() => offCentre(page)).toBeLessThan(2);
+
+		// The keyboard goes on from the pressed one.
+		for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowLeft');
+		await expect(viewer(page).getByText('52 จาก 1204')).toBeVisible();
+		await expect.poll(() => offCentre(page)).toBeLessThan(2);
+		await expect(strip(page).locator('[aria-current]')).toBeFocused();
+	});
+}
+
+test('the small photos can be looked through alone, and follow the section', async ({ page }) => {
+	await page.goto(`${album}?section=football`);
+	const total = Number(
+		(await sections(page).getByRole('link', { name: 'ฟุตบอล' }).innerText()).match(/(\d+) รูป/)![1]
+	);
+	await tiles(page).first().click();
+	await expect(viewer(page).getByText(`1 จาก ${total}`)).toBeVisible();
+	await strip(page).hover();
+	await page.mouse.wheel(0, 100_000);
+	const last = strip(page).getByRole('button', { name: `รูปที่ ${total}`, exact: true });
+	await expect(last.locator('img')).toBeVisible();
+	await expect(viewer(page).getByText(`1 จาก ${total}`)).toBeVisible();
+	// Only what is in view is on the page.
+	expect(await strip(page).getByRole('button').count()).toBeLessThan(45);
+	await last.click();
+	await expect(viewer(page).getByText(`${total} จาก ${total}`)).toBeVisible();
+	await expect(viewer(page).getByRole('img', { name: `รูปที่ ${total}` })).toBeVisible();
+});
