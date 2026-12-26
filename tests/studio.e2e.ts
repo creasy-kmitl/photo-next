@@ -7,7 +7,7 @@ type Storage = { photos: number; used: number };
 test('stores a large photo while it comes in, and deletes it with its album', async ({ page }) => {
 	await page.goto('/login');
 	await logInWithCreasy(page, 'boss');
-	await expect(page.getByRole('link', { name: 'บอส' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'บอส' })).toBeVisible();
 	const { request } = page;
 
 	const made = await request.post('/api/v1/albums', { data: { name: 'Upload Test' } });
