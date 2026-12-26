@@ -11,6 +11,7 @@ What the site should do, such as who may do what, how uploads work and how to ad
 - Show work by leaving `bun run dev` running with the samples and sending the localhost link. Send screenshots only when asked.
 - Write to the owner in short, everyday Thai. Decide small things that are easy to change yourself, and say what you chose. Ask only when the answer changes what people see or can do.
 - Before asking for a review, `bun run check`, `bun run lint` and `bun run test` pass, and so does the Security workflow on the pull request.
+- Before saying that a page is done, try it in Safari on the Mac and in the iPhone simulator, not only in Chromium. Say what you could not try.
 - Leave the older `it3k` project alone: do not change it, copy from it or use it as a reference.
 
 ## Words
@@ -34,10 +35,15 @@ Use the same words on the page, in code and in the database:
 - Use the shadcn-svelte component for every control that has one, never the browser's own. Add a missing one with its CLI, then read the diff, because the CLI can change package versions.
 - Give form controls their invalid state: `data-invalid` on the field, `aria-invalid` on the control and a `Field.Error` that says what to do. Do not use the browser's own message. The checkbox in `src/routes/login/+page.svelte` is the example.
 - When one rounded box sits inside another, the inner radius is the outer radius less the gap, and the gap is the same on each side. The logo in `album-card.svelte` is the example.
+- Corners come from the shared sizes in `layout.css`, never from a number of their own. Photos and the buttons right above them use `rounded-album`. Capsules are fine where they suit, but a button with a picture in it looks better as a rounded rectangle.
 - Things in a row have the same size and their edges line up, however long their text is.
-- A button that shows the chosen option of its menu has the same width for every option: `steady-label.svelte`.
+- Nothing moves or changes size when someone picks another option or mode. A button that shows the chosen option of its menu has the same width for every option: `steady-label.svelte`.
 - Album cards are in one column on phones.
-- The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high, with rounded rectangles and not pills. They have the same corners as the photos: `rounded-album`. While people choose photos, the button that stops it takes the place of the sections, and the download button is at the right. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
+- The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
+- Test anything that sticks to the screen in two ways: while a person scrolls, and when a press on a button makes the page scroll by itself.
+- A mode such as choosing photos always says that it is on and how many are chosen, and shows only the buttons that work in it. While people choose photos, the button that stops it takes the place of the sections, and the download button is at the right.
+- Try long text and missing data. Cut long names with `truncate`, and leave out a part that has nothing to show, with its label.
+- On phones, use what the device offers first, such as its share menu. Whatever shows on hover must also be within reach on a touch screen.
 - Long lists have numbered pages, with `pagination.svelte`. Do not use "show more" or endless scrolling. The one exception is the photos inside an album, which keep loading as people scroll.
 - Before adding a button, check that nothing on the page already does the same. The 404 page has no "back to home", because the logo in the header leads there. The one exception is the login button on an album's favorites, for people who are not logged in.
 - Keep text short. Leave out explanations that people can do without.
@@ -105,12 +111,19 @@ Two or more action buttons next to each other have the same width: put them in `
 
 ## Login and access
 
-- Login is its own page, not a dialog. Link to it with `loginPath(page.url)`, so that people come back to where they were. A page that needs login calls `requireUser(event)`.
+- Someone who is not logged in still sees the buttons that need it. Pressing one opens a dialog that says so, with a picture and a login button, and a page that needs it can be an empty page like that. Do not send people straight to the login page.
+- Login itself is its own page, not a dialog. Link to it with `loginPath(page.url)`, so that people come back to where they were. A page about the account itself, which has nothing to show without one, calls `requireUser(event)`.
 - Pass every return address through `safeReturnTo()`, so that it cannot lead to another website.
 - Nobody logs in, by any method, before ticking that they have read the privacy policy and the terms.
 - Inside another app's browser, such as Facebook's, the login page offers to open the real browser instead.
 - An account whose email is not verified can never become super admin, whichever way the role is given.
 - To anyone below staff, a `hide` album gives exactly the same answer as one that does not exist, on pages and in the API. Lists and search show only `publish` albums.
+
+## Privacy
+
+- Someone who turned their credit off is named nowhere: not on pages, on hover, in the slideshow or in the API.
+- A `hide` album never has a QR code.
+- When visitors' browsers get anything from another company's service, add it to the list in `README.md` in the same change. The privacy policy must name everything on it before the site opens.
 
 ## API routes
 
