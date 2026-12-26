@@ -46,7 +46,7 @@
 		decoding="async"
 		class={[
 			'size-full object-cover transition duration-200 motion-reduce:transition-none',
-			selecting ? selected && 'scale-90 rounded-lg' : 'group-hover:brightness-90'
+			selecting ? selected && 'scale-90 rounded-md' : 'group-hover:brightness-90'
 		]}
 	/>
 {/snippet}

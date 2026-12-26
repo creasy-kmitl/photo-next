@@ -134,7 +134,7 @@
 		href={address({ section: slug })}
 		variant="outline"
 		class={[
-			'h-11 rounded-md bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
+			'h-11 rounded-album bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
 			picture && 'pl-1'
 		]}
 		aria-current={slug === data.section ? 'true' : undefined}
@@ -145,7 +145,7 @@
 			<img
 				src={picture}
 				alt=""
-				class="size-8.5 rounded-[calc(var(--radius-md)-5px)] bg-muted object-cover"
+				class="size-8.5 rounded-[calc(var(--album-corner)-5px)] bg-muted object-cover"
 			/>
 		{/if}
 		<span class="flex flex-col items-start pt-0.5">
@@ -198,7 +198,7 @@
 				<LayoutMenu {layout} onselect={changeLayout} />
 				<Button
 					variant="outline"
-					class="h-11 rounded-md bg-transparent tabular-nums aria-pressed:bg-foreground aria-pressed:text-background"
+					class="h-11 rounded-album bg-transparent tabular-nums aria-pressed:bg-foreground aria-pressed:text-background"
 					aria-pressed={Boolean(selection)}
 					disabled={downloading}
 					onclick={() => (selection = selection ? undefined : new SvelteSet())}

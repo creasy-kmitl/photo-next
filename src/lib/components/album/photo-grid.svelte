@@ -70,7 +70,7 @@
 				{index}
 				href={href(photo)}
 				style={style(photo, index)}
-				class="tile"
+				class="tile rounded-album"
 				selecting={Boolean(selection)}
 				selected={selection?.has(photo.id) ?? false}
 				onopen={() => onopen(index)}
@@ -104,7 +104,6 @@
 	}
 	.squares > :global(.tile) {
 		aspect-ratio: 1;
-		border-radius: 0.5rem;
 	}
 	/* A tall photo keeps more of its upper part, where the heads are. */
 	.squares > :global(.tile img) {
@@ -127,7 +126,6 @@
 		left: calc(var(--column) * (var(--width) + var(--gap)));
 		width: var(--width);
 		aspect-ratio: var(--ratio);
-		border-radius: 0.5rem;
 	}
 	@container (min-width: 40rem) {
 		.squares {

@@ -20,7 +20,7 @@
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
 			<!-- On phones only the icon shows, to leave room for the sections. -->
-			<Button {...props} variant="outline" class="h-11 rounded-md bg-transparent">
+			<Button {...props} variant="outline" class="h-11 rounded-album bg-transparent">
 				<Current />
 				<span class="sr-only">{m.photos_layout()}</span>
 				<span class="max-sm:sr-only">{name}</span>
