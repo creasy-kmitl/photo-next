@@ -2,8 +2,9 @@ import { toOpenAPISchema } from '@elysia/openapi';
 import { Elysia, t, type AnyElysia } from 'elysia';
 import { expect, test } from 'vitest';
 import { withEnv } from '../env';
-import { docs } from './docs';
-import { app } from './index';
+import { describePart, docs } from './docs';
+import { app, versions } from './index';
+import { photos } from './v1/photos';
 
 type Schema = {
 	description?: string;
@@ -36,7 +37,7 @@ const fieldsIn = (content: Content | undefined, at: string) =>
 
 /**
  * What each route is missing, such as `GET /api/v1/albums: summary`.
- * When API tokens get scopes, check here that every /api/v1 route names one.
+ * When API tokens get scopes, check here that every route in a version names one.
  */
 function missingDocs(api: AnyElysia) {
 	const { paths } = toOpenAPISchema(api) as { paths: Record<string, Record<string, Operation>> };
@@ -44,7 +45,9 @@ function missingDocs(api: AnyElysia) {
 		Object.entries(operations).flatMap(([method, operation]) => {
 			const { summary, description, tags, parameters = [], requestBody, responses } = operation;
 			const missing = [
-				...(/^\/api\/(v1|internal)\//.test(path) ? [] : ['a place in /api/v1 or /api/internal']),
+				...(/^\/api\/(v\d+|internal)\//.test(path)
+					? []
+					: ['a version, or a place in /api/internal']),
 				...(summary ? [] : ['summary']),
 				...(description ? [] : ['description']),
 				...(tags?.length ? [] : ['tags']),
@@ -91,7 +94,7 @@ test('the check notices a route without docs', () => {
 		);
 
 	expect(missingDocs(bare)).toEqual([
-		'GET /api/albums/{id}: a place in /api/v1 or /api/internal',
+		'GET /api/albums/{id}: a version, or a place in /api/internal',
 		'GET /api/albums/{id}: summary',
 		'GET /api/albums/{id}: description',
 		'GET /api/albums/{id}: tags',
@@ -107,7 +110,30 @@ test('the check notices a route without docs', () => {
 	]);
 });
 
-test('serves our routes and the login routes as two documents', async () => {
+test('the list of versions has every version that has routes', () => {
+	const used = app.routes.flatMap(({ path }) => /^\/api\/(v\d+)\//.exec(path)?.[1] ?? []);
+
+	expect([...new Set(used)]).toEqual(versions);
+});
+
+test('a later version can keep some routes, change others and leave the first one as it is', async () => {
+	const api = new Elysia({ prefix: '/api' })
+		.use(new Elysia({ prefix: '/v1' }).use(photos).get('/albums', () => 'first'))
+		.use(new Elysia({ prefix: '/v2' }).use(photos).get('/albums', () => 'second'));
+	const get = (path: string) => api.handle(new Request(`http://localhost/api/${path}`));
+
+	expect(await (await get('v1/albums')).text()).toBe('first');
+	expect(await (await get('v2/albums')).text()).toBe('second');
+	// Both have the route that they share, and it checks the query in both.
+	for (const version of ['v1', 'v2']) {
+		expect((await get(`${version}/albums/a/download?photos=`)).status).toBe(422);
+		const paths = Object.keys(describePart(api, version, 'A version').paths);
+		expect(paths).toContain(`/api/${version}/albums/{album}/download`);
+		expect(paths.filter((path) => !path.startsWith(`/api/${version}/`))).toEqual([]);
+	}
+});
+
+test('serves each version, our internal routes and the login routes as documents of their own', async () => {
 	const env = {
 		DB: {},
 		BETTER_AUTH_URL: 'http://localhost:5173',
@@ -118,8 +144,8 @@ test('serves our routes and the login routes as two documents', async () => {
 		return (await response.json<{ paths: Record<string, Record<string, Operation>> }>()).paths;
 	};
 
-	expect(Object.keys(await read('/api/openapi/json'))).toEqual([
-		'/api/internal/health',
+	expect(Object.keys(await read('/api/openapi/internal.json'))).toEqual(['/api/internal/health']);
+	expect(Object.keys(await read('/api/openapi/v1.json'))).toEqual([
 		'/api/v1/albums',
 		'/api/v1/album-years',
 		'/api/v1/categories',

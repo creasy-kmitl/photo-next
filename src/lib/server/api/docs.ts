@@ -1,11 +1,11 @@
 // API docs at /api/openapi. Only the dev server loads this file, so production has no docs page.
-import { openapi } from '@elysia/openapi';
+import { openapi, toOpenAPISchema } from '@elysia/openapi';
 import { betterAuth } from 'better-auth';
 import { openAPI } from 'better-auth/plugins/open-api';
-import { Elysia } from 'elysia';
+import { Elysia, type AnyElysia } from 'elysia';
 import { createAuth } from '../auth';
 import { getEnv } from '../env';
-import { app } from './index';
+import { app as api, versions } from './index';
 
 const path = '/api/openapi';
 
@@ -42,37 +42,75 @@ async function describeLogin() {
 	return schema;
 }
 
-export const docs = new Elysia()
-	.use(app)
-	.get(`${path}/login.json`, { detail: { hide: true } }, describeLogin)
-	.use(
-		openapi({
-			path,
-			documentation: {
-				info: {
-					title: 'CreasyPhoto API',
-					description: 'The API behind CreasyPhoto.',
-					version: '0.0.0'
-				},
-				tags: [
-					{ name: 'Albums', description: 'Albums that anyone can see' },
-					{ name: 'Photos', description: 'The photos in those albums' },
-					{ name: 'Favorites', description: 'The photos a person has marked with a heart' },
-					{ name: 'System', description: 'Whether the service works' }
-				]
-			},
-			scalar: {
-				// The page runs this script from a CDN, so pin it.
-				version: '1.89.0',
-				// These send the document to Scalar's own service.
-				showDeveloperTools: 'never',
-				agent: { disabled: true },
-				mcp: { disabled: true },
-				telemetry: false,
-				sources: [
-					{ title: 'CreasyPhoto', url: `${path}/json` },
-					{ title: 'Login (Better Auth)', url: `${path}/login.json` }
-				]
-			}
-		})
+const tags = [
+	{ name: 'Albums', description: 'Albums that anyone can see' },
+	{ name: 'Photos', description: 'The photos in those albums' },
+	{ name: 'Favorites', description: 'The photos a person has marked with a heart' },
+	{ name: 'System', description: 'Whether the service works' }
+];
+
+/** The document of one part of the API, such as `v1`, with only the routes under `/api/<part>`. */
+export function describePart(api: AnyElysia, part: string, description: string) {
+	const { paths, components } = toOpenAPISchema(api, {
+		paths: new RegExp(`^(?!/api/${part}/)`)
+	});
+	const used = Object.values(paths).flatMap((path) =>
+		Object.values(path as Record<string, { tags?: string[] }>).flatMap((route) => route.tags ?? [])
 	);
+	return {
+		openapi: '3.1.2',
+		info: { title: `CreasyPhoto API ${part}`, description, version: part },
+		tags: tags.filter(({ name }) => used.includes(name)),
+		paths,
+		components
+	};
+}
+
+const latest = versions.at(-1);
+
+const parts = [
+	...versions.toReversed().map((version) => ({
+		part: version,
+		title: version === latest ? `${version} (latest)` : version,
+		description: 'For our own web app now, and for other apps later.'
+	})),
+	{
+		part: 'internal',
+		title: 'Internal',
+		description: 'Only for our own web app. It has no versions and can change at any time.'
+	}
+];
+
+const app = new Elysia()
+	.use(api)
+	.get(`${path}/login.json`, { detail: { hide: true } }, describeLogin);
+for (const { part, description } of parts) {
+	app.get(`${path}/${part}.json`, { detail: { hide: true } }, () =>
+		describePart(api, part, description)
+	);
+}
+
+export const docs = app.use(
+	openapi({
+		path,
+		// The plugin always makes a document of its own, at /json. It holds every part together.
+		documentation: {
+			info: { title: 'CreasyPhoto API', description: 'Every version together.', version: '0.0.0' },
+			tags
+		},
+		scalar: {
+			// The page runs this script from a CDN, so pin it.
+			version: '1.89.0',
+			// These send the document to Scalar's own service.
+			showDeveloperTools: 'never',
+			agent: { disabled: true },
+			mcp: { disabled: true },
+			telemetry: false,
+			// The first one is what the page opens with.
+			sources: [
+				...parts.map(({ part, title }) => ({ title, url: `${path}/${part}.json` })),
+				{ title: 'Login (Better Auth)', url: `${path}/login.json` }
+			]
+		}
+	})
+);

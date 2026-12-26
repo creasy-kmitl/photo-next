@@ -65,7 +65,17 @@ test('serves Better Auth', async ({ request }) => {
 });
 
 test('has no API docs page in production', async ({ request }) => {
-	for (const path of ['/api/openapi', '/api/openapi/json', '/api/openapi/login.json']) {
-		expect((await request.get(path)).status()).toBe(404);
+	for (const page of ['', '/json', '/v1.json', '/internal.json', '/login.json']) {
+		expect((await request.get(`/api/openapi${page}`)).status()).toBe(404);
 	}
+});
+
+test('says which API versions there are when someone asks for another one', async ({ request }) => {
+	const response = await request.get('/api/v99/albums');
+	expect(response.status()).toBe(404);
+	expect(await response.json()).toMatchObject({
+		code: 'unknown-api-version',
+		detail: 'Use one of these: /api/v1'
+	});
+	expect((await request.get('/api/v1/albums')).status()).toBe(200);
 });

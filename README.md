@@ -45,7 +45,8 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 
 - `alchemy.run.ts`: D1, R2 และ Worker ทั้งหมด
 - `src/lib/server/api/`: Elysia ที่ `/api` เรียกแบบมี type ผ่าน `createApi()` ใน `src/lib/api.ts`
-- `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด เปิดได้เฉพาะตอน `bun run dev`
+- `src/lib/server/api/v1/`: API เวอร์ชัน 1 ที่ `/api/v1` วิธีเพิ่มเวอร์ชันอยู่ในหัวข้อ API versions ของ `CLAUDE.md`
+- `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด แยกตามเวอร์ชัน เปิดได้เฉพาะตอน `bun run dev`
 - `src/lib/server/auth.ts`: Better Auth ที่ `/api/auth`
 - `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
 - `src/lib/server/albums.ts`: ดึงและค้นหาอัลบั้มสำหรับหน้ารวม ซึ่งมีเฉพาะอัลบั้มที่ publish
