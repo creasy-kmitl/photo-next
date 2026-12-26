@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { client } from './tests/support/fake-creasy';
+import { client, people } from './tests/support/fake-creasy';
 
 const fakeCreasy = 'http://localhost:4174/.well-known/openid-configuration';
 
@@ -20,7 +20,7 @@ export default defineConfig({
 				CREASY_CLIENT_ID: client.id,
 				CREASY_CLIENT_SECRET: client.secret,
 				CREASY_DISCOVERY_URL: fakeCreasy,
-				SUPER_ADMIN_EMAIL: ''
+				SUPER_ADMIN_EMAIL: people.boss.email
 			},
 			gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }
 		}

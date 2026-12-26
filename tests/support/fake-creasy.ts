@@ -10,6 +10,8 @@ export const client = { id: 'test-client', secret: 'test-client-secret' };
 
 export const people = {
 	ploy: { sub: 'creasy-1', email: 'ploy@example.com', email_verified: true, name: 'พลอย' },
+	/** The first super admin, by SUPER_ADMIN_EMAIL in playwright.config.ts. */
+	boss: { sub: 'creasy-3', email: 'boss@example.com', email_verified: true, name: 'บอส' },
 	unverified: {
 		sub: 'creasy-2',
 		email: 'someone@ezdn.invalid',

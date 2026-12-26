@@ -144,7 +144,13 @@ test('serves each version, our internal routes and the login routes as documents
 		return (await response.json<{ paths: Record<string, Record<string, Operation>> }>()).paths;
 	};
 
-	expect(Object.keys(await read('/api/openapi/internal.json'))).toEqual(['/api/internal/health']);
+	expect(Object.keys(await read('/api/openapi/internal.json'))).toEqual([
+		'/api/internal/health',
+		'/api/internal/album-slug',
+		'/api/internal/tags',
+		'/api/internal/albums/{album}/storage',
+		'/api/internal/albums/{album}'
+	]);
 	expect(Object.keys(await read('/api/openapi/v1.json'))).toEqual([
 		'/api/v1/albums',
 		'/api/v1/album-years',
@@ -154,7 +160,10 @@ test('serves each version, our internal routes and the login routes as documents
 		'/api/v1/albums/{album}/download',
 		'/api/v1/photos/{photo}',
 		'/api/v1/photos/{photo}/download',
-		'/api/v1/photos/{photo}/favorite'
+		'/api/v1/photos/{photo}/favorite',
+		'/api/v1/albums/{album}/sections',
+		'/api/v1/albums/{album}/sections/{section}',
+		'/api/v1/albums/{album}/sections/{section}/photos'
 	]);
 
 	const login = await read('/api/openapi/login.json');

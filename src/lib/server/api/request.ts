@@ -1,6 +1,6 @@
 // What the routes of every version need to know about a request.
 import { HTTPError, NotFound } from 'elysia';
-import { canSeeHidden } from '../access';
+import { can, canSeeHidden, type Scope } from '../access';
 import { getUser } from '../env';
 
 /** Whether the person who sent the request may see hidden albums. */
@@ -15,6 +15,16 @@ export function requireUserId() {
 	if (!user) throw new LoginNeeded();
 	if (user.suspendedAt) throw new Suspended();
 	return user.id;
+}
+
+class NotAllowed extends HTTPError.id('not-allowed', 403) {}
+
+/** The person who sent the request. Answers 401 or 403 if they may not do this. */
+export function requireScope(scope: Scope) {
+	requireUserId();
+	const user = getUser()!;
+	if (!can(user, scope)) throw new NotAllowed();
+	return user;
 }
 
 /** Answers 404 for what is missing or hidden. */
