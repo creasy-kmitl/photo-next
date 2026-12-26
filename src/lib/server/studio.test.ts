@@ -16,11 +16,15 @@ let db: ReturnType<typeof createDb>;
 const files = new Map<string, Uint8Array<ArrayBuffer>>();
 let brokenStorage = false;
 const bucket = {
-	async put(key: string, body: ReadableStream<Uint8Array>) {
+	async put(key: string, body: ReadableStream<Uint8Array> | Uint8Array<ArrayBuffer>) {
 		const bytes = new Uint8Array(await new Response(body).arrayBuffer());
 		if (brokenStorage) throw new Error('The storage is down');
 		files.set(key, bytes);
 		return { size: bytes.length };
+	},
+	get(key: string) {
+		const bytes = files.get(key);
+		return Promise.resolve(bytes ? { body: new Response(bytes).body } : null);
 	},
 	delete(keys: string | string[]) {
 		if (brokenStorage) return Promise.reject(new Error('The storage is down'));
@@ -36,6 +40,31 @@ const bucket = {
 		})
 };
 
+/** Stands in for Cloudflare Images. */
+let convertError: number | undefined;
+const images = {
+	input: () => images,
+	transform: () => images,
+	output: () =>
+		convertError === undefined
+			? Promise.resolve({ response: () => new Response(jpeg(2048, 1536)) })
+			: Promise.reject(Object.assign(new Error('No'), { code: convertError }))
+};
+
+/** Just enough of a JPEG and of a PNG to have a size. */
+const jpeg = (width: number, height: number) =>
+	new Uint8Array([
+		...[0xff, 0xd8, 0xff, 0xc0, 0, 8, 8],
+		...[height >> 8, height & 255, width >> 8, width & 255]
+	]);
+const png = (width: number, height: number) => {
+	const bytes = new Uint8Array(33);
+	bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+	new DataView(bytes.buffer).setUint32(16, width);
+	new DataView(bytes.buffer).setUint32(20, height);
+	return bytes;
+};
+
 /** Sends a request as someone with this role, and waits for the work that goes on after it. */
 async function ask(
 	method: string,
@@ -43,7 +72,12 @@ async function ask(
 	{ as = 'admin', json, ...init }: RequestInit & { as?: Role | null; json?: unknown } = {},
 	url = 'http://localhost:5179'
 ) {
-	const env = { DB: d1.DB, FILES: bucket, BETTER_AUTH_URL: url } as unknown as App.Platform['env'];
+	const env = {
+		DB: d1.DB,
+		FILES: bucket,
+		IMAGES: images,
+		BETTER_AUTH_URL: url
+	} as unknown as App.Platform['env'];
 	const work: Promise<unknown>[] = [];
 	const request = new Request(`${url}/api/${path}`, {
 		method,
@@ -60,9 +94,11 @@ async function ask(
 		user,
 		(more) => void work.push(more)
 	);
+	const text = response.headers.get('content-type')?.includes('json') ? await response.text() : '';
 	const answer = {
 		status: response.status,
-		body: await response.json<Record<string, unknown>>()
+		body: JSON.parse(text || '{}') as Record<string, unknown>,
+		type: response.headers.get('content-type')
 	};
 	await Promise.all(work);
 	return answer;
@@ -78,6 +114,18 @@ const upload = (album: string, content: string, more: Record<string, string> = {
 		body: content,
 		headers: { 'content-type': type, 'content-length': size }
 	});
+};
+
+const sendCopies = (
+	album: string,
+	photo: unknown,
+	{ thumb = jpeg(800, 600), preview = jpeg(2048, 1536), as = 'staff', ...more } = {}
+) => {
+	const body = new FormData();
+	body.set('thumb', new File([thumb], 'thumb.jpg', { type: 'image/jpeg' }));
+	body.set('preview', new File([preview], 'preview.jpg', { type: 'image/jpeg' }));
+	body.set('details', JSON.stringify({ width: 4000, height: 3000, ...more }));
+	return ask('PUT', `v1/albums/${album}/photos/${photo as string}/copies`, { as, body });
 };
 
 /** An album with photos that are ready, each with a small copy. */
@@ -127,6 +175,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
 	brokenStorage = false;
+	convertError = undefined;
 	files.clear();
 	await db.delete(schema.photo);
 	await db.delete(schema.albumPhoto);
@@ -148,7 +197,10 @@ test('each action is only for the roles that may do it', async () => {
 		['PATCH', `v1/albums/${id}`, { name }],
 		['GET', 'internal/album-slug?name=a'],
 		['GET', 'internal/tags'],
-		['DELETE', `internal/albums/${id}`, { name: 'Wrong' }]
+		['DELETE', `internal/albums/${id}`, { name: 'Wrong' }],
+		['PUT', `v1/albums/${id}/cover`],
+		['PUT', `v1/albums/${id}/logo`],
+		['DELETE', `v1/albums/${id}/logo`]
 	] as const;
 	const staff = [
 		['POST', `v1/albums/${id}/sections`, { name }],
@@ -158,7 +210,12 @@ test('each action is only for the roles that may do it', async () => {
 		['PATCH', `v1/albums/${id}/sections/a/photos`, {}],
 		['POST', `v1/albums/${id}/photos?name=a&checksum=${sha256('a')}`],
 		['DELETE', `v1/albums/${id}/photos`, { photos }],
-		['GET', `internal/albums/${id}/storage`]
+		['GET', `internal/albums/${id}/storage`],
+		['POST', `v1/albums/${id}/photos/a/jpeg`],
+		['GET', 'internal/albums'],
+		['GET', `internal/albums/${id}`],
+		['GET', `internal/albums/${id}/photos`],
+		['GET', 'internal/categories']
 	] as const;
 	for (const [method, path, json] of [...admins, ...staff]) {
 		expect((await ask(method, path, { as: null, json })).status, path).toBe(401);
@@ -357,9 +414,9 @@ test('skips a photo that the album has, but not one that another album has', asy
 	const other = await albumWith('Two');
 	const first = await upload(id, 'same');
 
-	expect(await upload(id, 'same')).toEqual({
+	expect(await upload(id, 'same')).toMatchObject({
 		status: 200,
-		body: { id: first.body.id, duplicate: true }
+		body: { id: first.body.id, duplicate: true, ready: false }
 	});
 	expect(files.size).toBe(1);
 	expect((await upload(other.id, 'same')).status).toBe(201);
@@ -485,4 +542,154 @@ test('tries again later when the storage does not delete a file', async () => {
 	await upload(next.id, 'two');
 	expect(await db.$count(schema.photo, eq(schema.photo.status, 'deleting'))).toBe(0);
 	expect(files.size).toBe(1);
+});
+
+test('shows a photo once it has its small copies', async () => {
+	const { id } = await albumWith('Copies');
+	const { body } = await upload(id, 'picture');
+	const takenAt = '2026-08-20T10:00:00.000Z';
+	const exif = { camera: 'Canon', iso: 400, latitude: 13.7 };
+
+	expect((await sendCopies(id, body.id, { as: null })).status).toBe(401);
+	expect((await sendCopies(id, body.id, { as: 'user' })).status).toBe(403);
+	expect((await sendCopies(id, 'nothing')).status).toBe(404);
+	expect((await sendCopies(id, body.id, { thumb: jpeg(801, 600) })).body.code).toBe(
+		'copy-unusable'
+	);
+	expect((await sendCopies(id, body.id, { preview: png(20, 20) })).body.code).toBe('copy-unusable');
+	expect(files.size).toBe(1);
+
+	const sent = await sendCopies(id, body.id, { takenAt, exif } as object);
+	expect(sent).toMatchObject({ status: 200, body: { id: body.id, takenAt } });
+	const again = await sendCopies(id, body.id);
+	expect(again.body).toEqual(sent.body);
+	expect(files.size).toBe(3);
+	expect((await db.select().from(schema.photo))[0]).toMatchObject({
+		status: 'ready',
+		width: 4000,
+		height: 3000,
+		exif
+	});
+	expect((await ask('GET', `v1/albums/${id}`)).body.photos).toBe(1);
+	expect((await albumRow(id)).thumbnailFileId).not.toBeNull();
+	expect((await upload(id, 'picture')).body).toMatchObject({ duplicate: true, ready: true });
+});
+
+test('a photo that is there already is still put in the section', async () => {
+	const { id, photos } = await albumWith('Twice', 'one');
+	await ask('POST', `v1/albums/${id}/sections`, { json: { name: 'Stage' } });
+	await upload(id, 'one', { section: 'stage' });
+	await upload(id, 'one', { section: 'stage' });
+
+	const { body } = await ask('GET', `internal/albums/${id}/photos`);
+	expect(body.photos).toMatchObject([{ id: photos[0], sections: ['stage'] }]);
+});
+
+test('converts HEIC photos for browsers that cannot open them', async () => {
+	const { id } = await albumWith('Heic');
+	const convert = (photo: unknown) =>
+		ask('POST', `v1/albums/${id}/photos/${photo as string}/jpeg`, { as: 'staff' });
+	const heic = { type: 'image/heic' };
+	const first = (await upload(id, 'one', heic)).body.id;
+
+	expect(await convert(first)).toMatchObject({ status: 200, type: 'image/jpeg' });
+	convertError = 9529;
+	expect((await convert(first)).body.code).toBe('convert-failed');
+	expect(await db.$count(schema.photo)).toBe(1);
+
+	convertError = 9422;
+	expect((await convert(first)).body.code).toBe('convert-limit-reached');
+	expect([await db.$count(schema.photo), files.size]).toEqual([0, 0]);
+
+	convertError = 9520;
+	const second = (await upload(id, 'two', heic)).body.id;
+	expect((await convert(second)).body.code).toBe('photo-not-convertible');
+	expect(await db.$count(schema.photo)).toBe(0);
+
+	convertError = undefined;
+	const picture = (await upload(id, 'three')).body.id;
+	expect((await convert(picture)).body.code).toBe('photo-not-convertible');
+	expect(await db.$count(schema.photo)).toBe(1);
+	expect((await convert('nothing')).status).toBe(404);
+});
+
+test('an album can have a cover and a logo of its own, and old ones are deleted', async () => {
+	const { id } = await albumWith('Pictures');
+	const put = (which: string, body: Uint8Array<ArrayBuffer>, size = body.length) =>
+		ask('PUT', `v1/albums/${id}/${which}`, { body, headers: { 'content-length': String(size) } });
+
+	const first = await put('cover', jpeg(1200, 800));
+	expect(first.status).toBe(200);
+	expect((await put('cover', jpeg(1200, 900))).body.url).not.toBe(first.body.url);
+	expect((await put('logo', png(512, 512))).status).toBe(200);
+	expect(files.size).toBe(2);
+
+	expect((await put('cover', jpeg(1201, 800))).body.code).toBe('picture-unusable');
+	expect((await put('cover', png(20, 20))).body.code).toBe('picture-unusable');
+	expect((await put('logo', jpeg(20, 20))).body.code).toBe('picture-unusable');
+	expect((await put('logo', png(20, 20), 6_000_000)).body.code).toBe('picture-too-large');
+	expect((await ask('PUT', 'v1/albums/nothing/logo', { body: png(20, 20) })).status).not.toBe(200);
+
+	expect((await ask('DELETE', `v1/albums/${id}/logo`)).status).toBe(204);
+	expect(files.size).toBe(1);
+	await ask('DELETE', `internal/albums/${id}`, { json: { name: 'Pictures' } });
+	expect([files.size, await db.$count(schema.file, eq(schema.file.kind, 'album_logo'))]).toEqual([
+		0, 0
+	]);
+});
+
+test('uploads that nobody finished are deleted after a day', async () => {
+	const { id } = await albumWith('Forgotten');
+	await upload(id, 'old');
+	await db.update(schema.photo).set({ createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });
+	await upload(id, 'new');
+	expect([await db.$count(schema.photo), files.size]).toEqual([1, 1]);
+});
+
+test('the studio lists every album, and finds them by name', async () => {
+	const { id } = await albumWith('Freshy Night', 'one');
+	await db.update(schema.album).set({ createdAt: new Date(0) });
+	await albumWith('Sport day');
+
+	const all = (await ask('GET', 'internal/albums', { as: 'staff' })).body;
+	expect(all).toMatchObject({ total: 2, pages: 1 });
+	expect(all.albums).toMatchObject([
+		{ name: 'Sport day', photos: 0, coverUrl: null },
+		{ id, name: 'Freshy Night', photos: 1, visibility: 'hide' }
+	]);
+	expect((await ask('GET', 'internal/albums?q=night+FRESHY')).body.total).toBe(1);
+	expect((await ask('GET', 'internal/albums?page=2')).body.albums).toEqual([]);
+	expect((await ask('GET', 'internal/categories')).body).toEqual({
+		categories: [{ slug: 'sport', name: 'กีฬา', nameEn: null }]
+	});
+});
+
+test('the studio shows an album with its empty sections, and its photos in parts', async () => {
+	const { id, photos } = await albumWith('Parts', 'one', 'two', 'three');
+	await ask('POST', `v1/albums/${id}/sections`, { json: { name: 'Stage' } });
+	await ask('POST', `v1/albums/${id}/sections`, { json: { name: 'Empty' } });
+	await ask('PATCH', `v1/albums/${id}/sections/stage/photos`, { json: { add: [photos[0]] } });
+	await upload(id, 'unfinished');
+
+	expect((await ask('GET', `internal/albums/${id}`)).body).toMatchObject({
+		photos: 3,
+		unsorted: 2,
+		storage: 'active',
+		sections: [
+			{ slug: 'stage', photos: 1 },
+			{ slug: 'empty', photos: 0 }
+		]
+	});
+	const list = async (query: string) => {
+		const { body } = await ask('GET', `internal/albums/${id}/photos?${query}`);
+		return body as { photos: { id: string }[]; next: string | null; total: number };
+	};
+	const first = await list('limit=2');
+	expect(first).toMatchObject({ total: 3, next: expect.any(String) as string });
+	const second = await list(`limit=2&after=${first.next}`);
+	expect(second.next).toBeNull();
+	expect([...first.photos, ...second.photos].map(({ id }) => id).sort()).toEqual(photos.sort());
+	expect((await list('section=stage')).total).toBe(1);
+	expect((await list('unsorted=true')).total).toBe(2);
+	expect((await ask('GET', 'internal/albums/nothing/photos')).status).toBe(404);
 });

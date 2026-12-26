@@ -11,6 +11,7 @@ import { Credentials } from '@alchemy.run/cloudflare';
 import { layerRuntime, Runtime } from '@alchemy.run/cloudflare-runtime/core';
 import * as Assets from '@alchemy.run/cloudflare-runtime/core/bindings/assets/Assets';
 import * as D1 from '@alchemy.run/cloudflare-runtime/core/bindings/d1/D1';
+import * as Images from '@alchemy.run/cloudflare-runtime/core/bindings/images/Images';
 import * as R2 from '@alchemy.run/cloudflare-runtime/core/bindings/r2-bucket/R2Bucket';
 import * as Text from '@alchemy.run/cloudflare-runtime/core/bindings/Text';
 import * as WorkerProxy from '@alchemy.run/cloudflare-runtime/core/proxy/WorkerProxy';
@@ -69,6 +70,7 @@ const preview = Effect.gen(function* () {
 			Assets.local('ASSETS'),
 			D1.local({ binding: 'DB' }),
 			R2.local({ binding: 'FILES' }),
+			Images.local({ binding: 'IMAGES' }),
 			Text.local('NODE_ENV', 'production'),
 			Text.local('BETTER_AUTH_URL', `http://localhost:${port}`),
 			Text.local('BETTER_AUTH_SECRET', randomBytes(32).toString('base64url')),

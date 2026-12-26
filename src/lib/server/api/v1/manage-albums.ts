@@ -1,8 +1,11 @@
-import { Elysia, t } from 'elysia';
+import { Elysia, HTTPError, t } from 'elysia';
 import { longestSlug, slugPattern } from '../../../slug';
+import { coverSide, largestCopy, logoSide } from '../../../picture-sizes';
 import { createAlbum, updateAlbum } from '../../album-edit';
+import { removeLogo, setAlbumPicture } from '../../album-pictures';
 import { createDb } from '../../db';
-import { getEnv } from '../../env';
+import { afterwards, getEnv } from '../../env';
+import { cleanUp } from '../../remove';
 import {
 	addSection,
 	changeSection,
@@ -75,7 +78,38 @@ const sectionProblems = {
 const photoIds = (description: string) =>
 	t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 500, description }));
 
+const notAdmin = problem('The person is not an admin, or the account is suspended');
+const newPicture = {
+	200: t.Object(
+		{ url: text('Address of the picture. A new picture always has a new one.') },
+		{ description: 'The album has the picture' }
+	),
+	401: loginNeeded,
+	403: notAdmin,
+	404: noAlbum,
+	413: problem('`picture-too-large`: over 5 MB, or the size is missing'),
+	422: problem('`picture-unusable`: another type of file, or too many pixels'),
+	500: problem('The database or the file storage cannot be reached')
+};
+const pictureBody = (type: string) => ({
+	required: true,
+	description: 'The picture itself, not a form',
+	content: { [type]: { schema: { type: 'string', format: 'binary' } as const } }
+});
+
 const db = () => createDb(getEnv().DB);
+
+class PictureTooLarge extends HTTPError.id('picture-too-large', 413) {}
+
+async function takePicture(album: string, which: 'cover' | 'logo', request: Request) {
+	const user = requireScope('albums:write');
+	const size = Number(request.headers.get('content-length') ?? Infinity);
+	if (!(size <= largestCopy)) throw new PictureTooLarge();
+	const picture = new Uint8Array(await request.arrayBuffer());
+	const stored = found(await setAlbumPicture(db(), album, which, picture, user.id));
+	afterwards(() => cleanUp(db()));
+	return stored;
+}
 
 export const manageAlbums = new Elysia()
 	.post(
@@ -97,7 +131,7 @@ export const manageAlbums = new Elysia()
 			response: {
 				201: albumLink('The album was made'),
 				401: loginNeeded,
-				403: problem('The person is not an admin, or the account is suspended'),
+				403: notAdmin,
 				409: problem(
 					'`slug-taken` when another album has this slug, or `storage-needed` when the person has not connected a storage'
 				),
@@ -134,7 +168,7 @@ export const manageAlbums = new Elysia()
 			response: {
 				200: albumLink('The album was changed'),
 				401: loginNeeded,
-				403: problem('The person is not an admin, or the account is suspended'),
+				403: notAdmin,
 				404: noAlbum,
 				409: problem('`slug-taken`: another album has this slug'),
 				422: problem(
@@ -145,7 +179,65 @@ export const manageAlbums = new Elysia()
 		},
 		async ({ params, body }) => {
 			requireScope('albums:write');
-			return found(await updateAlbum(db(), params.album, body));
+			const changed = found(await updateAlbum(db(), params.album, body));
+			// The cover before this one may have been uploaded only for this album.
+			if (body.cover) afterwards(() => cleanUp(db()));
+			return changed;
+		}
+	)
+	.put(
+		'/albums/:album/cover',
+		{
+			parse: 'none',
+			detail: {
+				summary: 'Upload a cover of its own for an album',
+				description: `A JPEG with at most ${coverSide} pixels on the longer side. To use a photo of the album, change \`cover\` of the album instead. For admins. Scope: \`albums:write\`.`,
+				tags: ['Albums'],
+				requestBody: pictureBody('image/jpeg')
+			},
+			params: albumParams,
+			response: newPicture
+		},
+		({ params, request }) => takePicture(params.album, 'cover', request)
+	)
+	.put(
+		'/albums/:album/logo',
+		{
+			parse: 'none',
+			detail: {
+				summary: 'Upload the logo of an album',
+				description: `A PNG with at most ${logoSide} pixels on the longer side. It can be see-through. For admins. Scope: \`albums:write\`.`,
+				tags: ['Albums'],
+				requestBody: pictureBody('image/png')
+			},
+			params: albumParams,
+			response: newPicture
+		},
+		({ params, request }) => takePicture(params.album, 'logo', request)
+	)
+	.delete(
+		'/albums/:album/logo',
+		{
+			detail: {
+				summary: 'Remove the logo of an album',
+				description: 'Does nothing when it has none. For admins. Scope: `albums:write`.',
+				tags: ['Albums']
+			},
+			params: albumParams,
+			response: {
+				204: t.Void({ description: 'The album has no logo' }),
+				401: loginNeeded,
+				403: notAdmin,
+				404: noAlbum,
+				422: problem('The slug or ID is too long'),
+				500: noDatabase
+			}
+		},
+		async ({ params, status }) => {
+			requireScope('albums:write');
+			found(await removeLogo(db(), params.album));
+			afterwards(() => cleanUp(db()));
+			return status(204, undefined);
 		}
 	)
 	.post(

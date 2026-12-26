@@ -1,4 +1,17 @@
-import { and, eq, exists, inArray, ne, notExists, sql, type SQL } from 'drizzle-orm';
+import {
+	and,
+	eq,
+	exists,
+	inArray,
+	isNotNull,
+	lt,
+	ne,
+	notExists,
+	notInArray,
+	or,
+	sql,
+	type SQL
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { HTTPError } from 'elysia';
 import { findAlbumId } from './album';
@@ -7,6 +20,7 @@ import type { createDb } from './db';
 import { album, albumPhoto, file, photo, storageConnection } from './db/schema';
 import { getEnv } from './env';
 import { openStorage } from './storage';
+import { forgottenUpload } from './upload';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -90,11 +104,42 @@ export async function deleteAlbum(db: Db, slugOrId: string, name: string) {
 const thumb = alias(file, 'thumb');
 const preview = alias(file, 'preview');
 
+/** Marks uploads that never got their small copies, and that nobody has tried again for a day. */
+const markForgotten = (db: Db) => {
+	const forgotten = and(
+		inArray(photo.status, ['uploading', 'failed']),
+		lt(photo.createdAt, new Date(Date.now() - forgottenUpload))
+	);
+	const ids = db.select({ id: photo.id }).from(photo).where(forgotten);
+	return db.batch([
+		db.delete(albumPhoto).where(inArray(albumPhoto.photoId, ids)),
+		db.update(photo).set({ status: 'deleting' }).where(forgotten)
+	]);
+};
+
+/** Deletes the covers and logos that were uploaded for an album and that no album has now. */
+async function deleteOldPictures(db: Db) {
+	const used = (column: typeof album.thumbnailFileId) =>
+		db.select({ id: column }).from(album).where(isNotNull(column));
+	const old = or(
+		and(eq(file.kind, 'album_thumbnail'), notInArray(file.id, used(album.thumbnailFileId))),
+		and(eq(file.kind, 'album_logo'), notInArray(file.id, used(album.logoFileId)))
+	);
+	const files = await db.select({ id: file.id, key: file.key }).from(file).where(old).limit(100);
+	for (const { id, key } of files) {
+		// The row goes last, so that the next call tries again what failed here.
+		await getEnv().FILES.delete(key);
+		await db.delete(file).where(eq(file.id, id));
+	}
+}
+
 /**
- * Deletes the files of the photos that are marked, and then the photos. A photo whose storage does
- * not answer keeps its mark, so the next call tries again.
+ * Deletes the files that nothing uses any more: of photos that are marked or were never finished,
+ * and old covers and logos. What could not be deleted is tried again by the next call.
  */
 export async function cleanUp(db: Db) {
+	await markForgotten(db);
+	await deleteOldPictures(db);
 	const failed: string[] = [];
 	for (;;) {
 		const photos = await db

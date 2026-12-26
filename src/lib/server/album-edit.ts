@@ -141,12 +141,13 @@ export async function createAlbum(db: Db, values: AlbumValues, userId: string) {
 	return made;
 }
 
-/** The small copy of a photo in the album, for its cover. */
+/** The small copy of a photo in the album, for its cover. `random` takes another one than now, if there is one. */
 async function coverId(db: Db, albumId: string, photoId: string) {
 	const [found] = await db
 		.select({ id: photo.thumbFileId })
 		.from(albumPhoto)
 		.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
+		.innerJoin(album, eq(album.id, albumPhoto.albumId))
 		.where(
 			and(
 				eq(albumPhoto.albumId, albumId),
@@ -155,7 +156,7 @@ async function coverId(db: Db, albumId: string, photoId: string) {
 				photoId === 'random' ? undefined : eq(photo.id, photoId)
 			)
 		)
-		.orderBy(sql`random()`)
+		.orderBy(sql`${photo.thumbFileId} is ${album.thumbnailFileId}`, sql`random()`)
 		.limit(1);
 	return found?.id;
 }

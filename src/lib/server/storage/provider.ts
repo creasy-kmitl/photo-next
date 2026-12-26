@@ -20,7 +20,7 @@ export type StorageProvider = {
 	 */
 	upload(account: StorageAccount, original: NewOriginal): Promise<string>;
 	/** Opens an original by the ID the provider gave it. */
-	read(account: StorageAccount, ref: string): Promise<ReadableStream>;
+	read(account: StorageAccount, ref: string): Promise<ReadableStream<Uint8Array>>;
 	/** Deletes an original for good. One that is gone already is fine. */
 	delete(account: StorageAccount, ref: string): Promise<void>;
 	/** Bytes in the account, for a provider that can tell. Includes files that are not ours. */

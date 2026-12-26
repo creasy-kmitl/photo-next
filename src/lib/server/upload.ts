@@ -25,6 +25,9 @@ export const uploadsAtOnce = 3;
 /** An upload that has not finished by now was given up. */
 const longestUpload = 15 * 60 * 1000;
 
+/** One that nobody has come back to by now. `cleanUp` deletes it. */
+export const forgottenUpload = 24 * 60 * 60 * 1000;
+
 export class WrongType extends HTTPError.id('photo-type-not-supported', 415) {}
 export class TooLarge extends HTTPError.id('photo-too-large', 413) {}
 export class NoSize extends HTTPError.id('content-length-needed', 411) {}
@@ -77,7 +80,8 @@ function checked(body: ReadableStream<Uint8Array>, { size, checksum }: NewPhoto)
 
 /**
  * Sends an original on to the album's storage while it comes in. The photo stays `uploading`, and
- * so out of sight, until it has its small copies. Undefined when there is no such album.
+ * so out of sight, until `finishPhoto` gives it its small copies. `ready` tells whether a photo that
+ * was there already has them. Undefined when there is no such album.
  */
 export async function uploadPhoto(
 	db: Db,
@@ -170,10 +174,19 @@ export async function uploadPhoto(
 	]);
 	if (!added.length) {
 		await db.delete(photo).where(eq(photo.id, id));
-		const [first] = await sameId;
+		const [first] = await db
+			.select({ id: photo.id, status: photo.status })
+			.from(albumPhoto)
+			.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
+			.where(same);
 		// The other upload of this photo failed a moment ago.
 		if (!first) throw new NotStored();
-		return { id: first.id, duplicate: true };
+		if (target)
+			await db
+				.insert(photoSection)
+				.values({ albumId, sectionId: target.id, photoId: first.id })
+				.onConflictDoNothing();
+		return { id: first.id, duplicate: true, ready: first.status === 'ready' };
 	}
 
 	const { stream, result } = checked(body, file);
@@ -201,7 +214,7 @@ export async function uploadPhoto(
 		console.error(`Photo ${id} was not stored`, error);
 		throw new NotStored();
 	}
-	return { id, duplicate: false };
+	return { id, duplicate: false, ready: false };
 }
 
 /** How full the album's storage is. Undefined when there is no such album. */

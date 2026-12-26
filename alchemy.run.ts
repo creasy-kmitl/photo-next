@@ -18,6 +18,8 @@ export const Website = Cloudflare.Website.SvelteKit('Website', {
 	env: {
 		DB: Database,
 		FILES: Files,
+		// Opens HEIC photos for browsers that cannot. On this computer it cannot open them either.
+		IMAGES: Cloudflare.Images.Images('IMAGES'),
 		// Elysia sends error details to the client unless this is set.
 		NODE_ENV: 'production',
 		BETTER_AUTH_URL: process.env.DEV_PORT

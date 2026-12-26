@@ -41,6 +41,15 @@ const searchText = sql`lower(concat_ws(' ',
 	where ${albumTag.albumId} = ${album.id}
 )))`;
 
+/** An album must have every word. */
+const hasWords = (q: string) =>
+	q
+		.toLowerCase()
+		.split(/\s+/)
+		.filter(Boolean)
+		// Not LIKE: D1 limits its pattern to 50 bytes, which is only 16 Thai letters.
+		.map((word) => sql`instr(${searchText}, ${word}) > 0`);
+
 // The ID settles ties, so that no album shows up on two pages.
 const orders = {
 	newest: [desc(day), desc(album.id)],
@@ -51,13 +60,11 @@ const orders = {
 /** One page of published albums. */
 export async function listAlbums(db: Db, filter: AlbumFilter) {
 	const { q = '', sort = 'newest', page = 1, limit = 12 } = filter;
-	const words = q.toLowerCase().split(/\s+/).filter(Boolean);
 	const matches = and(
 		listed,
 		filter.category ? eq(category.slug, filter.category) : undefined,
 		filter.year ? eq(year, filter.year) : undefined,
-		// Not LIKE: D1 limits its pattern to 50 bytes, which is only 16 Thai letters.
-		...words.map((word) => sql`instr(${searchText}, ${word}) > 0`)
+		...hasWords(q)
 	);
 
 	const [albums, [{ total }]] = await Promise.all([
@@ -90,11 +97,48 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 	return { albums, total, pages: Math.ceil(total / limit) };
 }
 
+/** One page of every album, hidden ones too, the one that was made last first. Only for staff. */
+export async function listAllAlbums(db: Db, { q = '', page = 1, limit = 30 }: AlbumFilter) {
+	const matches = and(...hasWords(q));
+	const [albums, [{ total }]] = await Promise.all([
+		db
+			.select({
+				id: album.id,
+				name: album.name,
+				nameEn: album.nameEn,
+				date: album.eventDate,
+				visibility: album.visibility,
+				photos,
+				coverUrl: cover.url
+			})
+			.from(album)
+			.leftJoin(category, eq(category.id, album.categoryId))
+			.leftJoin(cover, eq(cover.id, album.thumbnailFileId))
+			.where(matches)
+			.orderBy(desc(album.createdAt), desc(album.id))
+			.limit(limit)
+			.offset((page - 1) * limit),
+		db
+			.select({ total: count() })
+			.from(album)
+			.leftJoin(category, eq(category.id, album.categoryId))
+			.where(matches)
+	]);
+	return { albums, total, pages: Math.ceil(total / limit) };
+}
+
 /** Years in which a published album was posted, latest first. */
 export async function listYears(db: Db) {
 	const rows = await db.selectDistinct({ year }).from(album).where(listed).orderBy(desc(year));
 	return rows.map((row) => row.year);
 }
+
+/** Every category, for choosing one. */
+export const listAllCategories = (db: Db) =>
+	db
+		.select({ slug: category.slug, name: category.name, nameEn: category.nameEn })
+		.from(category)
+		.orderBy(asc(category.position), asc(category.name));
 
 /** Categories with a published album. The others would lead to an empty page. */
 export const listCategories = (db: Db) =>
