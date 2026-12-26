@@ -1,4 +1,7 @@
 <script lang="ts">
+	import LogOutIcon from '@lucide/svelte/icons/log-out';
+	import PlusIcon from '@lucide/svelte/icons/plus';
+	import TrashIcon from '@lucide/svelte/icons/trash';
 	import { invalidateAll } from '$app/navigation';
 	import { authClient } from '#lib/auth-client.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -43,7 +46,10 @@
 			</p>
 		</div>
 		<form method="POST" action="?/logout">
-			<Button type="submit" variant="outline">{m.account_logout()}</Button>
+			<Button type="submit" variant="outline">
+				<LogOutIcon data-icon="inline-start" />
+				{m.account_logout()}
+			</Button>
 		</form>
 	</header>
 
@@ -66,6 +72,7 @@
 						disabled={waiting}
 						onclick={() => run(() => authClient.passkey.deletePasskey({ id: passkey.id }))}
 					>
+						<TrashIcon data-icon="inline-start" />
 						{m.account_passkey_delete()}
 					</Button>
 				</div>
@@ -81,6 +88,7 @@
 				disabled={waiting}
 				onclick={() => run(() => authClient.passkey.addPasskey({ name: passkeyName }))}
 			>
+				<PlusIcon data-icon="inline-start" />
 				{m.account_passkey_add()}
 			</Button>
 		</Card.Footer>

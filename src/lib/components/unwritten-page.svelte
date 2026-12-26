@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HouseIcon from '@lucide/svelte/icons/house';
 	import { resolve } from '$app/paths';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
@@ -19,7 +20,10 @@
 	<main class="flex flex-1 flex-col items-start gap-4 py-16">
 		<h1 class="text-2xl font-semibold">{title}</h1>
 		<p class="text-muted-foreground">{m.page_unwritten()}</p>
-		<Button href={resolve('/')} variant="outline">{m.page_home()}</Button>
+		<Button href={resolve('/')} variant="outline">
+			<HouseIcon data-icon="inline-start" />
+			{m.page_home()}
+		</Button>
 	</main>
 	<SiteFooter {user} />
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import HouseIcon from '@lucide/svelte/icons/house';
+	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import brokenLaptop from '#lib/assets/broken-laptop.svg';
@@ -42,10 +44,14 @@
 				{#if !notFound}
 					<!-- A full page load, because the app itself may be what failed. -->
 					<Button href={page.url.pathname + page.url.search} data-sveltekit-reload>
+						<RotateCwIcon data-icon="inline-start" />
 						{m.error_retry()}
 					</Button>
 				{/if}
-				<Button href={resolve('/')} variant="outline">{m.page_home()}</Button>
+				<Button href={resolve('/')} variant="outline">
+					<HouseIcon data-icon="inline-start" />
+					{m.page_home()}
+				</Button>
 			</Empty.Content>
 		</Empty.Root>
 	</main>
