@@ -8,23 +8,23 @@ import * as schema from '../src/lib/server/db/schema';
 type Db = ReturnType<typeof createDb>;
 
 const categories = {
-	campus: 'กิจกรรมมหาลัย',
-	concert: 'คอนเสิร์ต',
-	sport: 'กีฬา',
-	graduation: 'รับปริญญา',
-	culture: 'ประเพณี',
-	workshop: 'ค่ายและเวิร์กช็อป'
+	campus: ['กิจกรรมมหาลัย', 'Campus life'],
+	concert: ['คอนเสิร์ต', 'Concerts'],
+	sport: ['กีฬา', 'Sports'],
+	graduation: ['รับปริญญา', 'Graduation'],
+	culture: ['ประเพณี', 'Traditions'],
+	workshop: ['ค่ายและเวิร์กช็อป', 'Camps & workshops']
 };
 
 const tags = {
-	night: 'กลางคืน',
-	outdoor: 'กลางแจ้ง',
-	freshy: 'เฟรชชี่',
-	band: 'วงดนตรี',
-	graduate: 'บัณฑิต',
-	tech: 'เทค',
-	shops: 'ร้านค้า',
-	riverside: 'ริมน้ำ'
+	night: ['กลางคืน', 'Night'],
+	outdoor: ['กลางแจ้ง', 'Outdoor'],
+	freshy: ['เฟรชชี่', 'Freshmen'],
+	band: ['วงดนตรี', 'Bands'],
+	graduate: ['บัณฑิต', 'Graduates'],
+	tech: ['เทค', 'Tech'],
+	shops: ['ร้านค้า', 'Shops'],
+	riverside: ['ริมน้ำ', 'Riverside']
 };
 
 type Sample = [
@@ -79,6 +79,33 @@ const descriptions: Record<string, string> = {
 	'songkran-2026': 'สรงน้ำพระ รดน้ำผู้ใหญ่ และเล่นน้ำหน้าอาคารเรียน'
 };
 
+/** The rest have no English, so an English page shows the text above. */
+const english: Record<string, { nameEn?: string; descriptionEn?: string }> = {
+	'winter-market-2026': {
+		descriptionEn: 'The last night market of the year, with student stalls, warm food and lights.'
+	},
+	'music-in-the-park-8': {
+		nameEn: 'Music in the Park #8',
+		descriptionEn: 'Six student bands on the lawn'
+	},
+	'color-sports-2026': {
+		nameEn: 'Color Sports Day 2026',
+		descriptionEn: 'Four colors and two full days, from the parade to the football final.'
+	},
+	'loy-krathong-2026': {
+		nameEn: 'Loy Krathong 2026',
+		descriptionEn: 'Banana leaf krathongs and lanterns by the water'
+	},
+	'graduation-2026': { nameEn: 'Graduation Ceremony 2026' },
+	// A name without a description.
+	'graduation-rehearsal-2026': { nameEn: 'Graduation Rehearsal 2026' },
+	'freshy-basketball-final': {
+		nameEn: 'Freshman Basketball Final',
+		descriptionEn: 'The deciding game'
+	},
+	'songkran-2026': { nameEn: 'Songkran 2026' }
+};
+
 /** The rest have no logo, as many real albums will. */
 const withLogo = [
 	'winter-market-2026',
@@ -92,7 +119,7 @@ const withLogo = [
 const sampleId = (id: string) => `sample-${id}`;
 const owner = sampleId('owner');
 
-/** Adds the sample albums. Running it again adds only what is missing. */
+/** Adds the sample albums. Running it again adds what is missing, and brings the texts and logos back. */
 export async function addSamples(db: Db) {
 	const { user, storageConnection, category, tag, file, album, albumTag } = schema;
 	const add = async (insert: { onConflictDoNothing(): PromiseLike<unknown> }) =>
@@ -106,11 +133,19 @@ export async function addSamples(db: Db) {
 			.insert(storageConnection)
 			.values({ id: owner, userId: owner, provider: 'sample', accountId: owner })
 	);
-	for (const [position, [slug, name]] of Object.entries(categories).entries()) {
+	for (const [position, [slug, [name, nameEn]]] of Object.entries(categories).entries()) {
 		await add(db.insert(category).values({ id: sampleId(slug), slug, name, position }));
+		await db
+			.update(category)
+			.set({ nameEn })
+			.where(eq(category.id, sampleId(slug)));
 	}
-	for (const [slug, name] of Object.entries(tags)) {
+	for (const [slug, [name, nameEn]] of Object.entries(tags)) {
 		await add(db.insert(tag).values({ id: sampleId(slug), slug, name }));
+		await db
+			.update(tag)
+			.set({ nameEn })
+			.where(eq(tag.id, sampleId(slug)));
 	}
 
 	for (const [slug, name, categorySlug, tagSlugs, eventDate, photos, visibility] of albums) {
@@ -162,6 +197,13 @@ export async function addSamples(db: Db) {
 		await db
 			.update(album)
 			.set({ description })
+			.where(eq(album.id, sampleId(slug)));
+	}
+
+	for (const [slug, texts] of Object.entries(english)) {
+		await db
+			.update(album)
+			.set(texts)
 			.where(eq(album.id, sampleId(slug)));
 	}
 

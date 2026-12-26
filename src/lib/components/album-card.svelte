@@ -1,12 +1,15 @@
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
+	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 
 	type Album = {
 		slug: string;
 		name: string;
+		nameEn: string | null;
 		description: string | null;
+		descriptionEn: string | null;
 		date: string | null;
 		photos: number;
 		coverUrl: string | null;
@@ -20,6 +23,7 @@
 	const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
 	const numberFormat = new Intl.NumberFormat(locale);
 
+	const description = $derived(localized(album.description, album.descriptionEn));
 	const details = $derived([
 		...(album.date ? [dateFormat.format(new Date(album.date))] : []),
 		m.album_photos({ count: album.photos, text: numberFormat.format(album.photos) })
@@ -57,9 +61,11 @@
 		{/if}
 	</div>
 	<div class="flex flex-col gap-1 px-1">
-		<h2 class="line-clamp-2 text-lg leading-snug font-medium">{album.name}</h2>
-		{#if album.description}
-			<p class="line-clamp-2 text-sm leading-relaxed">{album.description}</p>
+		<h2 class="line-clamp-2 text-lg leading-snug font-medium">
+			{localized(album.name, album.nameEn)}
+		</h2>
+		{#if description}
+			<p class="line-clamp-2 text-sm leading-relaxed">{description}</p>
 		{/if}
 		<p class="flex flex-wrap gap-x-1 text-sm text-muted-foreground">
 			{#each details as detail, index (index)}

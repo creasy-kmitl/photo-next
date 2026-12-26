@@ -17,6 +17,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
+	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -129,8 +130,8 @@
 				class="-mx-4 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:-mx-0.5 sm:px-0.5"
 			>
 				{@render categoryLink('', m.albums_all())}
-				{#each data.categories as { slug, name } (slug)}
-					{@render categoryLink(slug, name)}
+				{#each data.categories as { slug, name, nameEn } (slug)}
+					{@render categoryLink(slug, localized(name, nameEn))}
 				{/each}
 			</nav>
 		{/if}

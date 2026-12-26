@@ -47,7 +47,7 @@ export const app = new Elysia({ prefix: '/api' })
 					t.String({
 						maxLength: 100,
 						description:
-							'Words to look for in the name, slug, description, category and tags. An album must match all of them.'
+							'Words to look for in the name, slug, description, category and tags, in Thai and in English. An album must match all of them.'
 					})
 				),
 				category: t.Optional(
@@ -77,8 +77,15 @@ export const app = new Elysia({ prefix: '/api' })
 							t.Object({
 								slug: t.String({ description: 'Name in the URL, as in `/album/<slug>`' }),
 								name: t.String({ description: 'Name of the album' }),
+								nameEn: t.Union([t.String(), t.Null()], {
+									description: 'Name in English, or null if it has none. Show `name` then.'
+								}),
 								description: t.Union([t.String(), t.Null()], {
 									description: 'What the album is about, as plain text, or null if it has none'
+								}),
+								descriptionEn: t.Union([t.String(), t.Null()], {
+									description:
+										'The description in English, or null if it has none. Show `description` then.'
 								}),
 								date: t.Union([t.String(), t.Null()], {
 									description: 'Date of the event as YYYY-MM-DD, or null if it has none'
@@ -122,7 +129,10 @@ export const app = new Elysia({ prefix: '/api' })
 						categories: t.Array(
 							t.Object({
 								slug: t.String({ description: 'Send this as `category` when listing albums' }),
-								name: t.String({ description: 'Name of the category' })
+								name: t.String({ description: 'Name of the category' }),
+								nameEn: t.Union([t.String(), t.Null()], {
+									description: 'Name in English, or null if it has none. Show `name` then.'
+								})
 							}),
 							{ description: 'The categories' }
 						)

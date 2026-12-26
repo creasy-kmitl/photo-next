@@ -25,11 +25,13 @@ beforeAll(async () => {
 		.insert(schema.storageConnection)
 		.values({ id: 'storage', userId: 'owner', provider: 'test', accountId: 'test' });
 	await db.insert(schema.category).values([
-		{ id: 'sport', slug: 'sport', name: 'กีฬา', position: 2 },
+		{ id: 'sport', slug: 'sport', name: 'กีฬา', nameEn: 'Sports', position: 2 },
 		{ id: 'concert', slug: 'concert', name: 'คอนเสิร์ต', position: 1 },
 		{ id: 'secret', slug: 'secret', name: 'ลับ', position: 0 }
 	]);
-	await db.insert(schema.tag).values({ id: 'night', slug: 'night', name: 'กลางคืน' });
+	await db
+		.insert(schema.tag)
+		.values({ id: 'night', slug: 'night', name: 'กลางคืน', nameEn: 'After dark' });
 	const upload = (id: string, kind: 'album_thumbnail' | 'album_logo') => ({
 		id,
 		kind,
@@ -45,7 +47,9 @@ beforeAll(async () => {
 	await db.insert(schema.album).values([
 		album('sports-day', {
 			name: 'กีฬาสี',
+			nameEn: 'Color Games',
 			description: 'ขบวนพาเหรดและกองเชียร์',
+			descriptionEn: 'Parade and cheering',
 			eventDate: '2026-12-05',
 			categoryId: 'sport',
 			thumbnailFileId: 'cover',
@@ -110,11 +114,23 @@ test('searches the name, slug, description, category and tags, and needs every w
 	expect(await slugs({ q: 'night', category: 'concert' })).toEqual(['freshy']);
 });
 
+test('searches the English texts too, and albums without them are still found', async () => {
+	expect(await slugs({ q: 'color games' })).toEqual(['sports-day']);
+	expect(await slugs({ q: 'cheering' })).toEqual(['sports-day']);
+	expect(await slugs({ q: 'กีฬาสี sports' })).toEqual(['sports-day']);
+	expect(await slugs({ q: 'after dark' })).toEqual(['freshy']);
+});
+
 test('takes % and _ as plain letters, and long Thai words', async () => {
 	expect(await slugs({ q: '100%' })).toEqual(['same-day']);
 	expect(await slugs({ q: 'n_n' })).toEqual(['same-day']);
 	expect(await slugs({ q: 'ก'.repeat(100) })).toEqual([]);
-	expect(await slugs({ q: 'n '.repeat(50) })).toEqual(['undated', 'same-day', 'freshy']);
+	expect(await slugs({ q: 'n '.repeat(50) })).toEqual([
+		'sports-day',
+		'undated',
+		'same-day',
+		'freshy'
+	]);
 });
 
 test('sorts by oldest and by most photos', async () => {
@@ -148,7 +164,9 @@ test('counts only photos that are ready', async () => {
 		{
 			slug: 'freshy',
 			name: 'Freshy Night',
+			nameEn: null,
 			description: null,
+			descriptionEn: null,
 			date: '2026-09-12',
 			photos: 2,
 			coverUrl: null,
@@ -168,7 +186,7 @@ test('gives the description, cover and logo of an album', async () => {
 
 test('lists categories in order, without those that have nothing to show', async () => {
 	expect(await listCategories(db)).toEqual([
-		{ slug: 'concert', name: 'คอนเสิร์ต' },
-		{ slug: 'sport', name: 'กีฬา' }
+		{ slug: 'concert', name: 'คอนเสิร์ต', nameEn: null },
+		{ slug: 'sport', name: 'กีฬา', nameEn: 'Sports' }
 	]);
 });

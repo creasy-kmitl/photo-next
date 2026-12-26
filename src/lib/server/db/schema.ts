@@ -143,9 +143,13 @@ export const file = snakeCase.table('file', {
 	createdAt: createdAt()
 });
 
+// Names are in Thai, or whatever language they were typed in. The `En` columns are optional, and
+// pages in English show the first text when they are empty.
+
 export const category = snakeCase.table('category', {
 	id: id(),
 	name: text().notNull(),
+	nameEn: text(),
 	slug: text().notNull().unique(),
 	position: integer().notNull().default(0)
 });
@@ -155,8 +159,10 @@ export const album = snakeCase.table(
 	{
 		id: id(),
 		name: text().notNull(),
+		nameEn: text(),
 		slug: text().notNull().unique(),
 		description: text(),
+		descriptionEn: text(),
 		/** `hide`: staff only. `unlist`: anyone with the link. `publish`: also in the album list. */
 		visibility: text({ enum: ['hide', 'unlist', 'publish'] })
 			.notNull()
@@ -190,6 +196,7 @@ export const album = snakeCase.table(
 export const tag = snakeCase.table('tag', {
 	id: id(),
 	name: text().notNull(),
+	nameEn: text(),
 	slug: text().notNull().unique()
 });
 

@@ -108,6 +108,25 @@ test('offers the way back when nothing matches, and never finds hidden albums', 
 	await expect(search(page)).toHaveValue('');
 });
 
+test('shows English names on the English page, or the Thai ones if there are none', async ({
+	page
+}) => {
+	await page.goto('/');
+	await expect(cards(page).nth(1)).toContainText('ดนตรีในสวน ครั้งที่ 8');
+	await page.getByRole('banner').getByRole('button', { name: 'ภาษา ไทย' }).click();
+	await page.getByRole('menuitemradio', { name: 'English' }).click();
+
+	await expect(cards(page).nth(1)).toContainText('Music in the Park #8');
+	await expect(cards(page).nth(1)).toContainText('Six student bands on the lawn');
+	await page.getByRole('link', { name: 'Traditions' }).click();
+	await expect(cards(page)).toHaveCount(3);
+	await expect(cards(page).nth(0)).toContainText('Loy Krathong 2026');
+	await expect(cards(page).nth(1)).toContainText('พิธีไหว้ครู 2569');
+	// An English name with only a Thai description.
+	await expect(cards(page).nth(2)).toContainText('Songkran 2026');
+	await expect(cards(page).nth(2)).toContainText('สรงน้ำพระ');
+});
+
 test('searches without JavaScript', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const page = await context.newPage();

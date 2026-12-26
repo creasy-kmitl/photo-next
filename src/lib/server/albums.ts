@@ -29,8 +29,10 @@ const photos = sql<number>`(
 	where ${albumPhoto.albumId} = ${album.id} and ${photo.status} = 'ready'
 )`;
 
-const searchText = sql`lower(concat_ws(' ', ${album.name}, ${album.slug}, ${album.description}, ${category.name}, (
-	select group_concat(${tag.name}, ' ') from ${albumTag}
+const searchText = sql`lower(concat_ws(' ', 
+	${album.name}, ${album.nameEn}, ${album.slug}, ${album.description}, ${album.descriptionEn},
+	${category.name}, ${category.nameEn}, (
+	select group_concat(concat_ws(' ', ${tag.name}, ${tag.nameEn}), ' ') from ${albumTag}
 	inner join ${tag} on ${tag.id} = ${albumTag.tagId}
 	where ${albumTag.albumId} = ${album.id}
 )))`;
@@ -58,7 +60,9 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 			.select({
 				slug: album.slug,
 				name: album.name,
+				nameEn: album.nameEn,
 				description: album.description,
+				descriptionEn: album.descriptionEn,
 				date: album.eventDate,
 				photos,
 				coverUrl: cover.url,
@@ -84,7 +88,7 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 /** Categories with a published album. The others would lead to an empty page. */
 export const listCategories = (db: Db) =>
 	db
-		.select({ slug: category.slug, name: category.name })
+		.select({ slug: category.slug, name: category.name, nameEn: category.nameEn })
 		.from(category)
 		.where(
 			exists(
