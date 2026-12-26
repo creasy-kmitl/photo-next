@@ -29,13 +29,13 @@
 <a
 	href="/album/{album.slug}"
 	class={cn(
-		'group flex min-w-0 flex-col gap-2.5 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+		'group flex min-w-0 flex-col gap-3 rounded-(--cover-radius) outline-none [--cover-radius:var(--radius-xl)] focus-visible:ring-3 focus-visible:ring-ring/50 sm:[--cover-radius:var(--radius-2xl)]',
 		large && 'col-span-2 lg:row-span-2'
 	)}
 >
 	<div
 		class={cn(
-			'relative flex items-center justify-center overflow-hidden rounded-2xl bg-muted',
+			'relative flex items-center justify-center overflow-hidden rounded-(--cover-radius) bg-muted',
 			large ? 'aspect-3/2 lg:aspect-auto lg:min-h-0 lg:flex-1' : 'aspect-4/3'
 		)}
 	>
@@ -51,19 +51,20 @@
 			<ImageIcon class="size-8 text-muted-foreground" />
 		{/if}
 		{#if album.logoUrl}
-			<!-- Always white behind it: a logo can have any colour, and so can the picture. -->
+			<!-- Always white behind it: a logo can have any colour, and so can the picture.
+			     Its corner follows the cover's: the same curve, less the gap between them. -->
 			<img
 				src={album.logoUrl}
 				alt=""
 				loading={large ? 'eager' : 'lazy'}
 				class={cn(
-					'absolute bottom-2 left-2 max-w-1/2 rounded-lg bg-white object-contain p-1 shadow-sm',
-					large ? 'h-12 sm:bottom-4 sm:left-4 sm:h-16 sm:rounded-xl sm:p-2' : 'h-9 sm:h-10'
+					'absolute bottom-2 left-2 max-w-3/5 rounded-[calc(var(--cover-radius)-0.5rem)] bg-white object-contain shadow-sm',
+					large ? 'h-13 p-1.5 sm:h-16 sm:p-2' : 'h-9 p-1 sm:h-11 sm:p-1.5'
 				)}
 			/>
 		{/if}
 	</div>
-	<div class="flex flex-col gap-0.5">
+	<div class="flex flex-col gap-0.5 px-1">
 		<h2 class={cn('line-clamp-2 leading-snug font-medium', large && 'text-xl font-semibold')}>
 			{album.name}
 		</h2>

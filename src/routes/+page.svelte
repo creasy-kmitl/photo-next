@@ -160,7 +160,7 @@
 				{/each}
 			</div>
 		{:else if noAlbums}
-			<Empty.Root class="flex-none border">
+			<Empty.Root class="flex-none rounded-2xl border">
 				<Empty.Header>
 					<Empty.Media variant="icon"><ImagesIcon /></Empty.Media>
 					<Empty.Title>{m.albums_none()}</Empty.Title>
@@ -168,7 +168,7 @@
 				</Empty.Header>
 			</Empty.Root>
 		{:else}
-			<Empty.Root class="flex-none border" role="status">
+			<Empty.Root class="flex-none rounded-2xl border" role="status">
 				<Empty.Header>
 					<Empty.Media><img src={unplugged} alt="" class="h-44 w-auto" /></Empty.Media>
 					<Empty.Title>{m.albums_not_found()}</Empty.Title>
