@@ -97,57 +97,54 @@
 	</header>
 
 	<main class="flex flex-1 flex-col gap-5 pt-2 pb-16">
-		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-			<h1 class="text-2xl font-semibold">{m.albums_title()}</h1>
-			{#if !noAlbums}
-				<form
-					role="search"
-					action="/"
-					class="w-full sm:max-w-xs"
-					onsubmit={(event) => {
-						event.preventDefault();
-						search();
-					}}
-				>
-					{#if data.category}
-						<input type="hidden" name="category" value={data.category} />
+		<h1 class="sr-only">{m.albums_title()}</h1>
+		{#if !noAlbums}
+			<form
+				role="search"
+				action="/"
+				onsubmit={(event) => {
+					event.preventDefault();
+					search();
+				}}
+			>
+				{#if data.category}
+					<input type="hidden" name="category" value={data.category} />
+				{/if}
+				<InputGroup.Root class="h-11">
+					<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
+					<InputGroup.Input
+						bind:value={query}
+						oninput={() => search(250)}
+						name="q"
+						maxlength={100}
+						autocomplete="off"
+						enterkeyhint="search"
+						class="text-base"
+						placeholder={m.albums_search()}
+						aria-label={m.albums_search()}
+					/>
+					{#if query}
+						<InputGroup.Addon align="inline-end">
+							<InputGroup.Button
+								size="icon-xs"
+								aria-label={m.albums_search_clear()}
+								onclick={() => {
+									query = '';
+									search();
+								}}
+							>
+								<XIcon />
+							</InputGroup.Button>
+						</InputGroup.Addon>
 					{/if}
-					<InputGroup.Root class="h-11">
-						<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
-						<InputGroup.Input
-							bind:value={query}
-							oninput={() => search(250)}
-							name="q"
-							maxlength={100}
-							autocomplete="off"
-							enterkeyhint="search"
-							class="text-base"
-							placeholder={m.albums_search()}
-							aria-label={m.albums_search()}
-						/>
-						{#if query}
-							<InputGroup.Addon align="inline-end">
-								<InputGroup.Button
-									size="icon-xs"
-									aria-label={m.albums_search_clear()}
-									onclick={() => {
-										query = '';
-										search();
-									}}
-								>
-									<XIcon />
-								</InputGroup.Button>
-							</InputGroup.Addon>
-						{/if}
-					</InputGroup.Root>
-				</form>
-			{/if}
-		</div>
+				</InputGroup.Root>
+			</form>
+		{/if}
 
 		{#if data.categories.length}
 			<nav
 				aria-label={m.albums_category()}
-				class="-mx-4 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0.5"
+				class="-mx-4 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:-mx-0.5 sm:px-0.5"
 			>
 				{@render categoryLink('', m.albums_all())}
 				{#each data.categories as { slug, name } (slug)}
