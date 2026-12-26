@@ -8,6 +8,7 @@
 	import shooting from '#lib/assets/shooting.svg';
 	import shootingStill from '#lib/assets/shooting-still.svg';
 	import AlbumAbout from '#lib/components/album/album-about.svelte';
+	import LayoutMenu from '#lib/components/album/layout-menu.svelte';
 	import PhotoGrid from '#lib/components/album/photo-grid.svelte';
 	import PhotoViewer from '#lib/components/album/photo-viewer.svelte';
 	import SelectionBar from '#lib/components/album/selection-bar.svelte';
@@ -18,6 +19,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { photoLayoutCookie, type PhotoLayout } from '#lib/photo-layout.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
 
@@ -87,6 +89,23 @@
 	};
 	const rowAtTop = $derived(rowPlace < (topBar.away ? 0 : 48));
 
+	let layout = $derived(data.layout);
+	async function changeLayout(next: PhotoLayout) {
+		// For a year. The server reads it for the next page.
+		document.cookie = `${photoLayoutCookie}=${next}; path=/; max-age=31536000; samesite=lax`;
+		// Further down the page, the first photo in full view stays where it is.
+		const from = rowAtTop ? 108 : Infinity;
+		const tile = [...(results?.querySelectorAll('[data-photo]') ?? [])].find(
+			(photo) => photo.getBoundingClientRect().top >= from
+		);
+		const before = tile?.getBoundingClientRect().top ?? 0;
+		layout = next;
+		await tick();
+		if (!tile) return;
+		scrollBy({ top: tile.getBoundingClientRect().top - before, behavior: 'instant' });
+		topBar.ignoreScroll();
+	}
+
 	let selection = $state<SvelteSet<string>>();
 	let results = $state<HTMLElement>();
 	afterNavigate(({ shallow, type, from, to }) => {
@@ -117,7 +136,8 @@
 	</Button>
 {/snippet}
 
-<div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
+<!-- Without scroll anchoring: changeLayout() already keeps the place. -->
+<div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 [overflow-anchor:none] sm:px-6">
 	<SiteHeader user={data.user} row={rowAtTop} />
 
 	<main class="flex flex-1 flex-col gap-6 pt-3 pb-16">
@@ -144,6 +164,7 @@
 						{/each}
 					{/if}
 				</nav>
+				<LayoutMenu {layout} onselect={changeLayout} />
 				<!-- Keeps its place while people choose, so that the sections do not move. -->
 				<Button
 					variant="outline"
@@ -155,7 +176,7 @@
 				</Button>
 			</div>
 			<div bind:this={results}>
-				<PhotoGrid {photos} {selection} href={photoAddress} onopen={openPhoto} />
+				<PhotoGrid {photos} {layout} {selection} href={photoAddress} onopen={openPhoto} />
 			</div>
 		{:else}
 			<Empty.Root class="flex-none rounded-2xl border">

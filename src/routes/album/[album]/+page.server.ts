@@ -1,9 +1,10 @@
 import { error, redirect } from '@sveltejs/kit';
 import { photosPerPage } from '#lib/album-photos.svelte.js';
 import { createApi } from '#lib/api.js';
+import { photoLayoutCookie, readPhotoLayout } from '#lib/photo-layout.js';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ fetch, params, url }) => {
+export const load: PageServerLoad = async ({ cookies, fetch, params, url }) => {
 	const read = (name: string) => url.searchParams.get(name)?.slice(0, 100) || undefined;
 	const [section, photo] = [read('section'), read('photo')];
 	const api = createApi(url.origin, fetch).v1.albums({ album: params.album });
@@ -35,6 +36,7 @@ export const load: PageServerLoad = async ({ fetch, params, url }) => {
 	return {
 		album: album.data,
 		section: section ?? '',
+		layout: readPhotoLayout(cookies.get(photoLayoutCookie)),
 		first: first.data,
 		opened:
 			opened?.data && place >= 0

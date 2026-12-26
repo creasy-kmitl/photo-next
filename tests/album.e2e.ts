@@ -144,6 +144,116 @@ test('downloads one photo, or the chosen ones', async ({ page }) => {
 	await expect.poll(() => new Set(names).size).toBe(2);
 });
 
+const layoutMenu = (page: Page) => page.getByRole('button', { name: 'รูปแบบการแสดงรูป' });
+async function chooseLayout(page: Page, name: 'Grid' | 'Masonry') {
+	await layoutMenu(page).click();
+	await page.getByRole('menuitemradio', { name }).click();
+	await expect(page.getByRole('menu')).toHaveCount(0);
+}
+/** The left edges of the photos, which are few in columns and many in rows. */
+const edges = (page: Page) =>
+	tiles(page).evaluateAll((all) => [
+		...new Set(all.map((tile) => Math.round(tile.getBoundingClientRect().left)))
+	]);
+
+for (const [width, columns] of [
+	[1280, 3],
+	[390, 2]
+]) {
+	test(`shows the photos in columns, without cropping or overlaps, ${width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(album);
+		expect((await edges(page)).length).toBeGreaterThan(columns);
+		await chooseLayout(page, 'Masonry');
+		expect(await edges(page)).toHaveLength(columns);
+
+		await tiles(page).last().scrollIntoViewIfNeeded();
+		await expect.poll(() => tiles(page).count()).toBeGreaterThan(60);
+		const { photos } = (await (
+			await page.request.get('/api/v1/albums/color-sports-2026/photos?limit=60')
+		).json()) as { photos: { width: number; height: number }[] };
+		const found = await tiles(page).evaluateAll((all) => {
+			const boxes = all.map((tile) => tile.getBoundingClientRect());
+			const end = Math.max(...boxes.map(({ bottom }) => bottom));
+			return {
+				ratios: boxes.map(({ width, height }) => width / height),
+				overlaps: boxes.filter((a, i) =>
+					boxes.some(
+						(b, j) =>
+							i !== j &&
+							a.left < b.right - 1 &&
+							b.left < a.right - 1 &&
+							a.top < b.bottom - 1 &&
+							b.top < a.bottom - 1
+					)
+				).length,
+				leftOver: all[0].parentElement!.getBoundingClientRect().bottom - end,
+				wide: document.documentElement.scrollWidth - innerWidth
+			};
+		});
+		photos.forEach((photo, i) =>
+			expect(found.ratios[i]).toBeCloseTo(Math.max(photo.width / photo.height, 0.5), 1)
+		);
+		expect(found.overlaps).toBe(0);
+		expect(Math.abs(found.leftOver)).toBeLessThan(2);
+		expect(found.wide).toBeLessThanOrEqual(0);
+	});
+}
+
+test('remembers the layout, and opens in it before any script runs', async ({ page, browser }) => {
+	await page.goto(album);
+	await chooseLayout(page, 'Masonry');
+	await sections(page).getByRole('link', { name: 'ฟุตบอล' }).click();
+	await expect(page).toHaveURL(`${album}?section=football`);
+	expect(await edges(page)).toHaveLength(3);
+	await page.goto('/album/winter-market-2026');
+	await expect(layoutMenu(page)).toContainText('Masonry');
+
+	const context = await browser.newContext({
+		javaScriptEnabled: false,
+		storageState: await page.context().storageState()
+	});
+	const still = await context.newPage();
+	await still.goto(album);
+	expect(await edges(still)).toHaveLength(3);
+	await context.close();
+
+	await chooseLayout(page, 'Grid');
+	await page.reload();
+	await expect(layoutMenu(page)).toContainText('Grid');
+});
+
+test('another layout keeps the place, the section and the chosen photos', async ({ page }) => {
+	await page.goto(`${album}?section=football`);
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await page.getByRole('checkbox', { name: 'รูปที่ 2', exact: true }).click();
+	await page.mouse.move(200, 400);
+	await page.mouse.wheel(0, 1500);
+	await page.waitForTimeout(400);
+	const firstInView = () =>
+		tiles(page).evaluateAll((all) => {
+			const tile = all.find((photo) => photo.getBoundingClientRect().top >= 108)!;
+			return { id: tile.getAttribute('data-photo'), top: tile.getBoundingClientRect().top };
+		});
+	const barEnd = () =>
+		page.locator('header [data-top-bar]').evaluate((bar) => bar.getBoundingClientRect().bottom);
+	for (const layout of ['Masonry', 'Grid'] as const) {
+		const before = await firstInView();
+		const bar = await barEnd();
+		await chooseLayout(page, layout);
+		await page.waitForTimeout(400);
+		const top = await page
+			.locator(`[data-photo="${before.id}"]`)
+			.evaluate((tile) => tile.getBoundingClientRect().top);
+		expect(Math.abs(top - before.top)).toBeLessThan(2);
+		expect(await barEnd()).toBe(bar);
+	}
+	await expect(page).toHaveURL(`${album}?section=football`);
+	await expect(page.getByText('เลือกแล้ว 1 รูป')).toBeVisible();
+});
+
 for (const width of [1280, 390]) {
 	test(`the sections stay in place, then follow the bar at the top, ${width}px`, async ({
 		page

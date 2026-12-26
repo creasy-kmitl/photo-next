@@ -57,30 +57,31 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 
 - A text button that does something or goes somewhere has one icon before its text: `<HouseIcon data-icon="inline-start" />`.
 - No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer.
-- Only a control everyone knows may be an icon alone: close, clear, previous and next. Give it an `aria-label`. The sort menu also hides its text on phones, but keeps it for screen readers.
+- Only a control everyone knows may be an icon alone: close, clear, previous and next. Give it an `aria-label`. The sort and photo layout menus also hide their text on phones, but keep it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
-- Each option in the sort and year menus has an icon, so that the two look alike.
+- Each option in the sort, year and photo layout menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
 - The same action has the same icon everywhere. Look here first, and add new ones:
 
-| Action          | Icon                |
-| --------------- | ------------------- |
-| Back to home    | `house`             |
-| Try again       | `rotate-cw`         |
-| Show albums     | `images`            |
-| Search          | `search`            |
-| Log in, log out | `log-in`, `log-out` |
-| My account      | `user-round`        |
-| Add, delete     | `plus`, `trash`     |
-| Passkey         | `key-round`         |
-| Copy            | `copy`              |
-| Open in browser | `external-link`     |
-| Sort            | `arrow-up-down`     |
-| Choose a year   | `calendar-days`     |
-| Download        | `download`          |
-| Details         | `info`              |
-| Choose photos   | `list-checks`       |
-| Open a map      | `map-pin`           |
+| Action          | Icon                              |
+| --------------- | --------------------------------- |
+| Back to home    | `house`                           |
+| Try again       | `rotate-cw`                       |
+| Show albums     | `images`                          |
+| Search          | `search`                          |
+| Log in, log out | `log-in`, `log-out`               |
+| My account      | `user-round`                      |
+| Add, delete     | `plus`, `trash`                   |
+| Passkey         | `key-round`                       |
+| Copy            | `copy`                            |
+| Open in browser | `external-link`                   |
+| Sort            | `arrow-up-down`                   |
+| Choose a year   | `calendar-days`                   |
+| Download        | `download`                        |
+| Details         | `info`                            |
+| Choose photos   | `list-checks`                     |
+| Photo layout    | `layout-grid`, `layout-dashboard` |
+| Open a map      | `map-pin`                         |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 
