@@ -123,13 +123,21 @@ test('a passkey added on the account page logs in and returns to page A', async 
 test('login waits until the policy and terms are ticked', async ({ page, request, baseURL }) => {
 	await openLoginFromAlbumA(page);
 	const box = page.getByRole('checkbox', { name: 'รับทราบ' });
+	const reminder = page.getByText('ติ๊กรับทราบนโยบายและข้อกำหนดก่อนเข้าสู่ระบบ');
 	await expect(box).not.toBeChecked();
+	await expect(box).toHaveAttribute('aria-invalid', 'false');
 	for (const name of ['ใช้บัญชี Creasy', 'ใช้ passkey']) {
 		await page.getByRole('button', { name }).click();
 		await expect(box).toBeFocused();
+		await expect(box).toHaveAttribute('aria-invalid', 'true');
+		await expect(reminder).toBeVisible();
 		await expect(page).toHaveURL(/\/login\?returnTo=/);
 		await box.blur();
 	}
+
+	await box.check();
+	await expect(reminder).toBeHidden();
+	await expect(box).toHaveAttribute('aria-invalid', 'false');
 
 	// A request that skips the page is sent back too.
 	const response = await request.post('/login', {
@@ -138,6 +146,8 @@ test('login waits until the policy and terms are ticked', async ({ page, request
 		maxRedirects: 0
 	});
 	expect(response.headers().location).toContain('error=not_accepted');
+	await page.goto(response.headers().location);
+	await expect(reminder).toBeVisible();
 
 	// The tick is remembered on this device, for the next login.
 	await logInWithCreasy(page, 'cancel');

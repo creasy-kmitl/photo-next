@@ -11,6 +11,8 @@
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -20,7 +22,10 @@
 	let passkeyFailed = $state(false);
 	let waiting = $state(false);
 	let copied = $state<boolean>();
-	let acceptBox = $state<HTMLInputElement>();
+	let accepted = $derived(data.accepted);
+	let acceptBox = $state<HTMLElement | null>(null);
+	let askedToAccept = $derived(data.error === 'not_accepted');
+	const mustAccept = $derived(askedToAccept && !accepted);
 
 	// Both logos are drawn for a white background, so these buttons stay white.
 	const brand = 'bg-white text-neutral-900 hover:bg-neutral-100 hover:text-neutral-900';
@@ -30,9 +35,16 @@
 	const errors = {
 		cancelled: m.login_error_cancelled,
 		other_method: m.login_error_other_method,
-		not_accepted: m.login_error_not_accepted,
 		failed: m.login_error_failed
 	};
+
+	/** False when the box is not ticked yet. It then shows why, and moves to the box. */
+	function checkAccepted() {
+		if (accepted) return true;
+		askedToAccept = true;
+		acceptBox?.focus();
+		return false;
+	}
 
 	async function copy(address: string) {
 		try {
@@ -48,7 +60,7 @@
 		event.currentTarget.select();
 
 	async function usePasskey() {
-		if (!acceptBox?.reportValidity()) return;
+		if (!checkAccepted()) return;
 		waiting = true;
 		passkeyFailed = false;
 		const { error } = await authClient.signIn.passkey();
@@ -116,28 +128,50 @@
 						<p class="leading-relaxed text-muted-foreground">{m.login_in_app_help()}</p>
 					{:else}
 						<div role="alert" class="text-sm text-destructive empty:hidden">
-							{passkeyFailed ? m.login_error_passkey() : data.error ? errors[data.error]() : ''}
+							{passkeyFailed
+								? m.login_error_passkey()
+								: data.error && data.error !== 'not_accepted'
+									? errors[data.error]()
+									: ''}
 						</div>
-						<label class="flex items-start gap-3 leading-relaxed">
-							<input
-								bind:this={acceptBox}
-								type="checkbox"
+						<Field.Field orientation="horizontal" data-invalid={mustAccept}>
+							<Checkbox
+								bind:ref={acceptBox}
+								bind:checked={accepted}
+								id="accepted"
 								name="accepted"
 								form="login"
 								required
-								defaultChecked={data.accepted}
-								class="mt-1 size-4 shrink-0 accent-primary"
+								aria-invalid={mustAccept}
+								aria-describedby={mustAccept ? 'accepted-error' : undefined}
 							/>
-							<span>
-								{m.login_accept()}<a href={resolve('/privacy')} target="_blank" class={link}>
-									{m.privacy_title()}
-								</a>{m.login_accept_and()}<a href={resolve('/terms')} target="_blank" class={link}>
-									{m.terms_title()}
-								</a>
-							</span>
-						</label>
+							<Field.Content>
+								<Field.Label for="accepted" class="block leading-relaxed font-normal">
+									{m.login_accept()}<a href={resolve('/privacy')} target="_blank" class={link}>
+										{m.privacy_title()}
+									</a>{m.login_accept_and()}<a
+										href={resolve('/terms')}
+										target="_blank"
+										class={link}
+									>
+										{m.terms_title()}
+									</a>
+								</Field.Label>
+								{#if mustAccept}
+									<Field.Error id="accepted-error">{m.login_error_not_accepted()}</Field.Error>
+								{/if}
+							</Field.Content>
+						</Field.Field>
 						{#if data.providers.google || data.providers.creasy}
-							<form id="login" method="POST" class="flex flex-col gap-3">
+							<form
+								id="login"
+								method="POST"
+								novalidate
+								onsubmit={(event) => {
+									if (!checkAccepted()) event.preventDefault();
+								}}
+								class="flex flex-col gap-3"
+							>
 								<input type="hidden" name="returnTo" value={data.returnTo} />
 								{#if data.providers.google}
 									<Button
