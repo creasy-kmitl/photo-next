@@ -6,7 +6,7 @@ const search = (page: Page) => page.getByRole('textbox', { name: 'ค้นห�
 
 test('shows published albums, newest first, and loads older ones', async ({ page }) => {
 	await page.goto('/');
-	await expect(cards(page)).toHaveCount(13);
+	await expect(cards(page)).toHaveCount(12);
 	await expect(cards(page).first()).toContainText('Winter Market 2026');
 	await expect(cards(page).first()).toContainText('ตลาดนัดกลางคืนส่งท้ายปี');
 	await expect(cards(page).first()).toContainText('412 รูป');
@@ -25,6 +25,18 @@ test('shows published albums, newest first, and loads older ones', async ({ page
 	await expect(older).toBeHidden();
 	await expect(page.getByText('Photo Walk')).toBeHidden();
 	await expect(page.getByText('Valentine Market')).toBeHidden();
+});
+
+test('gives every cover the same size, whatever text is below it', async ({ page }) => {
+	await page.goto('/');
+	const sizes = await cards(page).evaluateAll((links) =>
+		links.map((link) => {
+			const { width, height } = link.firstElementChild!.getBoundingClientRect();
+			return `${Math.round(width)}x${Math.round(height)}`;
+		})
+	);
+	expect(sizes).toHaveLength(12);
+	expect(new Set(sizes).size).toBe(1);
 });
 
 test('says so when older albums fail to load, and can try again', async ({ page }) => {
@@ -70,7 +82,7 @@ test('offers the way back when nothing matches, and never finds hidden albums', 
 	await expect(cards(page)).toHaveCount(0);
 
 	await page.getByRole('link', { name: 'ดูอัลบั้มทั้งหมด' }).click();
-	await expect(cards(page)).toHaveCount(13);
+	await expect(cards(page)).toHaveCount(12);
 	await expect(search(page)).toHaveValue('');
 });
 

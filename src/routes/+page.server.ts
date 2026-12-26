@@ -9,8 +9,7 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 
 	const { v1 } = createApi(url.origin, fetch);
 	const [albums, categories] = await Promise.all([
-		// Without a filter the first album is large and takes the space of four, so 13 fill the grid.
-		v1.albums.get({ query: { ...filter, limit: filtered ? 12 : 13 } }),
+		v1.albums.get({ query: filter }),
 		v1.categories.get()
 	]);
 	if (albums.error || categories.error) error(500, 'The albums could not be loaded.');
