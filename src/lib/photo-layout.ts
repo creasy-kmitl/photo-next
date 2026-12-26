@@ -12,7 +12,7 @@ export const readPhotoLayout = (value: string | undefined): PhotoLayout =>
 export type Place = { column: number; above: number; gaps: number };
 
 /** About how high the gap is, compared to the width of a column. */
-const gapHeight = 0.02;
+const gapHeight = 0.05;
 
 /**
  * Puts every photo in the shortest column so far, so they stay in order from the top. More photos

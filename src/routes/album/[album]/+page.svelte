@@ -149,6 +149,14 @@
 
 	let selection = $state<SvelteSet<string>>();
 	let downloading = $state(false);
+	let startButton = $state<HTMLElement | null>(null);
+	let stopButton = $state<HTMLElement | null>(null);
+	async function choose(on: boolean) {
+		selection = on ? new SvelteSet() : undefined;
+		// The pressed button is gone, so the keyboard goes on from the one that undoes it.
+		await tick();
+		(on ? stopButton : startButton)?.focus({ preventScroll: true });
+	}
 	let results = $state<HTMLElement>();
 	let choices: HTMLElement | undefined;
 	/** On phones the row is wider than the screen. Not scrollIntoView(), which can move the page. */
@@ -250,7 +258,16 @@
 				{#if selection}
 					<!-- In place of the sections, because another section would drop the chosen photos. -->
 					<div class="flex min-w-0 flex-1">
-						<DownloadButton {selection} bind:downloading ondone={() => (selection = undefined)} />
+						<Button
+							bind:ref={stopButton}
+							class="h-11 rounded-album bg-foreground text-background tabular-nums hover:bg-foreground/85"
+							title={m.photos_select_stop()}
+							disabled={downloading}
+							onclick={() => choose(false)}
+						>
+							<XIcon data-icon="inline-start" />
+							{m.photos_selecting({ count: selection.size })}
+						</Button>
 					</div>
 				{:else}
 					<nav
@@ -283,21 +300,20 @@
 					</nav>
 				{/if}
 				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
-				<Button
-					variant="outline"
-					class="h-11 rounded-album bg-transparent tabular-nums aria-pressed:bg-foreground aria-pressed:text-background"
-					aria-pressed={Boolean(selection)}
-					disabled={downloading || !photos.total}
-					onclick={() => (selection = selection ? undefined : new SvelteSet())}
-				>
-					{#if selection}
-						<XIcon data-icon="inline-start" />
-						{m.photos_selecting({ count: selection.size })}
-					{:else}
+				{#if selection}
+					<DownloadButton {selection} bind:downloading ondone={() => choose(false)} />
+				{:else}
+					<Button
+						bind:ref={startButton}
+						variant="outline"
+						class="h-11 rounded-album bg-transparent"
+						disabled={!photos.total}
+						onclick={() => choose(true)}
+					>
 						<ListChecksIcon data-icon="inline-start" />
 						{m.photos_select()}
-					{/if}
-				</Button>
+					</Button>
+				{/if}
 			</div>
 			<div bind:this={results}>
 				{#if photos.total}

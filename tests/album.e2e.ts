@@ -205,11 +205,11 @@ test('downloads one photo, or the chosen ones', async ({ page }) => {
 	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
 	await page.getByRole('checkbox', { name: 'รูปที่ 2', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'กำลังเลือก 2' })).toBeVisible();
-	await page.getByRole('button', { name: 'ดาวน์โหลด' }).click();
+	await page.getByRole('button', { name: 'ดาวน์โหลด 2 รูป' }).click();
 	await expect.poll(() => new Set(names).size).toBe(2);
 });
 
-test('while choosing photos, the download button takes the place of the sections', async ({
+test('choosing photos puts the way out at the left and the download at the right', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 390, height: 800 });
@@ -222,9 +222,10 @@ test('while choosing photos, the download button takes the place of the sections
 	const start = page.getByRole('button', { name: 'เลือกรูป' });
 	const choosing = page.getByRole('button', { name: 'กำลังเลือก' });
 	const download = page.getByRole('button', { name: 'ดาวน์โหลด' });
-	await start.click();
+	// A double click must not reach the download button, which is now in the same place.
+	const { x: startsAt } = (await start.boundingBox())!;
+	await start.dblclick();
 	await expect(choosing).toHaveText('กำลังเลือก 0');
-	await expect(choosing).toHaveAttribute('aria-pressed', 'true');
 	await expect(sections(page)).toBeHidden();
 	await expect(download).toBeDisabled();
 	expect(await top()).toBe(before);
@@ -232,9 +233,18 @@ test('while choosing photos, the download button takes the place of the sections
 	await page.getByRole('checkbox', { name: 'รูปที่ 3', exact: true }).click();
 	await expect(choosing).toHaveText('กำลังเลือก 2');
 	await expect(download).toBeEnabled();
+	await expect(download).toHaveAccessibleName('ดาวน์โหลด 2 รูป');
+	const [left, right] = [(await choosing.boundingBox())!, (await download.boundingBox())!];
+	expect(left.x).toBe(16);
+	expect(right.x + right.width).toBe(390 - 16);
+	expect(Math.abs(right.x - startsAt)).toBeLessThan(80);
 
 	await choosing.click();
-	await expect(start).toHaveAttribute('aria-pressed', 'false');
+	await expect(start).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(choosing).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(start).toBeFocused();
 	await expect(download).toBeHidden();
 	await expect(page.getByRole('checkbox')).toHaveCount(0);
 	await expect(sections(page).getByRole('link', { name: 'ฟุตบอล' })).toBeInViewport({ ratio: 0.99 });

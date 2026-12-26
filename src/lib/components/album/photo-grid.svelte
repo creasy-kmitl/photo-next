@@ -109,7 +109,7 @@
 	.squares {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 0.375rem;
+		gap: 0.625rem;
 	}
 	.squares > :global(.tile) {
 		aspect-ratio: 1;
@@ -121,7 +121,7 @@
 	/* Every photo is as wide as its column. photo-layout.ts has chosen the column and what is above. */
 	.columns {
 		--columns: 2;
-		--gap: 0.375rem;
+		--gap: 0.625rem;
 		--width: calc((100cqw - (var(--columns) - 1) * var(--gap)) / var(--columns));
 		position: relative;
 		height: var(--narrow-height);
@@ -139,11 +139,11 @@
 	@container (min-width: 40rem) {
 		.squares {
 			grid-template-columns: repeat(5, minmax(0, 1fr));
-			gap: 0.5rem;
+			gap: 0.875rem;
 		}
 		.columns {
 			--columns: 3;
-			--gap: 0.5rem;
+			--gap: 0.875rem;
 			height: var(--wide-height);
 		}
 		.columns > :global(.tile) {
