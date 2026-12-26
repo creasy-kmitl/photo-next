@@ -39,7 +39,7 @@ test('reaches D1 and R2', async ({ request }) => {
 
 test('switches to English and remembers it', async ({ page }) => {
 	await page.goto('/');
-	await page.getByRole('button', { name: 'ภาษา ไทย' }).click();
+	await page.getByRole('banner').getByRole('button', { name: 'ภาษา ไทย' }).click();
 	await expect(page.getByRole('menuitemradio', { name: 'ไทย' })).toBeChecked();
 	await page.getByRole('menuitemradio', { name: 'English' }).click();
 
@@ -47,6 +47,23 @@ test('switches to English and remembers it', async ({ page }) => {
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	await expect(page).toHaveURL('/');
+});
+
+test('has the language, privacy and terms in the footer', async ({ page }) => {
+	const footer = page.getByRole('contentinfo');
+	for (const [link, path] of [
+		['นโยบายความเป็นส่วนตัว', '/privacy'],
+		['ข้อกำหนดการใช้งาน', '/terms']
+	]) {
+		await page.goto('/');
+		await footer.getByRole('link', { name: link }).click();
+		await expect(page).toHaveURL(path);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(link);
+	}
+
+	await footer.getByRole('button', { name: 'ภาษา ไทย' }).click();
+	await page.getByRole('menuitemradio', { name: 'English' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms of service');
 });
 
 test('serves Better Auth', async ({ request }) => {

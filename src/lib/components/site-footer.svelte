@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
 	import Logo from '#lib/components/logo.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -10,9 +11,9 @@
 
 <footer class="border-t py-8 text-sm text-muted-foreground">
 	<div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-		<div class="flex flex-col gap-3">
+		<div class="flex max-w-lg flex-col gap-3">
 			<span class="text-foreground"><Logo class="h-7" /></span>
-			<p>{m.footer()}</p>
+			<p class="leading-relaxed text-pretty">{m.footer()}</p>
 		</div>
 		<nav aria-label={m.footer_links()} class="flex flex-wrap gap-x-6 gap-y-3">
 			<a href={resolve('/')} class={link}>{m.albums_title()}</a>
@@ -24,5 +25,14 @@
 			<a href="https://creasy.club" class={link}>creasy.club</a>
 		</nav>
 	</div>
-	<p class="mt-8 text-xs">© {new Date().getFullYear()} Creasy</p>
+	<div
+		class="mt-8 flex flex-col gap-4 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+	>
+		<p>{m.footer_owner({ year: new Date().getFullYear() })}</p>
+		<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+			<a href={resolve('/privacy')} class={link}>{m.privacy_title()}</a>
+			<a href={resolve('/terms')} class={link}>{m.terms_title()}</a>
+			<div class="-mx-3 text-foreground"><LanguageSwitcher /></div>
+		</div>
+	</div>
 </footer>
