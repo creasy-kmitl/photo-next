@@ -47,5 +47,11 @@ export default defineConfig(
 			'@typescript-eslint/no-unsafe-assignment': 'off',
 			'@typescript-eslint/no-unsafe-call': 'off'
 		}
+	},
+	{
+		// Drawing code without types. It is run by hand and never shipped.
+		files: ['scripts/art/**'],
+		extends: [ts.configs.disableTypeChecked],
+		rules: { '@typescript-eslint/ban-ts-comment': 'off' }
 	}
 );
