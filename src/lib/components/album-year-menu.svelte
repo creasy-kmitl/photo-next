@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
+	import CalendarIcon from '@lucide/svelte/icons/calendar';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -31,6 +32,7 @@
 			<!-- Says which year it is, because album names often hold the year of the event. -->
 			<DropdownMenu.Label aria-hidden="true">{m.albums_year()}</DropdownMenu.Label>
 			<DropdownMenu.RadioItem value="" closeOnSelect onSelect={() => onselect(undefined)}>
+				<CalendarDaysIcon />
 				{m.albums_year_all()}
 			</DropdownMenu.RadioItem>
 			{#each years as option (option)}
@@ -39,6 +41,7 @@
 					closeOnSelect
 					onSelect={() => onselect(option)}
 				>
+					<CalendarIcon />
 					{yearName(option)}
 				</DropdownMenu.RadioItem>
 			{/each}

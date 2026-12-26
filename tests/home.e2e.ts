@@ -73,6 +73,7 @@ test('shows the albums posted in one year, together with the other choices', asy
 	await page.goto('/?page=2');
 	await page.getByRole('button', { name: 'ปีที่ลงอัลบั้ม ทุกปี' }).click();
 	await expect(page.getByRole('menuitemradio')).toHaveText(['ทุกปี', '2569', '2568', '2567']);
+	await expect(page.getByRole('menuitemradio', { name: 'ทุกปี' })).toBeChecked();
 	await page.getByRole('menuitemradio', { name: '2568' }).click();
 	await expect(page).toHaveURL('/?year=2025');
 	await expect(cards(page)).toHaveCount(2);
