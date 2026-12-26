@@ -575,7 +575,7 @@ for (const width of [1280, 360]) {
 		await expect(viewer(page).getByText('58 จาก 1204')).toBeVisible();
 		for (const action of [
 			viewer(page).getByRole('button', { name: 'ถูกใจ' }),
-			viewer(page).getByRole('button', { name: 'คัดลอกลิงก์' }),
+			viewer(page).getByRole('button', { name: 'แชร์' }),
 			viewer(page).getByRole('button', { name: 'รายละเอียด' }),
 			viewer(page).getByRole('link', { name: 'ดาวน์โหลด' }),
 			viewer(page).getByRole('button', { name: 'ปิด' })
@@ -623,3 +623,51 @@ test('the small photos can be looked through alone, and follow the section', asy
 	await expect(viewer(page).getByText(`${total} จาก ${total}`)).toBeVisible();
 	await expect(viewer(page).getByRole('img', { name: `รูปที่ ${total}` })).toBeVisible();
 });
+
+for (const touch of [true, false]) {
+	test(`sharing a photo ${touch ? 'opens the list of apps on a phone' : 'copies its link on a computer'}`, async ({
+		browser
+	}) => {
+		const context = await browser.newContext({
+			hasTouch: touch,
+			isMobile: touch,
+			viewport: touch ? { width: 390, height: 800 } : { width: 1280, height: 800 },
+			permissions: ['clipboard-read', 'clipboard-write']
+		});
+		const page = await context.newPage();
+		// Stands in for the list of apps, which a test cannot see. The second time, it is closed.
+		await page.addInitScript(() => {
+			const shared: ShareData[] = [];
+			Object.assign(window, { shared });
+			navigator.share = (data) => {
+				shared.push(data!);
+				return shared.length > 1
+					? Promise.reject(new DOMException('Closed', 'AbortError'))
+					: Promise.resolve();
+			};
+		});
+		const shared = () => page.evaluate(() => (window as unknown as { shared: ShareData[] }).shared);
+
+		await page.goto(album);
+		await page.evaluate(() => navigator.clipboard.writeText('before'));
+		const name = await page.getByRole('heading', { level: 1 }).innerText();
+		await tiles(page).nth(3).click();
+		await expect(page).toHaveURL(/photo=/);
+		const button = viewer(page).getByRole('button', { name: 'แชร์' });
+		const copied = () => page.evaluate(() => navigator.clipboard.readText());
+		if (touch) {
+			await button.click();
+			await expect.poll(shared).toEqual([{ title: name, url: page.url() }]);
+			await button.click();
+			await expect.poll(async () => (await shared()).length).toBe(2);
+			await expect(button).toBeVisible();
+			expect(await copied()).toBe('before');
+		} else {
+			await button.click();
+			await expect(viewer(page).getByText('คัดลอกลิงก์แล้ว')).toBeVisible();
+			expect(await copied()).toBe(page.url());
+			expect(await shared()).toEqual([]);
+		}
+		await context.close();
+	});
+}

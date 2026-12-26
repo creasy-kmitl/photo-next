@@ -381,6 +381,7 @@
 		{photos}
 		{favorites}
 		start={open.index}
+		album={data.album.name}
 		href={shareAddress}
 		onfavorite={toggleFavorite}
 		onshow={follow}

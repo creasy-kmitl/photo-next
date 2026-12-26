@@ -3,12 +3,11 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import CopyIcon from '@lucide/svelte/icons/copy';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import InfoIcon from '@lucide/svelte/icons/info';
+	import ShareIcon from '@lucide/svelte/icons/share-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
-	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { downloadAddress } from '#lib/download-photos.js';
@@ -22,7 +21,9 @@
 		photos: AlbumPhotos;
 		/** The photo to start with. */
 		start: number;
-		/** The address of a photo, for the link to copy. */
+		/** The name of the album, for the app that a photo is shared to. */
+		album: string;
+		/** The address of a photo, for the link to share. */
 		href: (photo: AlbumPhoto) => string;
 		favorites: Favorites;
 		onfavorite: (photo: AlbumPhoto) => void;
@@ -30,7 +31,7 @@
 		onshow: (index: number) => void;
 		onclose: (index: number) => void;
 	};
-	let { photos, start, href, favorites, onfavorite, onshow, onclose }: Props = $props();
+	let { photos, start, album, href, favorites, onfavorite, onshow, onclose }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let index = $state(start);
@@ -73,9 +74,20 @@
 		event.preventDefault();
 	}
 
-	async function copyLink() {
+	/** Phones and tablets show their own list of apps to share to. Elsewhere the link is copied. */
+	async function share() {
 		if (!photo) return;
-		await navigator.clipboard.writeText(new URL(href(photo), location.origin).href);
+		const url = new URL(href(photo), location.origin).href;
+		if ('share' in navigator && matchMedia('(pointer: coarse)').matches) {
+			try {
+				return await navigator.share({ title: album, url });
+			} catch (error) {
+				// Closed without sharing, or pressed again while the list is still open.
+				const { name } = error as DOMException;
+				if (name === 'AbortError' || name === 'InvalidStateError') return;
+			}
+		}
+		await navigator.clipboard.writeText(url);
 		copied = true;
 		clearTimeout(copiedTimer);
 		copiedTimer = setTimeout(() => (copied = false), 2000);
@@ -133,18 +145,29 @@
 					disabled={!photo}
 					onclick={() => photo && onfavorite(photo)}
 				/>
-				<Button variant="ghost" class="max-sm:w-9 max-sm:px-0" onclick={copyLink}>
-					{#if copied}
-						<CheckIcon />
-					{:else}
-						<CopyIcon />
-					{/if}
-					<SteadyLabel
-						options={[m.photo_copy_link(), m.login_link_copied()]}
-						current={copied ? m.login_link_copied() : m.photo_copy_link()}
-						class="max-sm:sr-only"
-					/>
-				</Button>
+				<div class="relative">
+					<Button variant="ghost" class="max-sm:w-9 max-sm:px-0" onclick={share}>
+						{#if copied}
+							<CheckIcon />
+						{:else}
+							<ShareIcon />
+						{/if}
+						<span class="max-sm:sr-only">{m.photo_share()}</span>
+					</Button>
+					<!-- Below the button, so that the row does not move. -->
+					<div
+						role="status"
+						class="pointer-events-none absolute top-full left-1/2 z-10 mt-2 -translate-x-1/2"
+					>
+						{#if copied}
+							<p
+								class="rounded-md bg-popover px-3 py-1.5 text-sm whitespace-nowrap text-popover-foreground"
+							>
+								{m.photo_link_copied()}
+							</p>
+						{/if}
+					</div>
+				</div>
 				<Button
 					variant="ghost"
 					class="max-sm:w-9 max-sm:px-0"
