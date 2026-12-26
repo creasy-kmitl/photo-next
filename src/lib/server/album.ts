@@ -6,6 +6,7 @@ import {
 	albumPhoto,
 	albumTag,
 	category,
+	favorite,
 	file,
 	photo,
 	photoSection,
@@ -38,8 +39,17 @@ async function findId(db: Db, slugOrId: string, seeHidden: boolean) {
 	return found?.id;
 }
 
+/** Whether this person has the photo as a favorite. Never, for someone who is not logged in. */
+const isFavorite = (db: Db, viewerId = '') =>
+	exists(
+		db
+			.select({ id: favorite.photoId })
+			.from(favorite)
+			.where(and(eq(favorite.photoId, photo.id), eq(favorite.userId, viewerId)))
+	);
+
 /** One album without its photos. Undefined when it does not exist, or not for this viewer. */
-export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean) {
+export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean, viewerId?: string) {
 	const id = await findId(db, slugOrId, seeHidden);
 	if (!id) return;
 	// The small copy of the first photo in a section.
@@ -51,7 +61,7 @@ export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean) {
 		.where(and(eq(photoSection.sectionId, section.id), ready))
 		.orderBy(asc(photo.takenAt), asc(photo.id))
 		.limit(1);
-	const [[found], [{ photos }], tags, sections] = await Promise.all([
+	const [[found], [counts], tags, sections] = await Promise.all([
 		db
 			.select({
 				id: album.id,
@@ -71,7 +81,10 @@ export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean) {
 			.leftJoin(logo, eq(logo.id, album.logoFileId))
 			.where(eq(album.id, id)),
 		db
-			.select({ photos: count() })
+			.select({
+				photos: count(),
+				favorites: sql<number>`count(case when ${isFavorite(db, viewerId)} then 1 end)`
+			})
 			.from(albumPhoto)
 			.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
 			.where(and(eq(albumPhoto.albumId, id), ready)),
@@ -97,10 +110,17 @@ export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean) {
 			.groupBy(section.id)
 			.orderBy(asc(section.position), asc(section.name))
 	]);
-	return found && { ...found, photos, tags, sections };
+	return found && { ...found, ...counts, tags, sections };
 }
 
-type PhotoFilter = { section?: string; photo?: string; page?: number; limit?: number };
+type PhotoFilter = {
+	section?: string;
+	/** Only the viewer's favorites. */
+	favorites?: boolean;
+	photo?: string;
+	page?: number;
+	limit?: number;
+};
 
 /**
  * One page of an album's photos, in the order they were taken. With `photo`, the page that photo is on.
@@ -110,7 +130,8 @@ export async function listPhotos(
 	db: Db,
 	slugOrId: string,
 	seeHidden: boolean,
-	{ section: sectionSlug, photo: photoId, page = 1, limit = 60 }: PhotoFilter
+	{ section: sectionSlug, favorites, photo: photoId, page = 1, limit = 60 }: PhotoFilter,
+	viewerId?: string
 ) {
 	const id = await findId(db, slugOrId, seeHidden);
 	if (!id) return;
@@ -131,7 +152,8 @@ export async function listPhotos(
 							)
 						)
 				)
-			: undefined
+			: undefined,
+		favorites ? isFavorite(db, viewerId) : undefined
 	);
 	const countWhere = async (condition?: SQL) => {
 		const [{ total }] = await db
@@ -163,7 +185,8 @@ export async function listPhotos(
 				width: photo.width,
 				height: photo.height,
 				thumbUrl: thumb.url,
-				previewUrl: preview.url
+				previewUrl: preview.url,
+				favorite: isFavorite(db, viewerId).mapWith(Boolean)
 			})
 			.from(albumPhoto)
 			.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
@@ -240,4 +263,25 @@ export async function getOriginal(db: Db, id: string, seeHidden: boolean) {
 		.innerJoin(storageConnection, eq(storageConnection.id, photo.storageConnectionId))
 		.where(visiblePhoto(db, id, seeHidden));
 	return found;
+}
+
+/** Adds a photo to this person's favorites, or takes it out. Undefined when they cannot see it. */
+export async function setFavorite(
+	db: Db,
+	photoId: string,
+	seeHidden: boolean,
+	userId: string,
+	wanted: boolean
+) {
+	const [found] = await db
+		.select({ id: photo.id })
+		.from(photo)
+		.where(visiblePhoto(db, photoId, seeHidden));
+	if (!found) return;
+	if (wanted) await db.insert(favorite).values({ userId, photoId }).onConflictDoNothing();
+	else
+		await db
+			.delete(favorite)
+			.where(and(eq(favorite.userId, userId), eq(favorite.photoId, photoId)));
+	return { favorite: wanted };
 }

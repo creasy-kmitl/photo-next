@@ -17,15 +17,16 @@ What the site should do, such as who may do what, how uploads work and how to ad
 
 Use the same words on the page, in code and in the database:
 
-| Word       | Meaning                                                                      |
-| ---------- | ---------------------------------------------------------------------------- |
-| `album`    | One event's photos. Never "project".                                         |
-| `section`  | A group of photos inside one album                                           |
-| `category` | The kind of event. An album has at most one.                                 |
-| `tag`      | A label on an album, which can have many                                     |
-| `hide`     | Only staff and above can see the album. For everyone else it does not exist. |
-| `unlist`   | Anyone with the link can see the album, but it is not in lists or search     |
-| `publish`  | Everyone can see the album, and it is in lists and search                    |
+| Word       | Meaning                                                                       |
+| ---------- | ----------------------------------------------------------------------------- |
+| `album`    | One event's photos. Never "project".                                          |
+| `section`  | A group of photos inside one album                                            |
+| `favorite` | A photo that one person has marked with a heart. Only that person sees which. |
+| `category` | The kind of event. An album has at most one.                                  |
+| `tag`      | A label on an album, which can have many                                      |
+| `hide`     | Only staff and above can see the album. For everyone else it does not exist.  |
+| `unlist`   | Anyone with the link can see the album, but it is not in lists or search      |
+| `publish`  | Everyone can see the album, and it is in lists and search                     |
 
 ## Page design
 
@@ -37,7 +38,7 @@ Use the same words on the page, in code and in the database:
 - Album cards are in one column on phones.
 - The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high, with rounded rectangles and not pills. They have the same corners as the photos: `rounded-album`. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Long lists have numbered pages, with `pagination.svelte`. Do not use "show more" or endless scrolling. The one exception is the photos inside an album, which keep loading as people scroll.
-- Before adding a button, check that nothing on the page already does the same. The 404 page has no "back to home", because the logo in the header leads there.
+- Before adding a button, check that nothing on the page already does the same. The 404 page has no "back to home", because the logo in the header leads there. The one exception is the login button on an album's favorites, for people who are not logged in.
 - Keep text short. Leave out explanations that people can do without.
 
 ## Characters
@@ -57,7 +58,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 
 - A text button that does something or goes somewhere has one icon before its text: `<HouseIcon data-icon="inline-start" />`.
 - No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer. The sections of an album have a small picture and the number of photos instead.
-- Only a control everyone knows may be an icon alone: close, clear, previous and next. Give it an `aria-label`. The sort and photo layout menus also hide their text on phones, but keep it for screen readers.
+- Only a control everyone knows may be an icon alone: close, clear, previous, next and the heart. Give it an `aria-label`. The sort and photo layout menus also hide their text on phones, but keep it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
 - Each option in the sort, year and photo layout menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
@@ -79,6 +80,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Choose a year   | `calendar-days`                   |
 | Download        | `download`                        |
 | Details         | `info`                            |
+| Favorite        | `heart`                           |
 | Choose photos   | `list-checks`                     |
 | Photo layout    | `layout-grid`, `layout-dashboard` |
 | Open a map      | `map-pin`                         |

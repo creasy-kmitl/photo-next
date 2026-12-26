@@ -92,5 +92,12 @@
 	"photos_selecting": "กำลังเลือก {count}",
 	"photos_selected": "เลือกแล้ว {count} รูป",
 	"photos_downloading": "กำลังดาวน์โหลด {done} จาก {count}",
-	"photos_failed": "โหลดรูปเพิ่มไม่ได้"
+	"photos_failed": "โหลดรูปเพิ่มไม่ได้",
+	"photo_favorite": "ถูกใจ",
+	"photo_favorite_failed": "บันทึกไม่สำเร็จ ลองกดอีกครั้ง",
+	"photos_favorites": "ภาพที่ถูกใจ",
+	"favorites_login": "ฟีเจอร์นี้ต้องเข้าสู่ระบบก่อน",
+	"favorites_login_hint": "แล้วกดหัวใจเก็บภาพที่ชอบไว้ดูที่นี่ได้เลย",
+	"favorites_empty": "ยังไม่มีภาพที่ถูกใจ",
+	"favorites_empty_hint": "กดหัวใจบนภาพที่ชอบ แล้วภาพจะมาอยู่ที่นี่"
 }

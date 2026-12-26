@@ -1,11 +1,15 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import HeartIcon from '@lucide/svelte/icons/heart';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
+	import LogInIcon from '@lucide/svelte/icons/log-in';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { AlbumPhotos, type AlbumPhoto } from '#lib/album-photos.svelte.js';
+	import keepsake from '#lib/assets/keepsake.svg';
+	import keepsakeStill from '#lib/assets/keepsake-still.svg';
 	import shooting from '#lib/assets/shooting.svg';
 	import shootingStill from '#lib/assets/shooting-still.svg';
 	import AlbumAbout from '#lib/components/album/album-about.svelte';
@@ -18,7 +22,9 @@
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
+	import { Favorites } from '#lib/favorites.svelte.js';
 	import { localized } from '#lib/localized.js';
+	import { loginPath } from '#lib/login-path.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { photoLayoutCookie, type PhotoLayout } from '#lib/photo-layout.js';
@@ -34,20 +40,46 @@
 	const photos = $derived(
 		new AlbumPhotos(
 			album.slug,
-			data.section,
+			data.favorites ? { favorites: true } : { section: data.section || undefined },
 			data.first,
 			...(data.opened ? [data.opened.page] : [])
 		)
 	);
 
-	function address({ section = data.section, photo = '' }: { section?: string; photo?: string }) {
+	type Place = { section?: string; favorites?: boolean; photo?: string };
+	function address({ section = data.section, favorites = data.favorites, photo = '' }: Place) {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only used to write the address
 		const query = new URLSearchParams();
-		if (section) query.set('section', section);
+		if (favorites) query.set('favorites', '1');
+		else if (section) query.set('section', section);
 		if (photo) query.set('photo', photo);
 		return `/album/${encodeURIComponent(album.slug)}${query.size ? `?${query}` : ''}`;
 	}
 	const photoAddress = (photo: AlbumPhoto) => address({ photo: photo.id });
+	/** To send to others, who have other favorites. */
+	const shareAddress = (photo: AlbumPhoto) => address({ photo: photo.id, favorites: false });
+
+	const favorites = $derived(new Favorites(album.favorites));
+	let problem = $state('');
+	let problemTimer: ReturnType<typeof setTimeout> | undefined;
+	async function toggleFavorite(photo: AlbumPhoto) {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the login page, and back here
+		const logIn = () => goto(loginPath(photoAddress(photo)));
+		if (!data.user) return logIn();
+		problem = '';
+		// Pages are counted from the start, so the rest has to be here before one drops out.
+		if (data.favorites) await photos.needUpTo(photos.total - 1);
+		const before = data.album;
+		const status = await favorites.toggle(photo);
+		if (status === 401) return logIn();
+		if (status !== undefined) {
+			problem = status === 403 ? m.account_suspended() : m.photo_favorite_failed();
+			clearTimeout(problemTimer);
+			problemTimer = setTimeout(() => (problem = ''), 5000);
+		}
+		// Another section was opened meanwhile, perhaps before this was saved.
+		else if (data.album !== before) await invalidateAll();
+	}
 
 	// The address decides which photo is open. Before any press, that is the one the server found.
 	const open = $derived(page.state.photo === undefined ? data.opened : page.state.photo);
@@ -113,8 +145,16 @@
 	let selection = $state<SvelteSet<string>>();
 	let downloading = $state(false);
 	let results = $state<HTMLElement>();
+	let choices = $state<HTMLElement>();
 	afterNavigate(({ shallow, type, from, to }) => {
 		if (shallow) return;
+		// On phones the row is wider than the screen. Not scrollIntoView(), which can move the page.
+		const current = choices?.querySelector('[aria-current]')?.getBoundingClientRect();
+		if (choices && current) {
+			const { left, right } = choices.getBoundingClientRect();
+			if (current.right > right) choices.scrollLeft += current.right - right;
+			else if (current.left < left + 16) choices.scrollLeft += current.left - left - 16;
+		}
 		selection = undefined;
 		if (type !== 'link' || from?.route.id !== to?.route.id || !results) return;
 		// Another section starts at its first photo, right below the bar.
@@ -129,32 +169,53 @@
 	<title>{name} · CreasyPhoto NEXT</title>
 </svelte:head>
 
-{#snippet sectionLink(slug: string, text: string, photos: number, picture: string | null)}
+{#snippet choice(href: string, current: boolean, text: string, photos?: number, picture?: Snippet)}
 	<Button
-		href={address({ section: slug })}
+		{href}
 		variant="outline"
 		class={[
 			'h-11 rounded-album bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
 			picture && 'pl-1'
 		]}
-		aria-current={slug === data.section ? 'true' : undefined}
+		aria-current={current ? 'true' : undefined}
 		data-sveltekit-reset={false}
 	>
-		{#if picture}
-			<!-- With the border, 5px from the edge of the button. Its corner follows the button's. -->
-			<img
-				src={picture}
-				alt=""
-				class="size-8.5 rounded-[calc(var(--album-corner)-5px)] bg-muted object-cover"
-			/>
-		{/if}
+		{@render picture?.()}
 		<span class="flex flex-col items-start pt-0.5">
 			<span class="leading-4.5">{text}</span>
-			<span class="text-xs leading-4 font-normal opacity-70">
-				{m.album_photos({ count: photos, text: number.format(photos) })}
-			</span>
+			{#if photos !== undefined}
+				<span class="text-xs leading-4 font-normal opacity-70">
+					{m.album_photos({ count: photos, text: number.format(photos) })}
+				</span>
+			{/if}
 		</span>
 	</Button>
+{/snippet}
+
+<!-- With the border, the picture is 5px from the edge of the button. Its corner follows the button's. -->
+{#snippet sectionLink(slug: string, text: string, photos: number, url: string | null | undefined)}
+	{#snippet picture()}
+		<img
+			src={url}
+			alt=""
+			class="size-8.5 rounded-[calc(var(--album-corner)-5px)] bg-muted object-cover"
+		/>
+	{/snippet}
+	{@render choice(
+		address({ section: slug, favorites: false }),
+		!data.favorites && slug === data.section,
+		text,
+		photos,
+		url ? picture : undefined
+	)}
+{/snippet}
+
+{#snippet heart()}
+	<span
+		class="flex size-8.5 items-center justify-center rounded-[calc(var(--album-corner)-5px)] bg-muted text-foreground"
+	>
+		<HeartIcon class="size-4.5" />
+	</span>
 {/snippet}
 
 <!-- Without scroll anchoring: changeLayout() already keeps the place. -->
@@ -175,32 +236,39 @@
 				]}
 			>
 				<nav
+					bind:this={choices}
 					aria-label={m.album_sections()}
+					data-sveltekit-preload-data="tap"
 					class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
 				>
-					{#if album.sections.length}
+					{@render sectionLink(
+						'',
+						m.albums_all(),
+						album.photos,
+						album.coverUrl ?? album.sections[0]?.thumbUrl
+					)}
+					{@render choice(
+						address({ favorites: true }),
+						data.favorites,
+						m.photos_favorites(),
+						data.user ? favorites.count : undefined,
+						heart
+					)}
+					{#each album.sections as section (section.slug)}
 						{@render sectionLink(
-							'',
-							m.albums_all(),
-							album.photos,
-							album.coverUrl ?? album.sections[0].thumbUrl
+							section.slug,
+							localized(section.name, section.nameEn),
+							section.photos,
+							section.thumbUrl
 						)}
-						{#each album.sections as section (section.slug)}
-							{@render sectionLink(
-								section.slug,
-								localized(section.name, section.nameEn),
-								section.photos,
-								section.thumbUrl
-							)}
-						{/each}
-					{/if}
+					{/each}
 				</nav>
-				<LayoutMenu {layout} onselect={changeLayout} />
+				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
 				<Button
 					variant="outline"
 					class="h-11 rounded-album bg-transparent tabular-nums aria-pressed:bg-foreground aria-pressed:text-background"
 					aria-pressed={Boolean(selection)}
-					disabled={downloading}
+					disabled={downloading || !photos.total}
 					onclick={() => (selection = selection ? undefined : new SvelteSet())}
 				>
 					{#if selection}
@@ -213,7 +281,46 @@
 				</Button>
 			</div>
 			<div bind:this={results}>
-				<PhotoGrid {photos} {layout} {selection} href={photoAddress} onopen={openPhoto} />
+				{#if photos.total}
+					<PhotoGrid
+						{photos}
+						{layout}
+						{selection}
+						{favorites}
+						showHearts={data.favorites}
+						href={photoAddress}
+						onopen={openPhoto}
+						onfavorite={toggleFavorite}
+					/>
+				{:else if data.favorites}
+					<Empty.Root class="flex-none rounded-2xl border">
+						<Empty.Header>
+							<Empty.Media>
+								<MovingPicture
+									picture={{ moving: keepsake, still: keepsakeStill }}
+									class="h-44 w-auto"
+								/>
+							</Empty.Media>
+							{#if data.locked === 'login'}
+								<Empty.Title>{m.favorites_login()}</Empty.Title>
+								<Empty.Description>{m.favorites_login_hint()}</Empty.Description>
+							{:else if data.locked === 'suspended'}
+								<Empty.Title>{m.account_suspended()}</Empty.Title>
+							{:else}
+								<Empty.Title>{m.favorites_empty()}</Empty.Title>
+								<Empty.Description>{m.favorites_empty_hint()}</Empty.Description>
+							{/if}
+						</Empty.Header>
+						{#if data.locked === 'login'}
+							<Empty.Content>
+								<Button href={loginPath(address({}))}>
+									<LogInIcon data-icon="inline-start" />
+									{m.login_title()}
+								</Button>
+							</Empty.Content>
+						{/if}
+					</Empty.Root>
+				{/if}
 			</div>
 		{:else}
 			<Empty.Root class="flex-none rounded-2xl border">
@@ -235,8 +342,25 @@
 </div>
 
 {#if open}
-	<PhotoViewer {photos} start={open.index} href={photoAddress} onshow={follow} onclose={close} />
+	<PhotoViewer
+		{photos}
+		{favorites}
+		start={open.index}
+		href={shareAddress}
+		onfavorite={toggleFavorite}
+		onshow={follow}
+		onclose={close}
+	/>
 {/if}
 {#if selection}
 	<SelectionBar {selection} bind:downloading ondone={() => (selection = undefined)} />
+{/if}
+{#if problem}
+	<!-- Above the photo in full screen too. -->
+	<p
+		role="alert"
+		class="fixed inset-x-3 top-16 z-60 mx-auto w-fit rounded-md bg-destructive px-4 py-2 text-sm text-white shadow-lg"
+	>
+		{problem}
+	</p>
 {/if}

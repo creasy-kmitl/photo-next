@@ -339,3 +339,18 @@ export const photoSection = snakeCase.table(
 		}).onDelete('cascade')
 	]
 );
+
+/** The photos a person has marked with a heart. */
+export const favorite = snakeCase.table(
+	'favorite',
+	{
+		userId: text()
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		photoId: text()
+			.notNull()
+			.references(() => photo.id, { onDelete: 'cascade' }),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.photoId] }), index('favorite_by_photo').on(t.photoId)]
+);

@@ -101,5 +101,12 @@
 	"photos_selecting": "Selecting {count}",
 	"photos_selected": "{count} selected",
 	"photos_downloading": "Downloading {done} of {count}",
-	"photos_failed": "More photos could not be loaded"
+	"photos_failed": "More photos could not be loaded",
+	"photo_favorite": "Favorite",
+	"photo_favorite_failed": "That was not saved. Try again.",
+	"photos_favorites": "Favorites",
+	"favorites_login": "Log in to use favorites",
+	"favorites_login_hint": "Then tap the heart on the photos you like to keep them here.",
+	"favorites_empty": "No favorites yet",
+	"favorites_empty_hint": "Tap the heart on a photo you like, and it will show up here."
 }

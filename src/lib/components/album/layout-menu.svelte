@@ -6,8 +6,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { photoLayouts, type PhotoLayout } from '#lib/photo-layout.js';
 
-	type Props = { layout: PhotoLayout; onselect: (layout: PhotoLayout) => void };
-	let { layout, onselect }: Props = $props();
+	type Props = { layout: PhotoLayout; onselect: (layout: PhotoLayout) => void; disabled?: boolean };
+	let { layout, onselect, disabled }: Props = $props();
 
 	const looks = {
 		grid: { name: m.photos_layout_grid(), Icon: LayoutGridIcon },
@@ -17,7 +17,7 @@
 </script>
 
 <DropdownMenu.Root>
-	<DropdownMenu.Trigger>
+	<DropdownMenu.Trigger {disabled}>
 		{#snippet child({ props })}
 			<!-- On phones only the icon shows, to leave room for the sections. -->
 			<Button {...props} variant="outline" class="h-11 rounded-album bg-transparent">

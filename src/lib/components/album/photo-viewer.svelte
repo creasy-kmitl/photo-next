@@ -11,7 +11,9 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { downloadAddress } from '#lib/download-photos.js';
+	import type { Favorites } from '#lib/favorites.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import FavoriteButton from './favorite-button.svelte';
 	import PhotoDetails from './photo-details.svelte';
 
 	type Props = {
@@ -20,11 +22,13 @@
 		start: number;
 		/** The address of a photo, for the link to copy. */
 		href: (photo: AlbumPhoto) => string;
+		favorites: Favorites;
+		onfavorite: (photo: AlbumPhoto) => void;
 		/** Another photo has been on screen for a moment. */
 		onshow: (index: number) => void;
 		onclose: (index: number) => void;
 	};
-	let { photos, start, href, onshow, onclose }: Props = $props();
+	let { photos, start, href, favorites, onfavorite, onshow, onclose }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let index = $state(start);
@@ -111,13 +115,20 @@
 			<Dialog.Title class="px-1 text-sm font-normal tabular-nums">
 				{m.photo_position({ number: index + 1, total: photos.total })}
 			</Dialog.Title>
-			<Dialog.Close>
-				{#snippet child({ props })}
-					<Button {...props} variant="ghost" size="icon" aria-label={m.photo_close()}>
-						<XIcon class="size-5" />
-					</Button>
-				{/snippet}
-			</Dialog.Close>
+			<div class="flex gap-1">
+				<FavoriteButton
+					favorite={Boolean(photo && favorites.has(photo))}
+					disabled={!photo}
+					onclick={() => photo && onfavorite(photo)}
+				/>
+				<Dialog.Close>
+					{#snippet child({ props })}
+						<Button {...props} variant="ghost" size="icon" aria-label={m.photo_close()}>
+							<XIcon class="size-5" />
+						</Button>
+					{/snippet}
+				</Dialog.Close>
+			</div>
 		</div>
 
 		<div class="relative flex min-h-0 flex-1">

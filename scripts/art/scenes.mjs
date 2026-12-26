@@ -485,3 +485,37 @@ export function crew() {
 			T(682, 811, 0.8, laptop())
 	);
 }
+
+/** Favorites: the network keeper and the event photographer under the prints they like best. */
+export function keepsake({ moving = false } = {}) {
+	reseed(83);
+	const css = `
+.float{animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px)}}
+.beat{animation:beat 1.8s ease-in-out infinite}
+@keyframes beat{0%,40%,100%{transform:none}12%{transform:scale(1.14)}24%{transform:scale(.97)}}`;
+	const heart = [
+		[0, 30],
+		[-30, 0],
+		[-33, -16],
+		[-20, -29],
+		[-7, -26],
+		[0, -15],
+		[7, -26],
+		[20, -29],
+		[33, -16],
+		[30, 0]
+	];
+	const pinned = (x, y, size, kind, r) =>
+		T(x, y, size, photo(1, 0, kind) + T(30, 28, 0.42, P(heart, C.coral, { s: 16 })), r, 'float');
+	return wrap(
+		460,
+		400,
+		(moving ? `<style>${css}</style>` : '') +
+			pinned(66, 96, 1.2, 0, -8) +
+			pinned(394, 96, 1.2, 2, 8) +
+			T(230, 76, 1.5, P(heart, C.coral, { s: 20 }), 0, 'beat') +
+			T(140, 390, 0.84, networkKeeper()) +
+			T(320, 390, 0.84, eventPhotographer())
+	);
+}

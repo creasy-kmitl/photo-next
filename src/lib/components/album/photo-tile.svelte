@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { AlbumPhoto } from '#lib/album-photos.svelte.js';
+	import FavoriteButton from './favorite-button.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -11,8 +12,12 @@
 		/** People are choosing photos, so a press chooses this one and does not open it. */
 		selecting: boolean;
 		selected: boolean;
+		favorite: boolean;
+		/** Shows the heart all the time, and not only on a favorite or under the mouse. */
+		showHeart: boolean;
 		onopen: () => void;
 		onselect: (selected: boolean) => void;
+		onfavorite: () => void;
 		class?: string;
 		style?: string;
 	};
@@ -22,8 +27,11 @@
 		href,
 		selecting,
 		selected,
+		favorite,
+		showHeart,
 		onopen,
 		onselect,
+		onfavorite,
 		class: className,
 		style
 	}: Props = $props();
@@ -51,33 +59,41 @@
 	/>
 {/snippet}
 
-{#if selecting}
-	<label
-		class={['group relative block cursor-pointer overflow-hidden bg-muted', className]}
-		{style}
-		data-photo={photo.id}
-	>
-		{@render picture()}
-		<Checkbox
-			checked={selected}
-			onCheckedChange={onselect}
+<div class={['group relative focus-within:z-10', className]} {style}>
+	{#if selecting}
+		<label
+			class="absolute inset-0 cursor-pointer overflow-hidden rounded-[inherit] bg-muted"
+			data-photo={photo.id}
+		>
+			{@render picture()}
+			<Checkbox
+				checked={selected}
+				onCheckedChange={onselect}
+				aria-label={name}
+				class="absolute top-2 left-2 size-6 rounded-full border-white bg-black/30 shadow-sm"
+			/>
+		</label>
+	{:else}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the page makes the address -->
+		<a
+			{href}
+			onclick={open}
 			aria-label={name}
-			class="absolute top-2 left-2 size-6 rounded-full border-white bg-black/30 shadow-sm"
+			data-photo={photo.id}
+			class="absolute inset-0 overflow-hidden rounded-[inherit] bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring"
+		>
+			{@render picture()}
+		</a>
+		<!-- On touch screens the heart of other photos is in the full screen view. -->
+		<FavoriteButton
+			{favorite}
+			onclick={onfavorite}
+			class={[
+				'absolute right-1.5 bottom-1.5 size-8 rounded-full bg-black/40 text-white hover:bg-black/60 hover:text-white',
+				!favorite &&
+					!showHeart &&
+					'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:hidden'
+			]}
 		/>
-	</label>
-{:else}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -- the page makes the address -->
-	<a
-		{href}
-		onclick={open}
-		aria-label={name}
-		data-photo={photo.id}
-		class={[
-			'group relative block overflow-hidden bg-muted outline-none focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring',
-			className
-		]}
-		{style}
-	>
-		{@render picture()}
-	</a>
-{/if}
+	{/if}
+</div>

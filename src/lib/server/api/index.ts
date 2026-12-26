@@ -1,7 +1,7 @@
-import { Elysia, NotFound, t } from 'elysia';
+import { Elysia, HTTPError, NotFound, t } from 'elysia';
 import { albumSorts } from '../../album-sort';
 import { canSeeHidden } from '../access';
-import { getAlbum, getPhoto, listPhotos } from '../album';
+import { getAlbum, getPhoto, listPhotos, setFavorite } from '../album';
 import { listAlbums, listCategories, listYears } from '../albums';
 import { createAuth } from '../auth';
 import { createDb } from '../db';
@@ -25,7 +25,29 @@ const photoParams = t.Object({
 const noAlbum = problem('There is no such album, or it is hidden and only staff can see it');
 const noPhoto = problem('There is no such photo, or it is only in hidden albums');
 
+const loginNeeded = problem('Nobody is logged in');
+const suspended = problem('The account is suspended');
+const favoriteState = (description: string) =>
+	t.Object(
+		{ favorite: t.Boolean({ description: 'Whether the photo is a favorite now' }) },
+		{ description }
+	);
+
 const seeHidden = () => canSeeHidden(getUser());
+
+class LoginNeeded extends HTTPError.id('login-needed', 401) {}
+class Suspended extends HTTPError.id('account-suspended', 403) {}
+
+/** The ID of the person who sent the request. Answers 401 or 403 if there is none who may do this. */
+function requireUserId() {
+	const user = getUser();
+	if (!user) throw new LoginNeeded();
+	if (user.suspendedAt) throw new Suspended();
+	return user.id;
+}
+
+const markFavorite = async (photo: string, wanted: boolean) =>
+	found(await setFavorite(createDb(getEnv().DB), photo, seeHidden(), requireUserId(), wanted));
 
 /** Answers 404 for what is missing or hidden. */
 function found<T>(value: T | undefined): T {
@@ -227,6 +249,10 @@ export const app = new Elysia({ prefix: '/api' })
 						),
 						date: textOrNull('Date of the event as YYYY-MM-DD, or null if it has none'),
 						photos: t.Integer({ description: 'How many photos are ready to view' }),
+						favorites: t.Integer({
+							description:
+								'How many of them are favorites of the person who asks. 0 when nobody is logged in.'
+						}),
 						coverUrl: textOrNull('Address of the cover picture, or null if there is none yet'),
 						logoUrl: textOrNull("Address of the album's own logo, or null if it has none"),
 						category: t.Union(
@@ -271,7 +297,8 @@ export const app = new Elysia({ prefix: '/api' })
 				500: problem('The database cannot be reached')
 			}
 		},
-		async ({ params }) => found(await getAlbum(createDb(getEnv().DB), params.album, seeHidden()))
+		async ({ params }) =>
+			found(await getAlbum(createDb(getEnv().DB), params.album, seeHidden(), getUser()?.id))
 	)
 	.get(
 		'/v1/albums/:album/photos',
@@ -288,6 +315,12 @@ export const app = new Elysia({ prefix: '/api' })
 					t.String({
 						maxLength: 200,
 						description: 'Slug of the section to show. Every photo in the album if left out.'
+					})
+				),
+				favorites: t.Optional(
+					t.Boolean({
+						description:
+							'`true` to show only the favorites of the person who asks, who must be logged in'
 					})
 				),
 				photo: t.Optional(
@@ -316,7 +349,11 @@ export const app = new Elysia({ prefix: '/api' })
 								width: pixels('Width of the original in pixels, or null if unknown'),
 								height: pixels('Height of the original in pixels, or null if unknown'),
 								thumbUrl: textOrNull('Address of a small copy, for lists'),
-								previewUrl: textOrNull('Address of a larger copy, for full screen')
+								previewUrl: textOrNull('Address of a larger copy, for full screen'),
+								favorite: t.Boolean({
+									description:
+										'Whether it is a favorite of the person who asks. `false` when nobody is logged in.'
+								})
 							}),
 							{ description: 'The photos on this page' }
 						),
@@ -329,15 +366,25 @@ export const app = new Elysia({ prefix: '/api' })
 							'One page of photos. Empty when the section does not exist or `page` is past the last one.'
 					}
 				),
+				401: problem('`favorites` is `true` and nobody is logged in'),
+				403: problem('`favorites` is `true` and the account is suspended'),
 				404: problem(
-					'There is no such album, or it is hidden and only staff can see it, or `photo` is not in the album or section'
+					'There is no such album, or it is hidden and only staff can see it, or `photo` is not among the photos asked for'
 				),
 				422: problem('A value is too long or has the wrong form'),
 				500: problem('The database cannot be reached')
 			}
 		},
 		async ({ params, query }) =>
-			found(await listPhotos(createDb(getEnv().DB), params.album, seeHidden(), query))
+			found(
+				await listPhotos(
+					createDb(getEnv().DB),
+					params.album,
+					seeHidden(),
+					query,
+					query.favorites ? requireUserId() : getUser()?.id
+				)
+			)
 	)
 	.get(
 		'/v1/photos/:photo',
@@ -423,6 +470,48 @@ export const app = new Elysia({ prefix: '/api' })
 		},
 		async ({ params }) =>
 			found(await downloadPhoto(createDb(getEnv().DB), params.photo, seeHidden()))
+	)
+	.put(
+		'/v1/photos/:photo/favorite',
+		{
+			detail: {
+				summary: 'Add a photo to the favorites',
+				description:
+					'Puts the photo among the favorites of the person who asks. Nothing changes if it is there already.',
+				tags: ['Favorites']
+			},
+			params: photoParams,
+			response: {
+				200: favoriteState('The photo is a favorite'),
+				401: loginNeeded,
+				403: suspended,
+				404: noPhoto,
+				422: problem('The ID is too long'),
+				500: problem('The database cannot be reached')
+			}
+		},
+		({ params }) => markFavorite(params.photo, true)
+	)
+	.delete(
+		'/v1/photos/:photo/favorite',
+		{
+			detail: {
+				summary: 'Take a photo out of the favorites',
+				description:
+					'Takes the photo out of the favorites of the person who asks. Nothing changes if it is not there.',
+				tags: ['Favorites']
+			},
+			params: photoParams,
+			response: {
+				200: favoriteState('The photo is not a favorite'),
+				401: loginNeeded,
+				403: suspended,
+				404: noPhoto,
+				422: problem('The ID is too long'),
+				500: problem('The database cannot be reached')
+			}
+		},
+		({ params }) => markFavorite(params.photo, false)
 	)
 	// Better Auth describes its own routes. docs.ts shows them as a separate document.
 	.all('/auth/*', { parse: 'none', detail: { hide: true } }, ({ request }) =>

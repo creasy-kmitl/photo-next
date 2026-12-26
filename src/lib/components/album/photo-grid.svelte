@@ -2,6 +2,7 @@
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import type { SvelteSet } from 'svelte/reactivity';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
+	import type { Favorites } from '#lib/favorites.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { masonry, type PhotoLayout } from '#lib/photo-layout.js';
@@ -14,8 +15,13 @@
 		onopen: (index: number) => void;
 		/** The chosen photos, or undefined while nobody is choosing. */
 		selection?: SvelteSet<string>;
+		favorites: Favorites;
+		/** Shows the heart on every photo. */
+		showHearts: boolean;
+		onfavorite: (photo: AlbumPhoto) => void;
 	};
-	let { photos, layout, href, onopen, selection }: Props = $props();
+	let { photos, layout, href, onopen, selection, favorites, showHearts, onfavorite }: Props =
+		$props();
 
 	/** Very long panoramas and screenshots would be too thin or too high in a column. */
 	const ratio = ({ width, height }: AlbumPhoto) =>
@@ -73,6 +79,9 @@
 				class="tile rounded-album"
 				selecting={Boolean(selection)}
 				selected={selection?.has(photo.id) ?? false}
+				favorite={favorites.has(photo)}
+				showHeart={showHearts}
+				onfavorite={() => onfavorite(photo)}
 				onopen={() => onopen(index)}
 				onselect={(chosen) => selection?.[chosen ? 'add' : 'delete'](photo.id)}
 			/>

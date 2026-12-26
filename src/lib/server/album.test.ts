@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openLocalD1 } from '../../../scripts/local-d1';
 import { canSeeHidden } from './access';
-import { getAlbum, getOriginal, getPhoto, listPhotos } from './album';
+import { getAlbum, getOriginal, getPhoto, listPhotos, setFavorite } from './album';
 import { createDb } from './db';
 import * as schema from './db/schema';
 import { attachment } from './download';
@@ -175,6 +175,34 @@ test('shows the place and the uploader, unless that person does not want to be n
 	expect(photo?.camera).toEqual({ camera: 'Test' });
 	expect(photo?.uploader).toEqual({ name: 'Owner', username: 'owner', avatarUrl: null });
 	expect((await getPhoto(db, 'c', false))?.uploader).toBeNull();
+});
+
+test('keeps the favorites of each person apart', async () => {
+	for (const id of ['d', 'a', 'a']) {
+		expect(await setFavorite(db, id, false, 'shy', true)).toEqual({ favorite: true });
+	}
+	await setFavorite(db, 'b', false, 'owner', true);
+	// Not for what this person cannot see.
+	expect(await setFavorite(db, 'hidden', false, 'shy', true)).toBeUndefined();
+	expect(await setFavorite(db, 'nothing', true, 'shy', true)).toBeUndefined();
+
+	const favorites = async (viewer?: string, filter = {}) => {
+		const list = await listPhotos(db, 'open-slug', false, { favorites: true, ...filter }, viewer);
+		return list?.photos.map(({ id }) => id);
+	};
+	expect(await favorites('shy')).toEqual(['a', 'd']);
+	expect(await favorites('shy', { section: 'late' })).toEqual(['a']);
+	expect(await favorites('shy', { photo: 'b' })).toBeUndefined();
+	expect(await favorites('owner')).toEqual(['b']);
+	expect(await favorites()).toEqual([]);
+	expect((await getAlbum(db, 'open-slug', false, 'shy'))?.favorites).toBe(2);
+	expect(await getAlbum(db, 'open-slug', false)).toMatchObject({ photos: 4, favorites: 0 });
+	const all = await listPhotos(db, 'open-slug', false, {}, 'shy');
+	expect(all?.photos.map(({ favorite }) => favorite)).toEqual([true, false, false, true]);
+
+	expect(await setFavorite(db, 'a', false, 'shy', false)).toEqual({ favorite: false });
+	expect(await favorites('shy')).toEqual(['d']);
+	expect(await favorites('owner')).toEqual(['b']);
 });
 
 test('keeps a section and its photos inside one album', async () => {

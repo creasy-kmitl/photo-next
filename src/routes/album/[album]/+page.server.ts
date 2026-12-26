@@ -1,20 +1,30 @@
 import { error, redirect } from '@sveltejs/kit';
-import { photosPerPage } from '#lib/album-photos.svelte.js';
+import { photosPerPage, type PhotoFilter } from '#lib/album-photos.svelte.js';
 import { createApi } from '#lib/api.js';
 import { photoLayoutCookie, readPhotoLayout } from '#lib/photo-layout.js';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ cookies, fetch, params, url }) => {
+export const load: PageServerLoad = async ({ cookies, fetch, locals, params, url }) => {
 	const read = (name: string) => url.searchParams.get(name)?.slice(0, 100) || undefined;
-	const [section, photo] = [read('section'), read('photo')];
+	const favorites = url.searchParams.has('favorites');
+	const filter: PhotoFilter = favorites ? { favorites } : { section: read('section') };
+	const { section } = filter;
+	const photo = read('photo');
+	/** Why this person has no favorites to show. The page then says so in place of the photos. */
+	const locked =
+		!favorites || (locals.user && !locals.user.suspendedAt)
+			? undefined
+			: locals.user
+				? 'suspended'
+				: 'login';
 	const api = createApi(url.origin, fetch).v1.albums({ album: params.album });
 	const list = (query: { photo?: string }) =>
-		api.photos.get({ query: { section, limit: photosPerPage, ...query } });
+		api.photos.get({ query: { ...filter, limit: photosPerPage, ...query } });
 
 	const [album, first, opened] = await Promise.all([
 		api.get(),
-		list({}),
-		photo ? list({ photo }) : undefined
+		locked ? { data: { photos: [], page: 1, total: 0 }, error: null } : list({}),
+		photo && !locked ? list({ photo }) : undefined
 	]);
 	// The same answer for a hidden album as for one that does not exist.
 	if (album.error) error(album.error.status === 500 ? 500 : 404, 'There is no such album.');
@@ -36,6 +46,8 @@ export const load: PageServerLoad = async ({ cookies, fetch, params, url }) => {
 	return {
 		album: album.data,
 		section: section ?? '',
+		favorites,
+		locked,
 		layout: readPhotoLayout(cookies.get(photoLayoutCookie)),
 		first: first.data,
 		opened:

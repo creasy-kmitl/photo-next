@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { logInWithCreasy } from './support/log-in';
 
 // The preview server starts with the sample albums in samples/albums.ts.
 const album = '/album/color-sports-2026';
@@ -68,7 +69,7 @@ for (const width of [1280, 390]) {
 			expect(await lines()).toEqual([false, true]);
 			const section = sections(page)
 				.getByRole('link')
-				.nth(back ? 0 : 1);
+				.nth(back ? 0 : 2);
 			await section.click();
 			await expect(section).toHaveAttribute('aria-current', 'true');
 			await page.waitForTimeout(300);
@@ -92,10 +93,12 @@ test('shows a small picture and the number of photos in the button of every sect
 	await page.goto('/album/winter-market-2026');
 	await expect(sections(page).getByRole('link').first()).toContainText('412 รูป');
 	for (const link of await sections(page).getByRole('link').all()) {
+		// Has no number for people who are not logged in.
+		if ((await link.innerText()) === 'ภาพที่ถูกใจ') continue;
 		await expect(link).toContainText(/\d รูป/);
 	}
 	const pictures = sections(page).getByRole('link').locator('img');
-	await expect(sections(page).getByRole('link')).toHaveCount(5);
+	await expect(sections(page).getByRole('link')).toHaveCount(6);
 	await expect(pictures).toHaveCount(5);
 	await expect
 		.poll(() =>
@@ -292,7 +295,7 @@ for (const [width, columns] of [
 							b.top < a.bottom - 1
 					)
 				).length,
-				leftOver: all[0].parentElement!.getBoundingClientRect().bottom - end,
+				leftOver: all[0].parentElement!.parentElement!.getBoundingClientRect().bottom - end,
 				wide: document.documentElement.scrollWidth - innerWidth
 			};
 		});
@@ -411,3 +414,83 @@ for (const width of [1280, 390]) {
 		expect(seen.belowBar).toBeGreaterThan(0);
 	});
 }
+
+const favorites = (page: Page) => sections(page).getByRole('link', { name: 'ภาพที่ถูกใจ' });
+const heart = (page: Page, index: number) =>
+	tiles(page).nth(index).locator('..').getByRole('button', { name: 'ถูกใจ' });
+
+test('favorites ask people to log in, and lead back to them', async ({ page }) => {
+	await page.goto('/album/old-town-photo-walk');
+	await expect(sections(page).getByRole('link').nth(1)).toHaveText('ภาพที่ถูกใจ');
+	await favorites(page).click();
+	await expect(page).toHaveURL('/album/old-town-photo-walk?favorites=1');
+	await expect(page.getByText('ฟีเจอร์นี้ต้องเข้าสู่ระบบก่อน')).toBeVisible();
+	await expect(tiles(page)).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'เลือกรูป' })).toBeDisabled();
+
+	await page.getByRole('main').getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
+	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+	await logInWithCreasy(page, 'ploy');
+	await expect(page).toHaveURL('/album/old-town-photo-walk?favorites=1');
+	await expect(page.getByText('ยังไม่มีภาพที่ถูกใจ')).toBeVisible();
+	await expect(favorites(page)).toContainText('0 รูป');
+});
+
+test('the heart leads to login, then keeps photos for that person only', async ({
+	page,
+	browser
+}) => {
+	await page.goto(album);
+	const ids = await Promise.all([0, 2].map((i) => tiles(page).nth(i).getAttribute('data-photo')));
+	await tiles(page).first().hover();
+	await heart(page, 0).click();
+	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+	await logInWithCreasy(page, 'ploy');
+	await expect(page).toHaveURL(`${album}?photo=${ids[0]}`);
+
+	// In full screen, then in the list.
+	const saved = (method: string) =>
+		page.waitForResponse(
+			(response) => response.request().method() === method && response.url().endsWith('/favorite')
+		);
+	const inViewer = viewer(page).getByRole('button', { name: 'ถูกใจ' });
+	await expect(inViewer).toHaveAttribute('aria-pressed', 'false');
+	await Promise.all([saved('PUT'), inViewer.click()]);
+	await expect(inViewer).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('Escape');
+	await expect(heart(page, 0)).toHaveAttribute('aria-pressed', 'true');
+	await tiles(page).nth(2).hover();
+	await Promise.all([saved('PUT'), heart(page, 2).click()]);
+	await expect(favorites(page)).toContainText('2 รูป');
+
+	await favorites(page).click();
+	await expect(tiles(page)).toHaveCount(2);
+	expect(
+		await tiles(page).evaluateAll((all) => all.map((tile) => tile.getAttribute('data-photo')))
+	).toEqual(ids);
+
+	// Taken out, it stays until the next visit, so that a wrong press can be undone.
+	await Promise.all([saved('DELETE'), heart(page, 0).click()]);
+	await expect(favorites(page)).toContainText('1 รูป');
+	await expect(tiles(page)).toHaveCount(2);
+	await page.reload();
+	await expect(tiles(page)).toHaveCount(1);
+
+	const other = await (await browser.newContext()).newPage();
+	await other.goto(`/login?returnTo=${encodeURIComponent(`${album}?favorites=1`)}`);
+	await logInWithCreasy(other, 'unverified');
+	await expect(other.getByText('ยังไม่มีภาพที่ถูกใจ')).toBeVisible();
+	await other.context().close();
+});
+
+test('a heart that cannot be saved goes back and says so', async ({ page }) => {
+	await page.goto(`/login?returnTo=${encodeURIComponent('/album/winter-market-2026')}`);
+	await logInWithCreasy(page, 'ploy');
+	await expect(page).toHaveURL('/album/winter-market-2026');
+	await page.route('**/favorite', (route) => route.abort());
+	await tiles(page).first().hover();
+	await heart(page, 0).click();
+	await expect(page.getByRole('alert')).toHaveText('บันทึกไม่สำเร็จ ลองกดอีกครั้ง');
+	await expect(heart(page, 0)).toHaveAttribute('aria-pressed', 'false');
+	await expect(favorites(page)).toContainText('0 รูป');
+});

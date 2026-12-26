@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { logInWithCreasy } from './support/log-in';
 
 const albumA = '/album/color-sports-2026?section=football';
 
@@ -6,12 +7,6 @@ async function openLoginFromAlbumA(page: Page) {
 	await page.goto(albumA);
 	await page.getByRole('banner').getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
 	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
-}
-
-async function logInWithCreasy(page: Page, person: string) {
-	await page.getByRole('checkbox', { name: 'รับทราบ' }).check();
-	await page.getByRole('button', { name: 'ใช้บัญชี Creasy' }).click();
-	await page.getByRole('link', { name: person, exact: true }).click();
 }
 
 test('Creasy login from page A returns to page A', async ({ page }) => {

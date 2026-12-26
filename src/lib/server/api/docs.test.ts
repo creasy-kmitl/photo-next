@@ -126,7 +126,8 @@ test('serves our routes and the login routes as two documents', async () => {
 		'/api/v1/albums/{album}',
 		'/api/v1/albums/{album}/photos',
 		'/api/v1/photos/{photo}',
-		'/api/v1/photos/{photo}/download'
+		'/api/v1/photos/{photo}/download',
+		'/api/v1/photos/{photo}/favorite'
 	]);
 
 	const login = await read('/api/openapi/login.json');
