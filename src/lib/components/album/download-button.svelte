@@ -19,17 +19,15 @@
 	}
 </script>
 
-<!-- The button above the photos shows the number. This is for people who cannot see it change. -->
+<!-- The button next to it shows the number. This is for people who cannot see it change. -->
 <p class="sr-only" role="status">{m.photos_selected({ count: selection.size })}</p>
-{#if selection.size}
-	<div
-		class="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3"
-	>
-		<Button size="lg" class="h-11 shadow-lg" onclick={download} disabled={downloading}>
-			<DownloadIcon data-icon="inline-start" />
-			{downloading
-				? m.photos_downloading({ done: started, count: selection.size })
-				: m.photo_download()}
-		</Button>
-	</div>
-{/if}
+<Button
+	class="h-11 rounded-album tabular-nums"
+	onclick={download}
+	disabled={downloading || !selection.size}
+>
+	<DownloadIcon data-icon="inline-start" />
+	{downloading
+		? m.photos_downloading({ done: started, count: selection.size })
+		: m.photo_download()}
+</Button>

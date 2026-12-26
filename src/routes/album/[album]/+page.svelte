@@ -13,10 +13,11 @@
 	import shooting from '#lib/assets/shooting.svg';
 	import shootingStill from '#lib/assets/shooting-still.svg';
 	import AlbumAbout from '#lib/components/album/album-about.svelte';
+	import DownloadButton from '#lib/components/album/download-button.svelte';
 	import LayoutMenu from '#lib/components/album/layout-menu.svelte';
+	import LoginDialog from '#lib/components/album/login-dialog.svelte';
 	import PhotoGrid from '#lib/components/album/photo-grid.svelte';
 	import PhotoViewer from '#lib/components/album/photo-viewer.svelte';
-	import SelectionBar from '#lib/components/album/selection-bar.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
@@ -62,16 +63,20 @@
 	const favorites = $derived(new Favorites(album.favorites));
 	let problem = $state('');
 	let problemTimer: ReturnType<typeof setTimeout> | undefined;
+	let askingToLogIn = $state(false);
+	let loginReturn = $state('');
 	async function toggleFavorite(photo: AlbumPhoto) {
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the login page, and back here
-		const logIn = () => goto(loginPath(photoAddress(photo)));
-		if (!data.user) return logIn();
+		const askToLogIn = () => {
+			loginReturn = photoAddress(photo);
+			askingToLogIn = true;
+		};
+		if (!data.user) return askToLogIn();
 		problem = '';
 		// Pages are counted from the start, so the rest has to be here before one drops out.
 		if (data.favorites) await photos.needUpTo(photos.total - 1);
 		const before = data.album;
 		const status = await favorites.toggle(photo);
-		if (status === 401) return logIn();
+		if (status === 401) return askToLogIn();
 		if (status !== undefined) {
 			problem = status === 403 ? m.account_suspended() : m.photo_favorite_failed();
 			clearTimeout(problemTimer);
@@ -145,16 +150,23 @@
 	let selection = $state<SvelteSet<string>>();
 	let downloading = $state(false);
 	let results = $state<HTMLElement>();
-	let choices = $state<HTMLElement>();
+	let choices: HTMLElement | undefined;
+	/** On phones the row is wider than the screen. Not scrollIntoView(), which can move the page. */
+	function showCurrentChoice() {
+		const current = choices?.querySelector('[aria-current]')?.getBoundingClientRect();
+		if (!choices || !current) return;
+		const { left, right } = choices.getBoundingClientRect();
+		if (current.right > right) choices.scrollLeft += current.right - right;
+		else if (current.left < left + 16) choices.scrollLeft += current.left - left - 16;
+	}
+	const watchChoices = (element: HTMLElement) => {
+		choices = element;
+		showCurrentChoice();
+		return () => (choices = undefined);
+	};
 	afterNavigate(({ shallow, type, from, to }) => {
 		if (shallow) return;
-		// On phones the row is wider than the screen. Not scrollIntoView(), which can move the page.
-		const current = choices?.querySelector('[aria-current]')?.getBoundingClientRect();
-		if (choices && current) {
-			const { left, right } = choices.getBoundingClientRect();
-			if (current.right > right) choices.scrollLeft += current.right - right;
-			else if (current.left < left + 16) choices.scrollLeft += current.left - left - 16;
-		}
+		showCurrentChoice();
 		selection = undefined;
 		if (type !== 'link' || from?.route.id !== to?.route.id || !results) return;
 		// Another section starts at its first photo, right below the bar.
@@ -235,34 +247,41 @@
 					topBar.away ? 'top-0 motion-reduce:top-12' : 'top-12'
 				]}
 			>
-				<nav
-					bind:this={choices}
-					aria-label={m.album_sections()}
-					data-sveltekit-preload-data="tap"
-					class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
-				>
-					{@render sectionLink(
-						'',
-						m.albums_all(),
-						album.photos,
-						album.coverUrl ?? album.sections[0]?.thumbUrl
-					)}
-					{@render choice(
-						address({ favorites: true }),
-						data.favorites,
-						m.photos_favorites(),
-						data.user ? favorites.count : undefined,
-						heart
-					)}
-					{#each album.sections as section (section.slug)}
+				{#if selection}
+					<!-- In place of the sections, because another section would drop the chosen photos. -->
+					<div class="flex min-w-0 flex-1">
+						<DownloadButton {selection} bind:downloading ondone={() => (selection = undefined)} />
+					</div>
+				{:else}
+					<nav
+						{@attach watchChoices}
+						aria-label={m.album_sections()}
+						data-sveltekit-preload-data="tap"
+						class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
+					>
 						{@render sectionLink(
-							section.slug,
-							localized(section.name, section.nameEn),
-							section.photos,
-							section.thumbUrl
+							'',
+							m.albums_all(),
+							album.photos,
+							album.coverUrl ?? album.sections[0]?.thumbUrl
 						)}
-					{/each}
-				</nav>
+						{@render choice(
+							address({ favorites: true }),
+							data.favorites,
+							m.photos_favorites(),
+							data.user ? favorites.count : undefined,
+							heart
+						)}
+						{#each album.sections as section (section.slug)}
+							{@render sectionLink(
+								section.slug,
+								localized(section.name, section.nameEn),
+								section.photos,
+								section.thumbUrl
+							)}
+						{/each}
+					</nav>
+				{/if}
 				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
 				<Button
 					variant="outline"
@@ -352,8 +371,9 @@
 		onclose={close}
 	/>
 {/if}
-{#if selection}
-	<SelectionBar {selection} bind:downloading ondone={() => (selection = undefined)} />
+<!-- Only while it is open, so that it comes after the photo in full screen and lies above it. -->
+{#if askingToLogIn}
+	<LoginDialog bind:open={askingToLogIn} returnTo={loginReturn} />
 {/if}
 {#if problem}
 	<!-- Above the photo in full screen too. -->

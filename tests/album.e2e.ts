@@ -209,24 +209,36 @@ test('downloads one photo, or the chosen ones', async ({ page }) => {
 	await expect.poll(() => new Set(names).size).toBe(2);
 });
 
-test('the button to choose photos stays, counts them, and stops choosing', async ({ page }) => {
-	await page.goto(album);
+test('while choosing photos, the download button takes the place of the sections', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto(`${album}?section=football`);
+	const top = () =>
+		tiles(page)
+			.first()
+			.evaluate((tile) => tile.getBoundingClientRect().top);
+	const before = await top();
 	const start = page.getByRole('button', { name: 'เลือกรูป' });
 	const choosing = page.getByRole('button', { name: 'กำลังเลือก' });
 	const download = page.getByRole('button', { name: 'ดาวน์โหลด' });
 	await start.click();
 	await expect(choosing).toHaveText('กำลังเลือก 0');
 	await expect(choosing).toHaveAttribute('aria-pressed', 'true');
-	await expect(download).toBeHidden();
+	await expect(sections(page)).toBeHidden();
+	await expect(download).toBeDisabled();
+	expect(await top()).toBe(before);
 	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
 	await page.getByRole('checkbox', { name: 'รูปที่ 3', exact: true }).click();
 	await expect(choosing).toHaveText('กำลังเลือก 2');
-	await expect(download).toBeVisible();
+	await expect(download).toBeEnabled();
 
 	await choosing.click();
 	await expect(start).toHaveAttribute('aria-pressed', 'false');
 	await expect(download).toBeHidden();
 	await expect(page.getByRole('checkbox')).toHaveCount(0);
+	await expect(sections(page).getByRole('link', { name: 'ฟุตบอล' })).toBeInViewport({ ratio: 0.99 });
+	expect(await top()).toBe(before);
 });
 
 const layoutMenu = (page: Page) => page.getByRole('button', { name: 'รูปแบบการแสดงรูป' });
@@ -444,6 +456,20 @@ test('the heart leads to login, then keeps photos for that person only', async (
 	const ids = await Promise.all([0, 2].map((i) => tiles(page).nth(i).getAttribute('data-photo')));
 	await tiles(page).first().hover();
 	await heart(page, 0).click();
+	const ask = page.getByRole('dialog', { name: 'ฟีเจอร์นี้ต้องเข้าสู่ระบบก่อน' });
+	await expect(ask).toBeVisible();
+	await ask.getByRole('button', { name: 'ปิด' }).click();
+	await expect(ask).toBeHidden();
+	await expect(page).toHaveURL(album);
+	// Over a photo in full screen, closing it leaves that photo open.
+	await tiles(page).first().click();
+	await viewer(page).getByRole('button', { name: 'ถูกใจ' }).click();
+	await expect(ask).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(ask).toBeHidden();
+	await expect(viewer(page).getByText('1 จาก 1204')).toBeVisible();
+	await viewer(page).getByRole('button', { name: 'ถูกใจ' }).click();
+	await ask.getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
 	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
 	await logInWithCreasy(page, 'ploy');
 	await expect(page).toHaveURL(`${album}?photo=${ids[0]}`);
