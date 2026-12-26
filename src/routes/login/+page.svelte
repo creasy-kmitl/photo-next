@@ -2,10 +2,13 @@
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
 	import crew from '#lib/assets/crew.svg';
 	import { authClient } from '#lib/auth-client.js';
+	import CreasyLogo from '#lib/components/creasy-logo.svelte';
+	import GoogleLogo from '#lib/components/google-logo.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
+	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -64,18 +67,38 @@
 						<form method="POST" class="flex flex-col gap-3">
 							<input type="hidden" name="returnTo" value={data.returnTo} />
 							{#if data.providers.google}
-								<Button type="submit" name="provider" value="google" variant="outline" size="lg">
+								<Button
+									type="submit"
+									name="provider"
+									value="google"
+									variant="outline"
+									size="lg"
+									class="bg-white text-neutral-900 hover:bg-neutral-100 hover:text-neutral-900"
+								>
+									<GoogleLogo />
 									{m.login_google()}
 								</Button>
 							{/if}
 							{#if data.providers.creasy}
 								<Button type="submit" name="provider" value="creasy" size="lg">
+									<CreasyLogo />
 									{m.login_creasy()}
 								</Button>
 							{/if}
 						</form>
+						<div class="flex items-center gap-3 text-muted-foreground">
+							<Separator class="flex-1" />
+							{m.login_or()}
+							<Separator class="flex-1" />
+						</div>
 					{/if}
-					<Button variant="ghost" size="lg" onclick={usePasskey} disabled={waiting}>
+					<Button
+						variant="outline"
+						size="lg"
+						class="bg-background"
+						onclick={usePasskey}
+						disabled={waiting}
+					>
 						<KeyRoundIcon data-icon="inline-start" />
 						{m.login_passkey()}
 					</Button>
@@ -88,5 +111,5 @@
 			</div>
 		</Card.Root>
 	</main>
-	<SiteFooter user={data.user} />
+	<SiteFooter user={data.user} compact />
 </div>
