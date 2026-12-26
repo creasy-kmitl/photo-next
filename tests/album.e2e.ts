@@ -150,11 +150,33 @@ async function chooseLayout(page: Page, name: 'Grid' | 'Masonry') {
 	await page.getByRole('menuitemradio', { name }).click();
 	await expect(page.getByRole('menu')).toHaveCount(0);
 }
-/** The left edges of the photos, which are few in columns and many in rows. */
+/** The left edges of the photos, one for each column. */
 const edges = (page: Page) =>
 	tiles(page).evaluateAll((all) => [
 		...new Set(all.map((tile) => Math.round(tile.getBoundingClientRect().left)))
 	]);
+
+for (const [width, columns] of [
+	[1280, 5],
+	[390, 3]
+]) {
+	test(`shows the photos as equal squares at first, ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(album);
+		await expect(layoutMenu(page)).toContainText('Grid');
+		expect(await edges(page)).toHaveLength(columns);
+		const sizes = await tiles(page).evaluateAll((all) =>
+			all.map((tile) => {
+				const { width, height } = tile.getBoundingClientRect();
+				return [width, height];
+			})
+		);
+		for (const [across, down] of sizes) {
+			expect(Math.abs(across - down)).toBeLessThan(0.5);
+			expect(Math.abs(across - sizes[0][0])).toBeLessThan(0.5);
+		}
+	});
+}
 
 for (const [width, columns] of [
 	[1280, 3],
@@ -165,7 +187,6 @@ for (const [width, columns] of [
 	}) => {
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto(album);
-		expect((await edges(page)).length).toBeGreaterThan(columns);
 		await chooseLayout(page, 'Masonry');
 		expect(await edges(page)).toHaveLength(columns);
 

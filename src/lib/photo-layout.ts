@@ -1,4 +1,4 @@
-/** `grid`: whole photos in rows of equal height, the default. `masonry`: in columns of equal width. */
+/** `grid`: equal squares, the default. `masonry`: whole photos in columns of equal width. */
 export const photoLayouts = ['grid', 'masonry'] as const;
 export type PhotoLayout = (typeof photoLayouts)[number];
 

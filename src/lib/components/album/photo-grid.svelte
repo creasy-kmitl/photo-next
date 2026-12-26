@@ -17,7 +17,7 @@
 	};
 	let { photos, layout, href, onopen, selection }: Props = $props();
 
-	/** Very long panoramas and screenshots would make a row of their own too thin or too high. */
+	/** Very long panoramas and screenshots would be too thin or too high in a column. */
 	const ratio = ({ width, height }: AlbumPhoto) =>
 		width && height ? Math.min(Math.max(width / height, 0.5), 3) : 1.5;
 
@@ -30,13 +30,12 @@
 		return { narrow: masonry(ratios, narrow), wide: masonry(ratios, wide) };
 	});
 	const style = (photo: AlbumPhoto, index: number) => {
-		const own = `--ratio: ${ratio(photo).toFixed(4)}`;
-		if (!placed) return own;
+		if (!placed) return;
 		const place = (size: 'narrow' | 'wide') => {
 			const { column, above, gaps } = placed[size].places[index];
 			return `--${size}-column: ${column}; --${size}-above: ${above.toFixed(4)}; --${size}-gaps: ${gaps}`;
 		};
-		return `${own}; ${place('narrow')}; ${place('wide')}`;
+		return `--ratio: ${ratio(photo).toFixed(4)}; ${place('narrow')}; ${place('wide')}`;
 	};
 	/** As high as the longest column. */
 	const height = (size: 'narrow' | 'wide') =>
@@ -61,7 +60,7 @@
 
 <div class="@container">
 	<div
-		class={placed ? 'columns' : 'rows'}
+		class={placed ? 'columns' : 'squares'}
 		style:--narrow-height={height('narrow')}
 		style:--wide-height={height('wide')}
 	>
@@ -98,22 +97,18 @@
 {/if}
 
 <style>
-	/* Every photo grows by its own shape, so all in one row end up equally high. */
-	.rows {
-		--height: 6.5rem;
-		display: flex;
-		flex-wrap: wrap;
+	.squares {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0.375rem;
 	}
-	.rows > :global(.tile) {
-		flex: var(--ratio) 1 calc(var(--ratio) * var(--height));
-		aspect-ratio: var(--ratio);
+	.squares > :global(.tile) {
+		aspect-ratio: 1;
 		border-radius: 0.5rem;
 	}
-	/* Takes the rest of the last row, which would otherwise be stretched. */
-	.rows::after {
-		content: '';
-		flex: 1000000 1 0;
+	/* A tall photo keeps more of its upper part, where the heads are. */
+	.squares > :global(.tile img) {
+		object-position: 50% 15%;
 	}
 	/* Every photo is as wide as its column. photo-layout.ts has chosen the column and what is above. */
 	.columns {
@@ -135,8 +130,8 @@
 		border-radius: 0.5rem;
 	}
 	@container (min-width: 40rem) {
-		.rows {
-			--height: 11rem;
+		.squares {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
 			gap: 0.5rem;
 		}
 		.columns {
