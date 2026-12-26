@@ -5,6 +5,7 @@ import {
 	building,
 	crew,
 	keepsake,
+	liking,
 	lost,
 	shooting,
 	spoiledPrint,
@@ -19,6 +20,7 @@ writeFileSync(new URL('broken-laptop.svg', assets), brokenLaptop());
 for (const [name, draw] of Object.entries({
 	building,
 	keepsake,
+	liking,
 	shooting,
 	unplugged: lost,
 	'wrong-turn': wrongTurn

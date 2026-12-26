@@ -1,6 +1,9 @@
 <script lang="ts">
 	import LogInIcon from '@lucide/svelte/icons/log-in';
 	import XIcon from '@lucide/svelte/icons/x';
+	import liking from '#lib/assets/liking.svg';
+	import likingStill from '#lib/assets/liking-still.svg';
+	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { loginPath } from '#lib/login-path.js';
@@ -11,7 +14,14 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content showCloseButton={false} class="sm:max-w-sm">
+	<Dialog.Content showCloseButton={false} class="overflow-hidden sm:max-w-sm">
+		<!-- As wide as the dialog, up to its edges. -->
+		<div class="-mx-6 -mt-6">
+			<MovingPicture
+				picture={{ moving: liking, still: likingStill }}
+				class="aspect-480/230 w-full"
+			/>
+		</div>
 		<Dialog.Header>
 			<Dialog.Title>{m.favorites_login()}</Dialog.Title>
 			<Dialog.Description>{m.favorites_login_why()}</Dialog.Description>
