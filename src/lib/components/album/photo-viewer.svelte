@@ -1,10 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import CheckIcon from '@lucide/svelte/icons/check';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import DownloadIcon from '@lucide/svelte/icons/download';
-	import ShareIcon from '@lucide/svelte/icons/share-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -15,6 +13,7 @@
 	import DetailsSheet from './details-sheet.svelte';
 	import FilmStrip from './film-strip.svelte';
 	import FavoriteButton from './favorite-button.svelte';
+	import ShareButton from './share-button.svelte';
 
 	type Props = {
 		photos: AlbumPhotos;
@@ -34,9 +33,7 @@
 
 	// svelte-ignore state_referenced_locally
 	let index = $state(start);
-	let copied = $state(false);
 	let settled: ReturnType<typeof setTimeout> | undefined;
-	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const photo = $derived(photos.at(index));
 	const near = $derived([index - 1, index, index + 1].filter((i) => i >= 0 && i < photos.total));
@@ -44,7 +41,6 @@
 	function show(next: number) {
 		if (next < 0 || next >= photos.total) return;
 		index = next;
-		copied = false;
 		clearTimeout(settled);
 		// Not at once: browsers refuse to change the address many times in a row.
 		settled = setTimeout(() => onshow(index), 250);
@@ -70,25 +66,6 @@
 		else if (event.key === 'ArrowRight') show(index + 1);
 		else return;
 		event.preventDefault();
-	}
-
-	/** Phones and tablets show their own list of apps to share to. Elsewhere the link is copied. */
-	async function share() {
-		if (!photo) return;
-		const url = new URL(href(photo), location.origin).href;
-		if ('share' in navigator && matchMedia('(pointer: coarse)').matches) {
-			try {
-				return await navigator.share({ title: album, url });
-			} catch (error) {
-				// Closed without sharing, or pressed again while the list is still open.
-				const { name } = error as DOMException;
-				if (name === 'AbortError' || name === 'InvalidStateError') return;
-			}
-		}
-		await navigator.clipboard.writeText(url);
-		copied = true;
-		clearTimeout(copiedTimer);
-		copiedTimer = setTimeout(() => (copied = false), 2000);
 	}
 
 	// A finger moves the photo sideways to the next one, or down to close.
@@ -147,29 +124,13 @@
 					disabled={!photo}
 					onclick={() => photo && onfavorite(photo)}
 				/>
-				<div class="relative">
-					<Button variant="ghost" class="max-sm:w-9 max-sm:px-0" onclick={share}>
-						{#if copied}
-							<CheckIcon />
-						{:else}
-							<ShareIcon />
-						{/if}
-						<span class="max-sm:sr-only">{m.photo_share()}</span>
-					</Button>
-					<!-- Below the button, so that the row does not move. -->
-					<div
-						role="status"
-						class="pointer-events-none absolute top-full left-1/2 z-10 mt-2 -translate-x-1/2"
-					>
-						{#if copied}
-							<p
-								class="rounded-md bg-popover px-3 py-1.5 text-sm whitespace-nowrap text-popover-foreground"
-							>
-								{m.photo_link_copied()}
-							</p>
-						{/if}
-					</div>
-				</div>
+				<ShareButton
+					title={album}
+					href={photo && href(photo)}
+					variant="ghost"
+					class="max-sm:w-9 max-sm:px-0"
+					iconOnPhones
+				/>
 				<DetailsSheet {photo} />
 				<Button
 					href={photo && downloadAddress(photo.id)}

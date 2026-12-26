@@ -9,6 +9,8 @@ declare global {
 		interface PageState {
 			/** The photo open in full screen on an album page. Null after closing one from a link. */
 			photo?: { index: number } | null;
+			/** The slideshow of an album page is open. */
+			slideshow?: boolean;
 		}
 		interface Locals {
 			/** Read from D1 on every request, so role and suspension are always current. */

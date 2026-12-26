@@ -648,6 +648,19 @@ for (const touch of [true, false]) {
 		await page.goto(album);
 		await page.evaluate(() => navigator.clipboard.writeText('before'));
 		const name = await page.getByRole('heading', { level: 1 }).innerText();
+		// The album's own button shares the whole album, from any section.
+		await sections(page).getByRole('link', { name: 'ฟุตบอล' }).click();
+		await expect(page).toHaveURL(/section=/);
+		await page.getByRole('button', { name: 'แชร์' }).click();
+		const whole = new URL(album, page.url()).href;
+		if (touch) {
+			await expect.poll(shared).toEqual([{ title: name, url: whole }]);
+			await page.evaluate(() => ((window as unknown as { shared: ShareData[] }).shared.length = 0));
+		} else {
+			await expect(page.getByText('คัดลอกลิงก์แล้ว')).toBeVisible();
+			expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(whole);
+		}
+
 		await tiles(page).nth(3).click();
 		await expect(page).toHaveURL(/photo=/);
 		const button = viewer(page).getByRole('button', { name: 'แชร์' });
@@ -739,4 +752,106 @@ test('full screen shows the name of the album, cut when it is too long', async (
 	expect(heading.x + heading.width).toBeLessThanOrEqual(heart.x);
 	const close = (await viewer(page).getByRole('button', { name: 'ปิด' }).boundingBox())!;
 	expect(close.x + close.width).toBeLessThanOrEqual(360);
+});
+
+const startSlideshow = async (page: Page) => {
+	await page.addInitScript(() => localStorage.setItem('slideshow-seconds', '3'));
+	await page.goto(album);
+	await page.getByRole('button', { name: 'สไลด์โชว์' }).click();
+	await expect(viewer(page).getByRole('img')).toBeVisible();
+};
+/** The photo on screen, once the one before it has faded away. */
+const slide = async (page: Page) => {
+	await expect(viewer(page).getByRole('img')).toHaveCount(1);
+	return (await viewer(page).getByRole('img').getAttribute('alt'))!;
+};
+
+test('the slideshow goes on by itself, waits when paused, and goes back', async ({ page }) => {
+	await startSlideshow(page);
+	const countdown = viewer(page).locator('[data-countdown]');
+	const previous = viewer(page).getByRole('button', { name: 'รูปก่อนหน้า' });
+	await expect(previous).toBeDisabled();
+	const first = await slide(page);
+	await expect(countdown).toHaveText('2');
+	await expect(viewer(page).getByRole('img', { name: first, exact: true })).toHaveCount(0, {
+		timeout: 6000
+	});
+	const second = await slide(page);
+
+	await page.keyboard.press(' ');
+	await expect(viewer(page).getByRole('button', { name: 'เล่นต่อ' })).toBeVisible();
+	const left = await countdown.innerText();
+	await page.waitForTimeout(3500);
+	expect(await slide(page)).toBe(second);
+	expect(await countdown.innerText()).toBe(left);
+
+	// Back to the photo that was shown, and then on to the same one again.
+	await previous.click();
+	expect(await slide(page)).toBe(first);
+	await expect(previous).toBeDisabled();
+	await page.keyboard.press('ArrowRight');
+	await expect(previous).toBeEnabled();
+	expect(await slide(page)).toBe(second);
+	await viewer(page).getByRole('button', { name: 'รูปถัดไป' }).click();
+	await expect(viewer(page).getByRole('img', { name: second, exact: true })).toHaveCount(0);
+	expect([first, second]).not.toContain(await slide(page));
+});
+
+test('the slideshow remembers its time, hides its buttons and closes', async ({ page }) => {
+	await startSlideshow(page);
+	const time = viewer(page).getByRole('button', { name: 'เปลี่ยนรูปทุก' });
+	await expect(time).toHaveAccessibleName(/3 วินาที$/);
+	await time.click();
+	await page.getByRole('menuitemradio', { name: '10 วินาที' }).click();
+	await expect(time).toHaveAccessibleName(/10 วินาที$/);
+	await expect(viewer(page).locator('[data-countdown]')).toHaveText('10');
+	expect(await page.evaluate(() => localStorage.getItem('slideshow-seconds'))).toBe('10');
+
+	const shown = () =>
+		viewer(page)
+			.locator('[data-countdown]')
+			.evaluate((element) => Number(getComputedStyle(element.parentElement!).opacity));
+	await page.mouse.click(300, 300);
+	await expect.poll(shown, { timeout: 6000 }).toBe(0);
+	await page.mouse.move(310, 310);
+	await expect.poll(shown).toBe(1);
+
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toHaveCount(0);
+	await expect(page).toHaveURL(album);
+	const button = page.getByRole('button', { name: 'สไลด์โชว์' });
+	await expect(button).toBeFocused();
+	await button.click();
+	await expect(viewer(page).getByRole('img')).toBeVisible();
+	await page.goBack();
+	await expect(viewer(page)).toHaveCount(0);
+	await expect(page).toHaveURL(album);
+});
+
+test('the slideshow and its buttons fit a phone, after a photo from a link', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	const response = await page.request.get('/api/v1/albums/color-sports-2026/photos?limit=60');
+	const { photos } = (await response.json()) as { photos: { id: string }[] };
+	await page.goto(`${album}?photo=${photos[4].id}`);
+	await viewer(page).getByRole('button', { name: 'ปิด' }).click();
+	const start = page.getByRole('button', { name: 'สไลด์โชว์' });
+	const [a, b] = [
+		(await start.boundingBox())!,
+		(await page.getByRole('button', { name: 'แชร์' }).boundingBox())!
+	];
+	expect(Math.round(a.width)).toBe(Math.round(b.width));
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+	await start.click();
+	await expect(viewer(page)).toHaveCount(1);
+	await expect(viewer(page).getByRole('img')).toBeVisible();
+	const pause = viewer(page).getByRole('button', { name: 'หยุดชั่วคราว' });
+	const icon = (await pause.locator('svg').boundingBox())!;
+	const around = (await pause.boundingBox())!;
+	expect(icon.x + icon.width / 2).toBeCloseTo(around.x + around.width / 2, 0);
+	for (const button of await viewer(page).getByRole('button').all()) {
+		const { x, width } = (await button.boundingBox())!;
+		expect(x).toBeGreaterThanOrEqual(0);
+		expect(x + width).toBeLessThanOrEqual(360);
+	}
 });

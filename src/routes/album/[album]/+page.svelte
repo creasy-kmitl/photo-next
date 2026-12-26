@@ -4,6 +4,7 @@
 	import HeartIcon from '@lucide/svelte/icons/heart';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
+	import PlayIcon from '@lucide/svelte/icons/play';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -18,6 +19,8 @@
 	import LoginDialog from '#lib/components/album/login-dialog.svelte';
 	import PhotoGrid from '#lib/components/album/photo-grid.svelte';
 	import PhotoViewer from '#lib/components/album/photo-viewer.svelte';
+	import ShareButton from '#lib/components/album/share-button.svelte';
+	import Slideshow from '#lib/components/album/slideshow.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
@@ -116,6 +119,17 @@
 		if (top < 128 || bottom > innerHeight) tile.scrollIntoView({ block: 'center' });
 		tile.focus({ preventScroll: true });
 	}
+
+	let slideshowButton = $state<HTMLElement | null>(null);
+	function openSlideshow() {
+		// An entry of its own, so that the back button closes it.
+		const state = { photo: null, slideshow: true };
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+		void goto(address({}), { shallow: true, state });
+	}
+	const slideshowClosed = () => {
+		return () => void tick().then(() => slideshowButton?.focus({ preventScroll: true }));
+	};
 
 	// The row of sections stays in its own place on the page until it reaches the top. There it sits
 	// below the bar, or takes the bar's place while that is away. `top` does this and not a shift, as
@@ -243,7 +257,31 @@
 	<SiteHeader user={data.user} row={rowAtTop} />
 
 	<main class="flex flex-1 flex-col gap-6 pt-3 pb-16">
-		<AlbumAbout {album} />
+		<AlbumAbout {album}>
+			{#snippet buttons()}
+				<!-- The same width. Alone, the share button keeps its own. -->
+				<div class="grid shrink-0 auto-cols-fr grid-flow-col gap-3 self-start">
+					{#if album.photos}
+						<Button
+							bind:ref={slideshowButton}
+							variant="outline"
+							class="bg-transparent"
+							disabled={!photos.total}
+							onclick={openSlideshow}
+						>
+							<PlayIcon data-icon="inline-start" />
+							{m.slideshow()}
+						</Button>
+					{/if}
+					<ShareButton
+						title={name}
+						href={address({ section: '', favorites: false })}
+						variant="outline"
+						class="w-full bg-transparent"
+					/>
+				</div>
+			{/snippet}
+		</AlbumAbout>
 		{#if album.photos}
 			<div class="-my-3 h-0" {@attach watchRow}></div>
 			<!-- The 12px above it are below the bar, so that nothing shows between the two on the move. -->
@@ -381,12 +419,17 @@
 		{photos}
 		{favorites}
 		start={open.index}
-		album={data.album.name}
+		album={name}
 		href={shareAddress}
 		onfavorite={toggleFavorite}
 		onshow={follow}
 		onclose={close}
 	/>
+{/if}
+{#if page.state.slideshow}
+	<div class="contents" {@attach slideshowClosed}>
+		<Slideshow {photos} album={name} onclose={() => history.back()} />
+	</div>
 {/if}
 <!-- Only while it is open, so that it comes after the photo in full screen and lies above it. -->
 {#if askingToLogIn}

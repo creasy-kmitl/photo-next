@@ -61,7 +61,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 - No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer. The sections of an album have a small picture and the number of photos instead.
 - Only a control everyone knows may be an icon alone: close, clear, previous, next and the heart. Give it an `aria-label`. The sort and photo layout menus and the actions on a photo in full screen also hide their text on phones, but keep it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
-- Each option in the sort, year and photo layout menus has an icon, so that they look alike.
+- Each option in the sort, year, photo layout and slideshow time menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
 - The same action has the same icon everywhere. Look here first, and add new ones:
 
@@ -81,6 +81,9 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Choose a year   | `calendar-days`                   |
 | Download        | `download`                        |
 | Details         | `info`                            |
+| Share           | `share-2`                         |
+| Slideshow       | `play`, `pause`                   |
+| Time per photo  | `timer`                           |
 | Favorite        | `heart`                           |
 | Choose photos   | `list-checks`                     |
 | Photo layout    | `layout-grid`, `layout-dashboard` |
