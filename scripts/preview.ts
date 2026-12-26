@@ -40,7 +40,9 @@ await d1.close();
 // The build itself must not hold the sample pictures, so they go into a copy.
 const assets = join(storage.directory, 'site');
 cpSync(client, assets, { recursive: true });
-cpSync('samples/photos', join(assets, 'samples'), { recursive: true });
+for (const folder of ['photos', 'logos']) {
+	cpSync(join('samples', folder), join(assets, 'samples', folder), { recursive: true });
+}
 
 // Bun reads these from .env. The end-to-end tests set their own.
 const loginSettings = [

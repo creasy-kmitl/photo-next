@@ -9,8 +9,14 @@ test('shows published albums, newest first, and loads older ones', async ({ page
 	await expect(cards(page)).toHaveCount(13);
 	await expect(cards(page).first()).toContainText('Winter Market 2026');
 	await expect(cards(page).first()).toContainText('412 รูป');
-	const cover = cards(page).first().locator('img');
-	await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(960);
+	const widths = () =>
+		cards(page)
+			.first()
+			.locator('img')
+			.evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.naturalWidth));
+	// The cover, then the album's logo.
+	await expect.poll(widths).toEqual([960, 200]);
+	await expect(cards(page).filter({ hasText: 'ลอยกระทง' }).locator('img')).toHaveCount(1);
 
 	const older = page.getByRole('button', { name: 'ดูอัลบั้มเก่ากว่านี้' });
 	await older.click();

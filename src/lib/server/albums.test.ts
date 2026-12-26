@@ -30,8 +30,26 @@ beforeAll(async () => {
 		{ id: 'secret', slug: 'secret', name: 'ลับ', position: 0 }
 	]);
 	await db.insert(schema.tag).values({ id: 'night', slug: 'night', name: 'กลางคืน' });
+	const upload = (id: string, kind: 'album_thumbnail' | 'album_logo') => ({
+		id,
+		kind,
+		key: id,
+		url: `https://cdn.example.com/${id}`,
+		mimeType: 'image/webp',
+		size: 1,
+		uploadedBy: 'owner'
+	});
+	await db
+		.insert(schema.file)
+		.values([upload('cover', 'album_thumbnail'), upload('logo', 'album_logo')]);
 	await db.insert(schema.album).values([
-		album('sports-day', { name: 'กีฬาสี', eventDate: '2026-12-05', categoryId: 'sport' }),
+		album('sports-day', {
+			name: 'กีฬาสี',
+			eventDate: '2026-12-05',
+			categoryId: 'sport',
+			thumbnailFileId: 'cover',
+			logoFileId: 'logo'
+		}),
 		album('freshy', { name: 'Freshy Night', eventDate: '2026-09-12', categoryId: 'concert' }),
 		// Made at 01:00 on 1 October in Thailand, which is still September in UTC.
 		album('undated', { name: 'No date', createdAt: new Date('2026-09-30T18:00:00Z') }),
@@ -112,8 +130,23 @@ test('pages through every album once', async () => {
 test('counts only photos that are ready', async () => {
 	const { albums } = await listAlbums(db, { q: 'freshy' });
 	expect(albums).toEqual([
-		{ slug: 'freshy', name: 'Freshy Night', date: '2026-09-12', photos: 2, coverUrl: null }
+		{
+			slug: 'freshy',
+			name: 'Freshy Night',
+			date: '2026-09-12',
+			photos: 2,
+			coverUrl: null,
+			logoUrl: null
+		}
 	]);
+});
+
+test('gives the cover and the logo of an album', async () => {
+	const { albums } = await listAlbums(db, { q: 'sports-day' });
+	expect(albums[0]).toMatchObject({
+		coverUrl: 'https://cdn.example.com/cover',
+		logoUrl: 'https://cdn.example.com/logo'
+	});
 });
 
 test('lists categories in order, without those that have nothing to show', async () => {

@@ -1,10 +1,14 @@
 import { and, asc, desc, eq, exists, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import type { createDb } from './db';
 import { album, albumPhoto, albumTag, category, file, photo, tag } from './db/schema';
 
 type Db = ReturnType<typeof createDb>;
 
 type AlbumFilter = { q?: string; category?: string; after?: string; limit?: number };
+
+const cover = alias(file, 'cover');
+const logo = alias(file, 'logo');
 
 /** The only albums that lists and search may show. Unlisted ones are for people with the link. */
 const listed = eq(album.visibility, 'publish');
@@ -37,11 +41,13 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 			name: album.name,
 			date: album.eventDate,
 			photos,
-			coverUrl: file.url
+			coverUrl: cover.url,
+			logoUrl: logo.url
 		})
 		.from(album)
 		.leftJoin(category, eq(category.id, album.categoryId))
-		.leftJoin(file, eq(file.id, album.thumbnailFileId))
+		.leftJoin(cover, eq(cover.id, album.thumbnailFileId))
+		.leftJoin(logo, eq(logo.id, album.logoFileId))
 		.where(
 			and(
 				listed,
@@ -58,12 +64,13 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 	const page = rows.slice(0, limit);
 	const last = page.at(-1);
 	return {
-		albums: page.map(({ slug, name, date, photos, coverUrl }) => ({
+		albums: page.map(({ slug, name, date, photos, coverUrl, logoUrl }) => ({
 			slug,
 			name,
 			date,
 			photos,
-			coverUrl
+			coverUrl,
+			logoUrl
 		})),
 		next: last && rows.length > limit ? `${last.day}_${last.id}` : null
 	};

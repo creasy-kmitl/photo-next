@@ -10,6 +10,7 @@
 		date: string | null;
 		photos: number;
 		coverUrl: string | null;
+		logoUrl: string | null;
 	};
 
 	let { album, large = false }: { album: Album; large?: boolean } = $props();
@@ -34,7 +35,7 @@
 >
 	<div
 		class={cn(
-			'flex items-center justify-center overflow-hidden rounded-2xl bg-muted',
+			'relative flex items-center justify-center overflow-hidden rounded-2xl bg-muted',
 			large ? 'aspect-3/2 lg:aspect-auto lg:min-h-0 lg:flex-1' : 'aspect-4/3'
 		)}
 	>
@@ -48,6 +49,18 @@
 			/>
 		{:else}
 			<ImageIcon class="size-8 text-muted-foreground" />
+		{/if}
+		{#if album.logoUrl}
+			<!-- Always white behind it: a logo can have any colour, and so can the picture. -->
+			<img
+				src={album.logoUrl}
+				alt=""
+				loading={large ? 'eager' : 'lazy'}
+				class={cn(
+					'absolute bottom-2 left-2 max-w-1/2 rounded-lg bg-white object-contain p-1 shadow-sm',
+					large ? 'h-12 sm:bottom-4 sm:left-4 sm:h-16 sm:rounded-xl sm:p-2' : 'h-9 sm:h-10'
+				)}
+			/>
 		{/if}
 	</div>
 	<div class="flex flex-col gap-0.5">

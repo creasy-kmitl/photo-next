@@ -76,6 +76,9 @@ export const app = new Elysia({ prefix: '/api' })
 								photos: t.Integer({ description: 'How many photos are ready to view' }),
 								coverUrl: t.Union([t.String(), t.Null()], {
 									description: 'Address of the cover picture, or null if there is none yet'
+								}),
+								logoUrl: t.Union([t.String(), t.Null()], {
+									description: "Address of the album's own logo, or null if it has none"
 								})
 							}),
 							{ description: 'The albums on this page' }

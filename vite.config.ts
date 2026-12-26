@@ -8,11 +8,11 @@ import sirv from 'sirv';
 
 export default defineConfig({
 	plugins: [
-		// Pictures of the sample albums. Only the dev server has them, not the build.
+		// Pictures and logos of the sample albums. Only the dev server has them, not the build.
 		{
 			name: 'sample-photos',
 			configureServer: ({ middlewares }) =>
-				void middlewares.use('/samples', sirv('samples/photos', { dev: true }))
+				void middlewares.use('/samples', sirv('samples', { dev: true, extensions: [] }))
 		},
 		tailwindcss(),
 		// Workers refuse to compile code during a request, so routes are compiled at build time.

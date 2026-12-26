@@ -1,6 +1,7 @@
 // Made-up albums for local development, so the pages have something to show before anyone can
-// create an album. Every ID starts with `sample-`. The pictures are drawings in ./photos.
-import { like, sql } from 'drizzle-orm';
+// create an album. Every ID starts with `sample-`. The pictures and logos are
+// drawings in ./photos and ./logos.
+import { eq, like, sql } from 'drizzle-orm';
 import type { createDb } from '../src/lib/server/db';
 import * as schema from '../src/lib/server/db/schema';
 
@@ -65,6 +66,16 @@ const albums: Sample[] = [
 	['valentine-market-2027', 'Valentine Market 2027', 'campus', ['night', 'shops'], '2026-12-21', 341, 'hide']
 ];
 
+/** The rest have no logo, as many real albums will. */
+const withLogo = [
+	'winter-market-2026',
+	'music-in-the-park-8',
+	'color-sports-2026',
+	'graduation-2026',
+	'hack-night-2026',
+	'freshy-night-2026'
+];
+
 const sampleId = (id: string) => `sample-${id}`;
 const owner = sampleId('owner');
 
@@ -95,8 +106,8 @@ export async function addSamples(db: Db) {
 		await add(
 			db.insert(file).values({
 				id,
-				key: `samples/${slug}.webp`,
-				url: `/samples/${slug}.webp`,
+				key: `samples/photos/${slug}.webp`,
+				url: `/samples/photos/${slug}.webp`,
 				kind: 'album_thumbnail',
 				mimeType: 'image/webp',
 				size: 0,
@@ -132,6 +143,25 @@ export async function addSamples(db: Db) {
 			insert or ignore into album_photo (album_id, photo_id, checksum, taken_at, added_by, created_at)
 			select ${id}, id, checksum, taken_at, uploaded_by, created_at from photo
 			where id >= ${`${id}-`} and id < ${`${id}.`}`);
+	}
+
+	for (const slug of withLogo) {
+		const logoFileId = sampleId(`logo-${slug}`);
+		await add(
+			db.insert(file).values({
+				id: logoFileId,
+				key: `samples/logos/${slug}.webp`,
+				url: `/samples/logos/${slug}.webp`,
+				kind: 'album_logo',
+				mimeType: 'image/webp',
+				size: 0,
+				uploadedBy: owner
+			})
+		);
+		await db
+			.update(album)
+			.set({ logoFileId })
+			.where(eq(album.id, sampleId(slug)));
 	}
 }
 
