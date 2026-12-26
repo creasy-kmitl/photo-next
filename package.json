@@ -8,6 +8,7 @@
 	},
 	"scripts": {
 		"setup": "bun scripts/setup.ts",
+		"predev": "bun scripts/dev-port.ts",
 		"dev": "ALCHEMY_HOME=.alchemy/home alchemy dev",
 		"build": "bun scripts/build.ts",
 		"preview": "bun scripts/preview.ts",

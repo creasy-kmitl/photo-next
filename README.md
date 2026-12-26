@@ -26,6 +26,8 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 
 ก่อนรัน `test:e2e` ครั้งแรก ให้ลงเบราว์เซอร์ด้วย `PLAYWRIGHT_SKIP_BROWSER_GC=1 bunx playwright install chromium --only-shell` ตัวแปรข้างหน้ากันไม่ให้ Playwright ลบเบราว์เซอร์ของโปรเจกต์อื่นในเครื่อง
 
+`bun run dev` ใช้พอร์ต 5173 เสมอ ถ้าไม่ว่างจะบอกแล้วหยุด ไม่ย้ายไปพอร์ตอื่น ถ้าอยากเปิดอีกตัวพร้อมกันใช้ `DEV_PORT=5181 bun run dev` แต่ตัวนั้น login ด้วย Google และ Creasy ไม่ได้ เพราะลงทะเบียนไว้แค่ 5173
+
 ## เปิดใช้ login
 
 ปุ่ม Google และ Creasy จะขึ้นเมื่อใส่ client ID และ secret ใน `.env` แล้วเปิด `bun run dev` ใหม่
