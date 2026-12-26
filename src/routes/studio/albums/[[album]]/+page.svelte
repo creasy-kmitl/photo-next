@@ -212,7 +212,7 @@
 						reset: false
 					})}
 				oncreate={() => void create()}
-				class={`w-full shrink-0 border-r md:w-72 ${album ? 'max-md:hidden' : ''}`}
+				class={`w-full shrink-0 md:w-72 md:border-r ${album ? 'max-md:hidden' : ''}`}
 			/>
 			{#if album && asked && target}
 				<main
