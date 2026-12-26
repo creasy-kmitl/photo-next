@@ -232,6 +232,21 @@ test('choosing photos puts the way out at the left and the download at the right
 	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
 	await page.getByRole('checkbox', { name: 'รูปที่ 3', exact: true }).click();
 	await expect(choosing).toHaveText('กำลังเลือก 2');
+	// A chosen photo is larger inside a tile of the same size, which has an outline.
+	const look = (index: number) =>
+		tiles(page)
+			.nth(index)
+			.evaluate((tile) => {
+				const { outlineStyle, overflow } = getComputedStyle(tile);
+				const picture = tile.querySelector('img')!.getBoundingClientRect().width;
+				const { width } = tile.getBoundingClientRect();
+				return { outlineStyle, overflow, width: Math.round(width), larger: picture > width + 5 };
+			});
+	const other = await look(1);
+	expect(other).toMatchObject({ outlineStyle: 'none', larger: false });
+	await expect
+		.poll(() => look(0))
+		.toEqual({ ...other, outlineStyle: 'solid', overflow: 'hidden', larger: true });
 	await expect(download).toBeEnabled();
 	await expect(download).toHaveAccessibleName('ดาวน์โหลด 2 รูป');
 	const [left, right] = [(await choosing.boundingBox())!, (await download.boundingBox())!];

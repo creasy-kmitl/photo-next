@@ -54,7 +54,7 @@
 		decoding="async"
 		class={[
 			'size-full object-cover transition duration-200 motion-reduce:transition-none',
-			selecting ? selected && 'scale-90 rounded-md' : 'group-hover:brightness-90'
+			selecting ? selected && 'scale-110' : 'group-hover:brightness-90'
 		]}
 	/>
 {/snippet}
@@ -62,7 +62,10 @@
 <div class={['group relative focus-within:z-10', className]} {style}>
 	{#if selecting}
 		<label
-			class="absolute inset-0 cursor-pointer overflow-hidden rounded-[inherit] bg-muted"
+			class={[
+				'absolute inset-0 cursor-pointer overflow-hidden rounded-[inherit] bg-muted',
+				selected && 'outline-2 outline-offset-2 outline-primary sm:outline-3'
+			]}
 			data-photo={photo.id}
 		>
 			{@render picture()}
