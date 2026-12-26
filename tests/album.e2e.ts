@@ -220,25 +220,234 @@ test('downloads one photo, or the chosen ones', async ({ page }) => {
 });
 
 for (const width of [360, 1280])
-	test(`says how many photos a ZIP can have at ${width} px`, async ({ page }) => {
+	test(`more photos than a ZIP can have become several files at ${width} px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 740 });
-		await page.goto(album);
-		await page.getByRole('button', { name: 'เลือกรูป' }).click();
-		const boxes = page.getByRole('main').getByRole('checkbox');
-		await expect(async () => {
-			await boxes.last().scrollIntoViewIfNeeded();
-			expect(await boxes.count()).toBeGreaterThan(100);
-		}).toPass();
-		await boxes.evaluateAll((all) =>
-			all.slice(0, 101).forEach((box) => (box as HTMLElement).click())
-		);
-		const button = page.getByRole('button', { name: 'ไม่เกิน 100 รูป' });
-		await expect(button).toBeDisabled();
+		await page.goto(`${album}?section=football`);
+		await expect(tiles(page).first()).toBeVisible();
+		await page.keyboard.press('Control+a');
+		const button = page.getByRole('button', { name: 'ดาวน์โหลด 199' });
 		const { x, width: size } = (await button.boundingBox())!;
 		expect(x + size).toBeLessThanOrEqual(width);
-		await boxes.first().click();
-		await expect(page.getByRole('button', { name: /^ดาวน์โหลด 100/ })).toBeEnabled();
+		await button.click();
+		const files = page.getByRole('dialog', { name: 'แบ่งเป็น 2 ไฟล์' });
+		const names: string[] = [];
+		for (const [file, count] of [
+			['ไฟล์ 1', 100],
+			['ไฟล์ 2', 99]
+		] as const) {
+			const saved = page.waitForEvent('download');
+			await files.getByRole('button', { name: `${file} ${count} รูป` }).click();
+			const list = execFileSync('unzip', ['-t', await (await saved).path()], { encoding: 'utf8' });
+			const inside = list.match(/\S+(?= +OK)/g)!;
+			expect(inside).toHaveLength(count);
+			names.push(...inside);
+		}
+		expect(new Set(names).size).toBe(199);
+		// Closed after the last file, there is nothing left to do.
+		await page.keyboard.press('Escape');
+		await expect(files).toBeHidden();
+		await expect(page.getByRole('button', { name: 'เลือกรูป' })).toBeVisible();
 	});
+
+test('photos that cannot be loaded are not left out of a download in silence', async ({ page }) => {
+	await page.goto(`${album}?section=football`);
+	await expect(tiles(page).first()).toBeVisible();
+	await page.keyboard.press('Control+a');
+	await page.route('**/api/v1/albums/*/photos?**', (route) => route.abort());
+	await page.getByRole('button', { name: 'ดาวน์โหลด 199 รูป' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'ไฟล์ 2' }).click();
+	await expect(page.locator('p[role=alert]')).toHaveText('โหลดรูปเพิ่มไม่ได้');
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('button', { name: 'กำลังเลือก 199' })).toBeVisible();
+});
+
+const choosing = (page: Page, count: string | number) =>
+	expect(page.getByRole('button', { name: 'กำลังเลือก' })).toHaveText(`กำลังเลือก ${count}`);
+const marked = (page: Page) => page.evaluate(() => getSelection()!.toString());
+/** The places of the chosen photos, from 1. */
+const chosen = (page: Page) =>
+	page
+		.getByRole('main')
+		.getByRole('checkbox')
+		.evaluateAll((all) =>
+			all.flatMap((box, index) => (box.getAttribute('aria-checked') === 'true' ? index + 1 : []))
+		);
+const focused = (page: Page) =>
+	page.evaluate(() =>
+		Number(document.activeElement!.getAttribute('aria-label')?.match(/^รูปที่ (\d+)$/)?.[1])
+	);
+
+test('Ctrl+A chooses every photo of the section, and none of the texts', async ({ page }) => {
+	await page.goto(album);
+	await expect(tiles(page).first()).toBeVisible();
+	await page.keyboard.press('Control+a');
+	await choosing(page, '1,204');
+	expect(await marked(page)).toBe('');
+	// The list is not longer because of it.
+	await expect(tiles(page)).toHaveCount(60);
+	await page.getByRole('checkbox', { name: 'รูปที่ 2', exact: true }).click();
+	await choosing(page, '1,203');
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
+
+	await sections(page).getByRole('link', { name: 'ฟุตบอล' }).click();
+	await expect(page).toHaveURL(/football/);
+	await page.keyboard.press('Meta+a');
+	await choosing(page, 199);
+	await page.keyboard.press('Escape');
+
+	// With Thai letters on, the same key gives another letter.
+	const taken = await page.evaluate(() => {
+		const press = (key: string, code: string) =>
+			!document.body.dispatchEvent(
+				new KeyboardEvent('keydown', { key, code, ctrlKey: true, bubbles: true, cancelable: true })
+			);
+		return [press('q', 'KeyA'), press('ฟ', 'KeyA')];
+	});
+	expect(taken).toEqual([false, true]);
+	await choosing(page, 199);
+	await page.keyboard.press('Escape');
+
+	// Not while something else is open.
+	await tiles(page).first().click();
+	await expect(viewer(page)).toBeVisible();
+	await page.keyboard.press('Control+a');
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toBeHidden();
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
+});
+
+test('Ctrl and Shift with a click choose one photo or a range', async ({ page, context }) => {
+	await page.goto(album);
+	await tiles(page)
+		.nth(1)
+		.click({ modifiers: ['ControlOrMeta'] });
+	await choosing(page, 1);
+	await tiles(page)
+		.nth(6)
+		.click({ modifiers: ['Shift'] });
+	expect(await chosen(page)).toEqual([2, 3, 4, 5, 6, 7]);
+	// Another one moves the end of the range.
+	await tiles(page)
+		.nth(3)
+		.click({ modifiers: ['Shift'] });
+	expect(await chosen(page)).toEqual([2, 3, 4]);
+	await tiles(page)
+		.nth(2)
+		.click({ modifiers: ['ControlOrMeta'] });
+	expect(await chosen(page)).toEqual([2, 4]);
+	expect(await marked(page)).toBe('');
+	expect(context.pages()).toHaveLength(1);
+	await page.keyboard.press('Escape');
+
+	// The first range starts at the photo that was open last.
+	await tiles(page).nth(4).click();
+	await expect(viewer(page)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toBeHidden();
+	await tiles(page)
+		.nth(2)
+		.click({ modifiers: ['Shift'] });
+	expect(await chosen(page)).toEqual([3, 4, 5]);
+});
+
+for (const layout of ['grid', 'masonry'])
+	for (const width of [360, 1280])
+		test(`the arrow keys follow the screen in ${layout} at ${width} px`, async ({
+			page,
+			context,
+			baseURL
+		}) => {
+			await context.addCookies([{ name: 'photo_layout', value: layout, url: baseURL! }]);
+			await page.setViewportSize({ width, height: 740 });
+			await page.goto(album);
+			await expect(tiles(page).first()).toBeVisible();
+			// Up and down scroll the page as always, until a photo has the focus.
+			await page.keyboard.press('ArrowDown');
+			expect(await focused(page)).toBeNaN();
+			await page.evaluate(() => scrollTo(0, 0));
+			await page.keyboard.press('ArrowRight');
+			expect(await focused(page)).toBe(1);
+
+			const box = () =>
+				page.evaluate(() => {
+					const { left, top, right, bottom } = document
+						.activeElement!.closest('[data-photo]')!
+						.getBoundingClientRect();
+					return { left, right, top: top + scrollY, bottom: bottom + scrollY };
+				});
+			let before = await box();
+			await page.keyboard.press('ArrowRight');
+			let now = await box();
+			expect(now.left).toBeGreaterThan(before.right);
+			expect(now.top).toBeLessThan(before.bottom);
+			// Past the photos that are here at first, which it then loads. Always in full view.
+			for (let row = 0; row < 32; row++) {
+				before = now;
+				await page.keyboard.press('ArrowDown');
+				await expect.poll(async () => (await box()).top).toBeGreaterThan(before.top);
+				now = await box();
+				expect(now.left).toBeCloseTo(before.left, 0);
+				expect(now.top - before.bottom).toBeLessThan(16);
+			}
+			expect(await focused(page)).toBeGreaterThan(60);
+			const clear = async () => {
+				await page.waitForTimeout(300);
+				return page.evaluate(() => {
+					const { top, bottom } = document
+						.activeElement!.closest('[data-photo]')!
+						.getBoundingClientRect();
+					const bars = [...document.querySelectorAll('[data-top-bar]')];
+					const end = Math.max(...bars.map((bar) => bar.getBoundingClientRect().bottom));
+					return top >= end && bottom <= innerHeight;
+				});
+			};
+			expect(await clear()).toBe(true);
+			for (let row = 0; row < 8; row++) await page.keyboard.press('ArrowUp');
+			expect(await clear()).toBe(true);
+			expect((await box()).left).toBeCloseTo(now.left, 0);
+		});
+
+test('the keyboard alone chooses, opens and stops', async ({ page }) => {
+	await page.goto(album);
+	await expect(tiles(page).first()).toBeVisible();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Space');
+	expect(await chosen(page)).toEqual([1]);
+	expect(await focused(page)).toBe(1);
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Space');
+	expect(await chosen(page)).toEqual([1, 3]);
+	await choosing(page, 2);
+	await page.keyboard.press('Space');
+	expect(await chosen(page)).toEqual([1]);
+	await choosing(page, 1);
+	await page.keyboard.press('Shift+ArrowRight');
+	await page.keyboard.press('Shift+ArrowDown');
+	expect(await chosen(page)).toEqual([1, 3, 4, 5, 6, 7, 8, 9]);
+	await page.keyboard.press('Shift+ArrowUp');
+	expect(await chosen(page)).toEqual([1, 3, 4]);
+
+	await page.keyboard.press('Enter');
+	await expect(viewer(page)).toBeVisible();
+	await expect(viewer(page)).toContainText('4 จาก 1204');
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toBeHidden();
+	expect(await chosen(page)).toEqual([1, 3, 4]);
+	await expect.poll(() => focused(page)).toBe(4);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
+	expect(await focused(page)).toBe(4);
+
+	await page.keyboard.press('Shift+?');
+	const list = page.getByRole('dialog', { name: 'ปุ่มลัด' });
+	await expect(list).toContainText('เลือกทุกรูป');
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Escape');
+	await expect(list).toBeHidden();
+	await expect.poll(() => focused(page)).toBe(4);
+});
 
 test('choosing photos puts the way out at the left and the download at the right', async ({
 	page

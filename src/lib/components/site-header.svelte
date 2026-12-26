@@ -1,10 +1,15 @@
 <script lang="ts">
+	import LogInIcon from '@lucide/svelte/icons/log-in';
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import AccountLink from '#lib/components/account-link.svelte';
+	import AccountMenu from '#lib/components/account-menu.svelte';
 	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
 	import Logo from '#lib/components/logo.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { loginPath } from '#lib/login-path.js';
+	import type { Me } from '#lib/me.js';
+	import { m } from '#lib/paraglide/messages.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 
 	/**
@@ -13,7 +18,7 @@
 	 * `row`: such a row is below the bar now, without a search box. It takes the bar's place while
 	 * the bar is away.
 	 */
-	type Props = { user: { name: string } | null; search?: Snippet; row?: boolean };
+	type Props = { user: Me | null; search?: Snippet; row?: boolean };
 	let { user, search, row = false }: Props = $props();
 </script>
 
@@ -48,8 +53,13 @@
 		<div class="flex shrink-0 items-center gap-3">
 			<!-- On phones the search box takes its place. The footer has the languages too. -->
 			<div class={['flex', search && 'max-sm:hidden']}><LanguageSwitcher /></div>
-			{#if page.route.id !== '/login'}
-				<AccountLink {user} />
+			{#if user}
+				<AccountMenu {user} />
+			{:else if page.route.id !== '/login'}
+				<Button href={loginPath(page.url)}>
+					<LogInIcon data-icon="inline-start" />
+					{m.login_title()}
+				</Button>
 			{/if}
 		</div>
 	</div>

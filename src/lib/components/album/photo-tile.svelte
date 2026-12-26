@@ -16,8 +16,9 @@
 		favorite: boolean;
 		/** Shows the heart all the time, and not only on a favorite or under the mouse. */
 		showHeart: boolean;
-		onopen: () => void;
-		onselect: (selected: boolean) => void;
+		onpress: (event: MouseEvent) => void;
+		/** Its checkbox was changed with the keyboard. */
+		ontoggle: () => void;
 		onfavorite: () => void;
 		class?: string;
 		style?: string;
@@ -30,8 +31,8 @@
 		selected,
 		favorite,
 		showHeart,
-		onopen,
-		onselect,
+		onpress,
+		ontoggle,
 		onfavorite,
 		class: className,
 		style
@@ -42,10 +43,9 @@
 
 	const name = $derived(m.photo_number({ number: index + 1 }));
 
-	function open(event: MouseEvent) {
-		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-		event.preventDefault();
-		onopen();
+	// Before the checkbox gets it, which only knows about one photo.
+	function onclickcapture(event: MouseEvent) {
+		if ((event.target as Element).closest('[data-photo]')) onpress(event);
 	}
 </script>
 
@@ -76,33 +76,32 @@
 	class={['group @container relative focus-within:z-10', className]}
 	{style}
 	role="presentation"
+	{onclickcapture}
 	onpointerenter={() => (near = true)}
 	onfocusin={() => (near = true)}
 >
 	{#if selecting}
 		<label
 			class={[
-				'absolute inset-0 cursor-pointer overflow-hidden rounded-[inherit] bg-muted',
+				'absolute inset-0 cursor-pointer scroll-mt-32 scroll-mb-4 overflow-hidden rounded-[inherit] bg-muted has-focus-visible:ring-3 has-focus-visible:ring-foreground',
 				selected && 'outline-2 outline-offset-2 outline-primary sm:outline-3'
 			]}
 			data-photo={photo.id}
 		>
 			{@render picture()}
 			<Checkbox
-				checked={selected}
-				onCheckedChange={onselect}
+				bind:checked={() => selected, ontoggle}
 				aria-label={name}
-				class="absolute top-2 left-2 size-6 rounded-full border-white bg-black/30 shadow-sm"
+				class="absolute top-2 left-2 size-6 rounded-full border-white bg-black/30 shadow-sm focus-visible:ring-0"
 			/>
 		</label>
 	{:else}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- the page makes the address -->
 		<a
 			{href}
-			onclick={open}
 			aria-label={name}
 			data-photo={photo.id}
-			class="absolute inset-0 overflow-hidden rounded-[inherit] bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring"
+			class="absolute inset-0 scroll-mt-32 scroll-mb-4 overflow-hidden rounded-[inherit] bg-muted outline-none focus-visible:ring-3 focus-visible:ring-foreground"
 		>
 			{@render picture()}
 		</a>

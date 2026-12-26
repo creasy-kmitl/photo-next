@@ -42,6 +42,7 @@ Use the same words on the page, in code and in the database:
 - The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Test anything that sticks to the screen in two ways: while a person scrolls, and when a press on a button makes the page scroll by itself.
 - A mode such as choosing photos always says that it is on and how many are chosen, and shows only the buttons that work in it. While people choose photos, the button that stops it takes the place of the sections, and the download button is at the right.
+- On a computer, photos are chosen like files: Ctrl or Command with A or a click, Shift with a click or an arrow key, and Space. Pressing ? lists the keys, in `shortcuts-dialog.svelte`. Add new ones there. They stay out of the way of text fields and anything that is open on top.
 - Try long text and missing data. Cut long names with `truncate`, and leave out a part that has nothing to show, with its label.
 - On phones, use what the device offers first, such as its share menu. Whatever shows on hover must also be within reach on a touch screen.
 - Long lists have numbered pages, with `pagination.svelte`. Do not use "show more" or endless scrolling. The one exception is the photos inside an album, which keep loading as people scroll.
@@ -65,7 +66,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 
 - A text button that does something or goes somewhere has one icon before its text: `<HouseIcon data-icon="inline-start" />`.
 - No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer. The sections of an album have a small picture and the number of photos instead.
-- Only a control everyone knows may be an icon alone: close, clear, previous, next, the heart, back to top (which shows its text the first time), and zooming a map. Give it an `aria-label`. The sort and photo layout menus and the actions on a photo in full screen also hide their text on phones, but keep it for screen readers.
+- Only a control everyone knows may be an icon alone: close, clear, previous, next, the heart, back to top (which shows its text the first time), zooming a map, and the profile picture that opens the account menu. Give it an `aria-label`. The sort and photo layout menus and the actions on a photo in full screen also hide their text on phones, but keep it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
 - Each option in the sort, year, photo layout and slideshow settings menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.

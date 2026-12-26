@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
 	import HeartIcon from '@lucide/svelte/icons/heart';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
@@ -33,6 +32,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { photoLayoutCookie, type PhotoLayout } from '#lib/photo-layout.js';
+	import { PhotoSelection } from '#lib/photo-selection.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
 
@@ -67,6 +67,11 @@
 	const favorites = $derived(new Favorites(album.favorites));
 	let problem = $state('');
 	let problemTimer: ReturnType<typeof setTimeout> | undefined;
+	function say(text: string) {
+		problem = text;
+		clearTimeout(problemTimer);
+		problemTimer = setTimeout(() => (problem = ''), 5000);
+	}
 	let askingToLogIn = $state(false);
 	let loginReturn = $state('');
 	async function toggleFavorite(photo: AlbumPhoto) {
@@ -82,9 +87,7 @@
 		const status = await favorites.toggle(photo);
 		if (status === 401) return askToLogIn();
 		if (status !== undefined) {
-			problem = status === 403 ? m.account_suspended() : m.photo_favorite_failed();
-			clearTimeout(problemTimer);
-			problemTimer = setTimeout(() => (problem = ''), 5000);
+			say(status === 403 ? m.account_suspended() : m.photo_favorite_failed());
 		}
 		// Another section was opened meanwhile, perhaps before this was saved.
 		else if (data.album !== before) await invalidateAll();
@@ -113,12 +116,10 @@
 		// Back in the list, show where people are now.
 		await photos.needUpTo(index);
 		await tick();
-		const id = photos.at(index)?.id;
-		const tile = id && document.querySelector<HTMLElement>(`[data-photo="${CSS.escape(id)}"]`);
+		const tile = grid?.focus(index);
 		if (!tile) return;
 		const { top, bottom } = tile.getBoundingClientRect();
 		if (top < 128 || bottom > innerHeight) tile.scrollIntoView({ block: 'center' });
-		tile.focus({ preventScroll: true });
 	}
 
 	let slideshowButton = $state<HTMLElement | null>(null);
@@ -162,14 +163,29 @@
 		topBar.ignoreScroll();
 	}
 
-	let selection = $state<SvelteSet<string>>();
+	let grid = $state<{
+		placeOf: (element: Element | null) => number | undefined;
+		focus: (place: number) => HTMLElement | undefined;
+	}>();
+	let selection = $state.raw<PhotoSelection>();
 	let startButton = $state<HTMLElement | null>(null);
 	let stopButton = $state<HTMLElement | null>(null);
-	async function choose(on: boolean) {
-		selection = on ? new SvelteSet() : undefined;
-		// The pressed button is gone, so the keyboard goes on from the one that undoes it.
+	/** Moves the focus along when what had it is gone: to the same photo, or to the button that undoes this. */
+	async function keepFocus() {
+		const before = document.activeElement;
+		const place = grid?.placeOf(before);
 		await tick();
-		(on ? stopButton : startButton)?.focus({ preventScroll: true });
+		if (before?.isConnected) return;
+		if (place !== undefined) grid?.focus(place);
+		else (selection ? stopButton : startButton)?.focus({ preventScroll: true });
+	}
+	function startChoosing() {
+		void keepFocus();
+		return (selection = new PhotoSelection());
+	}
+	function stopChoosing() {
+		void keepFocus();
+		selection = undefined;
 	}
 	let results = $state<HTMLElement>();
 	let choices: HTMLElement | undefined;
@@ -300,10 +316,10 @@
 							bind:ref={stopButton}
 							class="h-11 rounded-album bg-foreground text-background tabular-nums hover:bg-foreground/85"
 							title={m.photos_select_stop()}
-							onclick={() => choose(false)}
+							onclick={stopChoosing}
 						>
 							<XIcon data-icon="inline-start" />
-							{m.photos_selecting({ count: selection.size })}
+							{m.photos_selecting({ count: number.format(selection.size) })}
 						</Button>
 					</div>
 				{:else}
@@ -338,14 +354,20 @@
 				{/if}
 				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
 				{#if selection}
-					<DownloadButton album={album.slug} {selection} ondone={() => choose(false)} />
+					<DownloadButton
+						album={album.slug}
+						{photos}
+						{selection}
+						ondone={stopChoosing}
+						onfail={() => say(m.photos_failed())}
+					/>
 				{:else}
 					<Button
 						bind:ref={startButton}
 						variant="outline"
 						class="h-11 rounded-album bg-transparent"
 						disabled={!photos.total}
-						onclick={() => choose(true)}
+						onclick={startChoosing}
 					>
 						<ListChecksIcon data-icon="inline-start" />
 						{m.photos_select()}
@@ -355,9 +377,12 @@
 			<div bind:this={results}>
 				{#if photos.total}
 					<PhotoGrid
+						bind:this={grid}
 						{photos}
 						{layout}
 						{selection}
+						onstart={startChoosing}
+						onstop={stopChoosing}
 						{favorites}
 						showHearts={data.favorites}
 						href={photoAddress}
