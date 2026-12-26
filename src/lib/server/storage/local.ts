@@ -14,12 +14,9 @@ const folder = (accountId: string) => `originals/${accountId}/`;
 export const local: StorageProvider = {
 	async upload({ accountId }, { folder: album, id, type, size, body }) {
 		const ref = `${folder(accountId)}${album}/${id}`;
-		// R2 only takes a stream when it knows how long it is.
-		const { readable, writable } = new FixedLengthStream(size);
-		const [stored] = await Promise.all([
-			bucket().put(ref, readable, { httpMetadata: { contentType: type } }),
-			body.pipeTo(writable)
-		]);
+		// Whole, because R2 needs to know how long it is, and the dev server cannot tell it that for a stream.
+		const bytes = await new Response(body).arrayBuffer();
+		const stored = await bucket().put(ref, bytes, { httpMetadata: { contentType: type } });
 		if (stored?.size !== size) throw new StorageError(`Not stored: ${ref}`);
 		return ref;
 	},

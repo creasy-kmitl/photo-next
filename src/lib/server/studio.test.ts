@@ -169,10 +169,6 @@ const albumRow = async (id: string) =>
 
 beforeAll(async () => {
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
-	// Workers have this one, and Node does not.
-	vi.stubGlobal('FixedLengthStream', function () {
-		return new TransformStream();
-	});
 	d1 = await openLocalD1();
 	db = createDb(d1.DB);
 	await db
