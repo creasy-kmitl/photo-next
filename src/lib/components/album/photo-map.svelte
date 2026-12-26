@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Map as MapLibre } from 'maplibre-gl';
-	import MapPinIcon from '@lucide/svelte/icons/map-pin';
 	import MinusIcon from '@lucide/svelte/icons/minus';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -8,7 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * A small map with a pin where the photo was taken. Not there at all when it cannot be shown.
+	 * A small map with a dot where the photo was taken. Not there at all when it cannot be shown.
 	 * It is light on the dark sheet too, because the dark maps hardly show any names of places.
 	 */
 	let { latitude, longitude }: { latitude: number; longitude: number } = $props();
@@ -41,9 +40,10 @@
 			{options}
 			onfail={() => (failed = true)}
 		>
-			<MapMarker {longitude} {latitude} anchor="bottom">
+			<MapMarker {longitude} {latitude}>
 				<MarkerContent>
-					<MapPinIcon class="size-8 fill-primary text-primary-foreground" />
+					<!-- The map is always light, so this does not follow the theme. -->
+					<div class="size-4 rounded-full border-2 border-white bg-black shadow-md"></div>
 				</MarkerContent>
 			</MapMarker>
 		</Map>

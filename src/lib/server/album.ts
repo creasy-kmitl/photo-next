@@ -259,23 +259,52 @@ export async function getPhoto(db: Db, id: string, seeHidden: boolean) {
 	};
 }
 
+/** Where an original is kept, and what it is called. */
+const original = {
+	fileName: photo.fileName,
+	mimeType: photo.mimeType,
+	size: photo.size,
+	ref: photo.storageRef,
+	storage: {
+		provider: storageConnection.provider,
+		accountId: storageConnection.accountId,
+		credentials: storageConnection.credentials
+	}
+};
+
 /** Where a photo's original is kept. Undefined when it does not exist, or not for this viewer. */
 export async function getOriginal(db: Db, id: string, seeHidden: boolean) {
 	const [found] = await db
-		.select({
-			fileName: photo.fileName,
-			mimeType: photo.mimeType,
-			ref: photo.storageRef,
-			storage: {
-				provider: storageConnection.provider,
-				accountId: storageConnection.accountId,
-				credentials: storageConnection.credentials
-			}
-		})
+		.select(original)
 		.from(photo)
 		.innerJoin(storageConnection, eq(storageConnection.id, photo.storageConnectionId))
 		.where(visiblePhoto(db, id, seeHidden));
 	return found;
+}
+
+/**
+ * The same for several photos of one album, with the album's names. Leaves out photos that are not
+ * in it. Undefined when there is no such album, or not for this viewer, or none of the photos is.
+ */
+export async function getOriginals(db: Db, slugOrId: string, ids: string[], seeHidden: boolean) {
+	const albumId = await findId(db, slugOrId, seeHidden);
+	if (!albumId) return;
+	const found = await db
+		.select({ ...original, album: { name: album.name, nameEn: album.nameEn } })
+		.from(albumPhoto)
+		.innerJoin(album, eq(album.id, albumPhoto.albumId))
+		.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
+		.innerJoin(storageConnection, eq(storageConnection.id, photo.storageConnectionId))
+		.where(
+			and(
+				eq(albumPhoto.albumId, albumId),
+				// One value, because D1 takes at most 100 in a query.
+				sql`${photo.id} in (select value from json_each(${JSON.stringify(ids)}))`,
+				ready
+			)
+		)
+		.orderBy(asc(photo.takenAt), asc(photo.id));
+	return found.length ? { album: found[0].album, originals: found } : undefined;
 }
 
 /** Adds a photo to this person's favorites, or takes it out. Undefined when they cannot see it. */

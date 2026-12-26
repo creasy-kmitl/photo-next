@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { encode } from 'uqr';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { logInWithCreasy } from './support/log-in';
@@ -197,15 +198,47 @@ test('downloads one photo, or the chosen ones', async ({ page }) => {
 	await page.keyboard.press('Escape');
 	await expect(viewer(page)).toBeHidden();
 
-	const names: string[] = [];
-	page.on('download', (download) => names.push(download.suggestedFilename()));
+	const chosen = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'เลือกรูป' }).click();
 	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
 	await page.getByRole('checkbox', { name: 'รูปที่ 2', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'กำลังเลือก 2' })).toBeVisible();
 	await page.getByRole('button', { name: 'ดาวน์โหลด 2 รูป' }).click();
-	await expect.poll(() => new Set(names).size).toBe(2);
+	const zip = await chosen;
+	expect(zip.suggestedFilename()).toBe('กีฬาสีสัมพันธ์ 2569.zip');
+	// This checks every file in it, and lists them.
+	const list = execFileSync('unzip', ['-t', await zip.path()], { encoding: 'utf8' });
+	expect(list.match(/\S+(?= +OK)/g)).toEqual(['IMG_0001.jpg', 'IMG_0002.jpg']);
+	await expect(page.getByRole('button', { name: 'เลือกรูป' })).toBeVisible();
+
+	// One photo needs no ZIP.
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await page.getByRole('checkbox', { name: 'รูปที่ 3', exact: true }).click();
+	const alone = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'ดาวน์โหลด 1 รูป' }).click();
+	expect((await alone).suggestedFilename()).toBe('IMG_0003.jpg');
 });
+
+for (const width of [360, 1280])
+	test(`says how many photos a ZIP can have at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 740 });
+		await page.goto(album);
+		await page.getByRole('button', { name: 'เลือกรูป' }).click();
+		const boxes = page.getByRole('main').getByRole('checkbox');
+		await expect(async () => {
+			await boxes.last().scrollIntoViewIfNeeded();
+			expect(await boxes.count()).toBeGreaterThan(100);
+		}).toPass();
+		await boxes.evaluateAll((all) =>
+			all.slice(0, 101).forEach((box) => (box as HTMLElement).click())
+		);
+		const button = page.getByRole('button', { name: 'ไม่เกิน 100 รูป' });
+		await expect(button).toBeDisabled();
+		const { x, width: size } = (await button.boundingBox())!;
+		expect(x + size).toBeLessThanOrEqual(width);
+		await boxes.first().click();
+		await expect(page.getByRole('button', { name: /^ดาวน์โหลด 100/ })).toBeEnabled();
+	});
 
 test('choosing photos puts the way out at the left and the download at the right', async ({
 	page
@@ -1036,7 +1069,7 @@ for (const width of [360, 1280])
 		const details = await openDetails(page, 1);
 		const map = details.getByRole('group', { name: mapName });
 		await expect(map.locator('canvas')).toBeVisible();
-		await expect(map.locator('.maplibregl-marker svg')).toBeVisible();
+		await expect(map.locator('.maplibregl-marker')).toBeVisible();
 		await map.getByRole('button', { name: 'ซูมเข้า' }).click();
 		await expect(details.getByRole('link', { name: 'เปิดแผนที่' })).toBeVisible();
 		const { x, width: size } = (await map.boundingBox())!;

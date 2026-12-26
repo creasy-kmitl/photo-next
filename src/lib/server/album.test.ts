@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openLocalD1 } from '../../../scripts/local-d1';
 import { canSeeHidden } from './access';
-import { getAlbum, getOriginal, getPhoto, listPhotos, setFavorite } from './album';
+import { getAlbum, getOriginal, getOriginals, getPhoto, listPhotos, setFavorite } from './album';
 import { createDb } from './db';
 import * as schema from './db/schema';
 import { attachment } from './download';
@@ -217,6 +217,20 @@ test('keeps a section and its photos inside one album', async () => {
 			.insert(schema.photoSection)
 			.values({ albumId: 'secret', sectionId: 'early', photoId: 'hidden' })
 	).rejects.toThrow();
+});
+
+test('finds the originals to put in a ZIP, but only those of the album', async () => {
+	const names = async (album: string, ids: string[], seeHidden = false) =>
+		(await getOriginals(db, album, ids, seeHidden))?.originals.map(({ fileName }) => fileName);
+	// More than the 100 values that D1 takes in a query.
+	const many = Array.from({ length: 150 }, (_, index) => `none-${index}`);
+	expect(await names('open-slug', ['c', 'a', 'broken', 'hidden', ...many])).toEqual([
+		'a.jpg',
+		'c.jpg'
+	]);
+	expect(await names('open-slug', many)).toBeUndefined();
+	expect(await names('secret-slug', ['hidden'])).toBeUndefined();
+	expect(await names('secret-slug', ['hidden'], true)).toEqual(['hidden.jpg']);
 });
 
 test('names a download safely, in any language', () => {

@@ -1,11 +1,12 @@
 import { Elysia, HTTPError, NotFound, t } from 'elysia';
 import { albumSorts } from '../../album-sort';
+import { mostPhotosInZip } from '../../download-photos';
 import { canSeeHidden } from '../access';
 import { getAlbum, getPhoto, listPhotos, setFavorite } from '../album';
 import { listAlbums, listCategories, listYears } from '../albums';
 import { createAuth } from '../auth';
 import { createDb } from '../db';
-import { downloadPhoto } from '../download';
+import { downloadPhoto, downloadPhotos } from '../download';
 import { getEnv, getUser } from '../env';
 import { checkHealth } from '../health';
 import { problem } from './problem';
@@ -401,6 +402,39 @@ export const app = new Elysia({ prefix: '/api' })
 					seeHidden(),
 					query,
 					query.favorites ? requireUserId() : getUser()?.id
+				)
+			)
+	)
+	.get(
+		'/v1/albums/:album/download',
+		{
+			detail: {
+				summary: 'Download photos of an album as one ZIP',
+				description:
+					'Sends the originals in one ZIP that has the name of the album. Photos that are not in the album are left out. If an original cannot be opened, the ZIP has a text file that names it. Open to everyone who can see the album.',
+				tags: ['Photos']
+			},
+			params: albumParams,
+			query: t.Object({
+				photos: t.String({
+					pattern: `^[^,]{1,100}(,[^,]{1,100}){0,${mostPhotosInZip - 1}}$`,
+					description: `IDs of the photos, with a comma between them. At most ${mostPhotosInZip}.`
+				})
+			}),
+			response: {
+				200: t.Any({ description: 'The ZIP, as `application/zip`' }),
+				404: problem('There is no such album or it is hidden, or none of the photos is in it'),
+				422: problem('There are no IDs, or too many, or one is too long'),
+				500: problem('The database cannot be reached')
+			}
+		},
+		async ({ params, query }) =>
+			found(
+				await downloadPhotos(
+					createDb(getEnv().DB),
+					params.album,
+					query.photos.split(','),
+					seeHidden()
 				)
 			)
 	)

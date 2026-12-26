@@ -39,3 +39,12 @@ test('favorites need someone who is logged in and not suspended', async () => {
 		expect(await ask(path, method, suspended)).toEqual([403, 'account-suspended']);
 	}
 });
+
+test('a ZIP needs between one and 100 photos', async () => {
+	const ask = async (count: number) =>
+		(await get(`/api/v1/albums/a/download?photos=${Array(count).fill('id').join(',')}`)).status;
+	expect(await ask(0)).toBe(422);
+	expect(await ask(101)).toBe(422);
+	// It gets as far as the database, which is not there.
+	expect(await ask(100)).toBe(500);
+});

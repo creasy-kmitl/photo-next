@@ -162,7 +162,6 @@
 	}
 
 	let selection = $state<SvelteSet<string>>();
-	let downloading = $state(false);
 	let startButton = $state<HTMLElement | null>(null);
 	let stopButton = $state<HTMLElement | null>(null);
 	async function choose(on: boolean) {
@@ -300,7 +299,6 @@
 							bind:ref={stopButton}
 							class="h-11 rounded-album bg-foreground text-background tabular-nums hover:bg-foreground/85"
 							title={m.photos_select_stop()}
-							disabled={downloading}
 							onclick={() => choose(false)}
 						>
 							<XIcon data-icon="inline-start" />
@@ -339,7 +337,7 @@
 				{/if}
 				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
 				{#if selection}
-					<DownloadButton {selection} bind:downloading ondone={() => choose(false)} />
+					<DownloadButton album={album.slug} {selection} ondone={() => choose(false)} />
 				{:else}
 					<Button
 						bind:ref={startButton}

@@ -1,13 +1,19 @@
 export const downloadAddress = (id: string) => `/api/v1/photos/${encodeURIComponent(id)}/download`;
 
-/** Saves photos one after another, because a browser drops downloads that start all at once. */
-export async function downloadPhotos(ids: string[], onstart: (count: number) => void) {
-	for (const [index, id] of ids.entries()) {
-		if (index) await new Promise((done) => setTimeout(done, 500));
-		const link = document.createElement('a');
-		link.href = downloadAddress(id);
-		link.download = '';
-		link.click();
-		onstart(index + 1);
-	}
+/** Keeps the time to make a ZIP and the length of its address within what Cloudflare allows. */
+export const mostPhotosInZip = 100;
+
+let frame: HTMLIFrameElement | undefined;
+
+/** Saves one photo as it is, or several as one ZIP. The browser shows how far it is. */
+export function downloadPhotos(album: string, ids: string[]) {
+	frame?.remove();
+	frame = document.createElement('iframe');
+	frame.hidden = true;
+	// Not a link, because Safari then stops loading the pictures that the page still waits for.
+	frame.src =
+		ids.length === 1
+			? downloadAddress(ids[0])
+			: `/api/v1/albums/${encodeURIComponent(album)}/download?photos=${ids.map(encodeURIComponent).join(',')}`;
+	document.body.appendChild(frame);
 }
