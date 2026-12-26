@@ -193,7 +193,7 @@ const owner = sampleId('owner');
 
 /** Who took the photos. The last one does not want to be named. */
 const uploaders = [
-	{ id: owner, name: 'ช่างภาพตัวอย่าง', username: 'sample-one' },
+	{ id: owner, name: 'ช่างภาพตัวอย่าง', username: 'sample-one', image: '/samples/avatars/one.svg' },
 	{ id: sampleId('second'), name: 'ช่างภาพคนที่สอง' },
 	{ id: sampleId('third'), name: 'ช่างภาพไม่ออกชื่อ', showCredit: false }
 ];

@@ -1,5 +1,5 @@
 import { encode } from 'uqr';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { logInWithCreasy } from './support/log-in';
 
 // The preview server starts with the sample albums in samples/albums.ts.
@@ -841,6 +841,15 @@ const showBadge = async (page: Page) => {
 	await expect(page.getByRole('menu')).toHaveCount(0);
 	return viewer(page).locator('[data-badge]');
 };
+/** "Photo by" is on its own line, above the name. */
+async function expectCredit(place: Locator, person: string) {
+	const label = place.getByText('ภาพโดย', { exact: true });
+	const named = place.getByText(person, { exact: true });
+	await expect(label).toBeVisible();
+	const [above, below] = [(await label.boundingBox())!, (await named.boundingBox())!];
+	expect(above.y + above.height).toBeLessThanOrEqual(below.y + 1);
+	expect(above.x).toBeCloseTo(below.x, 0);
+}
 const name = 'กีฬาสีสัมพันธ์ 2569';
 const qrName = 'QR สำหรับเปิดอัลบั้มนี้';
 
@@ -856,7 +865,9 @@ for (const width of [360, 1280])
 		await page.goto(`${album}?section=football`);
 		const badge = await showBadge(page);
 		await expect(badge).toContainText(name);
-		await expect(badge).toContainText('ภาพโดย คนถ่าย');
+		await expectCredit(badge, 'คนถ่าย');
+		// Without a profile picture, there is an initial.
+		await expect(badge.locator('[data-slot=avatar]')).toHaveText('ค');
 		await expect(badge).toContainText(/35 mm\s+f\/2\s+ISO 400/);
 		await expect(badge).toContainText('Test One · Lens 35');
 
@@ -1062,10 +1073,23 @@ for (const layout of ['grid', 'masonry'])
 		]);
 		await page.goto(album);
 		// Every photographer took nine in a row. The third one does not want to be named.
-		const credit = tiles(page).nth(0).getByText('ภาพโดย ช่างภาพตัวอย่าง');
-		await expect(credit).toHaveCSS('opacity', '0');
-		await tiles(page).nth(0).hover();
-		await expect(credit).toHaveCSS('opacity', '1');
-		await expect(tiles(page).nth(18)).toBeAttached();
-		await expect(tiles(page).nth(18)).not.toContainText('ภาพโดย');
+		const [withPicture, withInitial, unnamed] = [0, 9, 18].map((n) => tiles(page).nth(n));
+		await expect(withPicture).toBeVisible();
+		await expect(page.getByText('ภาพโดย')).toHaveCount(0);
+
+		await withPicture.hover();
+		await expectCredit(withPicture, 'ช่างภาพตัวอย่าง');
+		const picture = withPicture.locator('[data-slot=avatar] img');
+		await expect(picture).toBeVisible();
+		await expect(picture).toHaveJSProperty('complete', true);
+		expect(await picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(
+			0
+		);
+
+		await withInitial.hover();
+		await expectCredit(withInitial, 'ช่างภาพคนที่สอง');
+		await expect(withInitial.locator('[data-slot=avatar]')).toHaveText('ช');
+
+		await unnamed.hover();
+		await expect(unnamed).not.toContainText('ภาพโดย');
 	});

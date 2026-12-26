@@ -1,9 +1,9 @@
 <script lang="ts">
 	import MapPinIcon from '@lucide/svelte/icons/map-pin';
-	import UserRoundIcon from '@lucide/svelte/icons/user-round';
 	import type { AlbumPhoto } from '#lib/album-photos.svelte.js';
 	import { createApi } from '#lib/api.js';
 	import { cameraSettings } from '#lib/camera-settings.js';
+	import PersonAvatar from '#lib/components/person-avatar.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 
@@ -46,13 +46,7 @@
 		<dl class="flex flex-col gap-4">
 			{#if uploader}
 				<div class="flex items-center gap-3">
-					{#if uploader.avatarUrl}
-						<img src={uploader.avatarUrl} alt="" class="size-10 rounded-full object-cover" />
-					{:else}
-						<span class="flex size-10 items-center justify-center rounded-full bg-muted">
-							<UserRoundIcon class="size-5" />
-						</span>
-					{/if}
+					<PersonAvatar person={uploader} class="size-10" />
 					<div class="flex min-w-0 flex-col gap-0.5">
 						<dt class="text-xs text-muted-foreground">{m.photo_uploader()}</dt>
 						<dd class="text-sm break-words">

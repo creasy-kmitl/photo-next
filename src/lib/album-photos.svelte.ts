@@ -7,7 +7,7 @@ export type AlbumPhoto = {
 	thumbUrl: string | null;
 	previewUrl: string | null;
 	/** Null when that person does not want to be shown. */
-	uploaderName: string | null;
+	uploader: { name: string; avatarUrl: string | null } | null;
 	favorite: boolean;
 };
 export type PhotoPage = { photos: AlbumPhoto[]; page: number; total: number };

@@ -9,6 +9,8 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { defaultBadgeSize } from '#lib/slideshow-settings.js';
 
+	import PhotoCredit from './photo-credit.svelte';
+
 	/** The strip below a photo in the slideshow, like the frame that some cameras print on a photo. */
 	type Props = {
 		album: string;
@@ -16,7 +18,8 @@
 		/** Where the QR code leads. Without it, there is no code. */
 		url: string | undefined;
 		/** Undefined until it is here. The strip then shows the album alone. */
-		photo: { camera: Exif; uploader: { name: string } | null } | undefined;
+		photo:
+			{ camera: Exif; uploader: { name: string; avatarUrl: string | null } | null } | undefined;
 		/** From 0 to 1, between the lowest and the tallest. */
 		size: number;
 		onresize: (size: number) => void;
@@ -28,10 +31,10 @@
 	// The width of the code. The lowest has room for the logo and the texts, and can still be scanned.
 	// The tallest leaves most of the screen to the photo and enough width to the texts.
 	const height = $derived(innerHeight.current ?? 0);
-	const lowest = $derived(Math.max(96, height * 0.1));
-	const tallest = $derived(
-		Math.max(lowest, Math.min(height * 0.3, (innerWidth.current ?? 0) * 0.36))
-	);
+	const width = $derived(innerWidth.current ?? 0);
+	/** On a phone the texts are below each other. */
+	const lowest = $derived(Math.max(width < 640 ? 112 : 96, height * 0.1));
+	const tallest = $derived(Math.max(lowest, Math.min(height * 0.3, width * 0.38)));
 	const at = (size: number) => lowest + (tallest - lowest) * size;
 	const code = $derived(at(size));
 	/** For the logo and the texts. It follows the screen, but not the height of the strip. */
@@ -97,7 +100,7 @@
 		></span>
 	</div>
 	<div
-		class="flex min-h-(--code) min-w-0 flex-1 flex-col justify-center gap-x-[calc(var(--base)/4)] gap-y-1.5 text-[max(0.75rem,min(calc(var(--base)*0.115),3.3vw))] leading-snug sm:flex-row sm:items-center sm:justify-between"
+		class="flex min-h-(--code) min-w-0 flex-1 flex-col justify-center gap-x-[calc(var(--base)/4)] gap-y-1 text-[max(0.75rem,min(calc(var(--base)*0.115),3.3vw))] leading-snug sm:flex-row sm:items-center sm:justify-between"
 	>
 		<div class="flex min-w-0 items-center gap-2.5 sm:gap-[calc(var(--base)/8)]">
 			{#if logoUrl}
@@ -115,24 +118,39 @@
 				>
 					{album}
 				</p>
-				{#if photo?.uploader}
-					<p class="truncate text-neutral-600">
-						{m.photo_credit({ name: photo.uploader.name })}
-					</p>
-				{/if}
 			</div>
 		</div>
-		{#if settings || gear}
+		{#if photo && (photo.uploader || settings || gear)}
 			{#key photo}
-				<div class="min-w-0 shrink-0 max-sm:max-w-full sm:max-w-1/2 sm:text-right" in:fade>
-					{#if settings}
-						<p class="font-semibold whitespace-pre-wrap">{settings}</p>
+				<div
+					class="flex min-w-0 flex-col gap-1 sm:max-w-3/5 sm:shrink-0 sm:flex-row sm:items-center sm:gap-[calc(var(--base)/4)]"
+					in:fade
+				>
+					{#if photo.uploader}
+						<PhotoCredit
+							person={photo.uploader}
+							class="sm:max-w-1/2 sm:shrink-0"
+							avatarClass="size-7 sm:size-[calc(var(--base)*0.3)] **:data-[slot=avatar-fallback]:bg-neutral-200 **:data-[slot=avatar-fallback]:text-neutral-700"
+							labelClass="text-neutral-600"
+						/>
 					{/if}
-					{#if gear}
-						<!-- One line in a low strip on a phone, where two would push it up. -->
-						<p class={[size > defaultBadgeSize ? 'line-clamp-2' : 'truncate', 'text-neutral-600']}>
-							{gear}
-						</p>
+					{#if settings || gear}
+						<div class="min-w-0 sm:text-right">
+							{#if settings}
+								<p class="font-semibold whitespace-pre-wrap">{settings}</p>
+							{/if}
+							{#if gear}
+								<!-- One line in a low strip on a phone, where two would push it up. -->
+								<p
+									class={[
+										size > defaultBadgeSize ? 'line-clamp-2' : 'truncate',
+										'text-neutral-600'
+									]}
+								>
+									{gear}
+								</p>
+							{/if}
+						</div>
 					{/if}
 				</div>
 			{/key}

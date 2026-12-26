@@ -354,8 +354,19 @@ export const app = new Elysia({ prefix: '/api' })
 								height: pixels('Height of the original in pixels, or null if unknown'),
 								thumbUrl: textOrNull('Address of a small copy, for lists'),
 								previewUrl: textOrNull('Address of a larger copy, for full screen'),
-								uploaderName: textOrNull(
-									'Name of the person who uploaded it, or null if that person does not want to be shown'
+								uploader: t.Union(
+									[
+										t.Object({
+											name: text('Name to show'),
+											avatarUrl: textOrNull(
+												'Address of the profile picture, or null if there is none'
+											)
+										}),
+										t.Null()
+									],
+									{
+										description: 'Who uploaded it, or null if that person does not want to be shown'
+									}
 								),
 								favorite: t.Boolean({
 									description:

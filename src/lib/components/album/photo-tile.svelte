@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { AlbumPhoto } from '#lib/album-photos.svelte.js';
 	import FavoriteButton from './favorite-button.svelte';
+	import PhotoCredit from './photo-credit.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -36,6 +37,9 @@
 		style
 	}: Props = $props();
 
+	/** Set by the first visit of the mouse or the focus, so that a long list does not load every name and picture. */
+	let near = $state(false);
+
 	const name = $derived(m.photo_number({ number: index + 1 }));
 
 	function open(event: MouseEvent) {
@@ -57,17 +61,23 @@
 			selecting ? selected && 'scale-110' : 'group-hover:brightness-90'
 		]}
 	/>
-	{#if photo.uploaderName}
+	{#if photo.uploader && near}
 		<!-- Touch screens have no hover. The name is in the details there. -->
-		<span
-			class="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/70 to-transparent pt-10 pr-11 pb-3 pl-3 text-sm text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-has-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden"
-		>
-			{m.photo_credit({ name: photo.uploaderName })}
-		</span>
+		<PhotoCredit
+			person={photo.uploader}
+			class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent pt-12 pr-11 pb-2 pl-2.5 text-sm text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-has-focus-visible:opacity-100 motion-reduce:transition-none starting:opacity-0! [@media(hover:none)]:hidden"
+			labelClass="text-xs text-white/80"
+		/>
 	{/if}
 {/snippet}
 
-<div class={['group relative focus-within:z-10', className]} {style}>
+<div
+	class={['group relative focus-within:z-10', className]}
+	{style}
+	role="presentation"
+	onpointerenter={() => (near = true)}
+	onfocusin={() => (near = true)}
+>
 	{#if selecting}
 		<label
 			class={[

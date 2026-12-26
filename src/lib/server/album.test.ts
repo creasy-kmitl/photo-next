@@ -171,8 +171,8 @@ test('lists photos by time, in pages, and finds the page of one photo', async ()
 
 test('names the uploader in the list, unless that person does not want to be named', async () => {
 	const list = await listPhotos(db, 'open-slug', false, {});
-	const names = Object.fromEntries(list!.photos.map((photo) => [photo.id, photo.uploaderName]));
-	expect(names).toMatchObject({ a: 'Owner', c: null });
+	const names = Object.fromEntries(list!.photos.map((photo) => [photo.id, photo.uploader?.name]));
+	expect(names).toMatchObject({ a: 'Owner', c: undefined });
 });
 
 test('shows the place and the uploader, unless that person does not want to be named', async () => {

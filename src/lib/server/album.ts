@@ -187,7 +187,9 @@ export async function listPhotos(
 				height: photo.height,
 				thumbUrl: thumb.url,
 				previewUrl: preview.url,
-				uploaderName: sql<string | null>`case when ${user.showCredit} then ${user.name} end`,
+				showCredit: user.showCredit,
+				name: user.name,
+				avatarUrl: user.image,
 				favorite: isFavorite(db, viewerId).mapWith(Boolean)
 			})
 			.from(albumPhoto)
@@ -201,7 +203,15 @@ export async function listPhotos(
 			.offset((page - 1) * limit),
 		countWhere()
 	]);
-	return { photos, page, total, pages: Math.ceil(total / limit) };
+	return {
+		photos: photos.map(({ showCredit, name, avatarUrl, ...photo }) => ({
+			...photo,
+			uploader: showCredit ? { name, avatarUrl } : null
+		})),
+		page,
+		total,
+		pages: Math.ceil(total / limit)
+	};
 }
 
 /** Photos in at least one album that this viewer may see. */
