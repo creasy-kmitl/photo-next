@@ -2,6 +2,52 @@
 
 Setup, commands and known limits are in `README.md`.
 
+What the site should do, such as who may do what, how uploads work and how to add a storage provider, is in the [design doc](https://claude.ai/artifact/A8Mn16rjgBxVmjy3fPHNDp) (private, in Thai). It marks what is still a proposal. Read the part you are about to build. Where the doc and this file differ, follow this file.
+
+## Working on a change
+
+- Build only what was asked. Do not start another feature, and do not deploy, until the owner says so.
+- For a new page or a new look, make 2 or 3 clearly different versions to compare before building one.
+- Show work by leaving `bun run dev` running with the samples and sending the localhost link. Send screenshots only when asked.
+- Write to the owner in short, everyday Thai. Decide small things that are easy to change yourself, and say what you chose. Ask only when the answer changes what people see or can do.
+- Before asking for a review, `bun run check`, `bun run lint` and `bun run test` pass, and so does the Security workflow on the pull request.
+- Leave the older `it3k` project alone: do not change it, copy from it or use it as a reference.
+
+## Words
+
+Use the same words on the page, in code and in the database:
+
+| Word       | Meaning                                                                      |
+| ---------- | ---------------------------------------------------------------------------- |
+| `album`    | One event's photos. Never "project".                                         |
+| `section`  | A group of photos inside one album                                           |
+| `category` | The kind of event. An album has at most one.                                 |
+| `tag`      | A label on an album, which can have many                                     |
+| `hide`     | Only staff and above can see the album. For everyone else it does not exist. |
+| `unlist`   | Anyone with the link can see the album, but it is not in lists or search     |
+| `publish`  | Everyone can see the album, and it is in lists and search                    |
+
+## Page design
+
+- Keep pages simple, with the albums and photos first. The home page has no hero, no visible heading above the albums and no decoration.
+- Use the shadcn-svelte component for every control that has one, never the browser's own. Add a missing one with its CLI, then read the diff, because the CLI can change package versions.
+- Give form controls their invalid state: `data-invalid` on the field, `aria-invalid` on the control and a `Field.Error` that says what to do. Do not use the browser's own message. The checkbox in `src/routes/login/+page.svelte` is the example.
+- When one rounded box sits inside another, the inner radius is the outer radius less the gap, and the gap is the same on each side. The logo in `album-card.svelte` is the example.
+- Things in a row have the same size and their edges line up, however long their text is.
+- Album cards are in one column on phones.
+- Long lists have numbered pages, with `pagination.svelte`. Do not use "show more" or endless scrolling.
+- Before adding a button, check that nothing on the page already does the same. The 404 page has no "back to home", because the logo in the header leads there.
+- Keep text short. Leave out explanations that people can do without.
+
+## Characters
+
+Four low-poly characters appear on the site: the big-bike rider, the event photographer, the network keeper and the web coder.
+
+- They stand for real people. Never write those people's names in art, text, alt text, file names, code or commits. Use the roles above.
+- Put them only where a page would otherwise be empty, such as an error or a search with no results, and on the login page. Never put them among albums or photos.
+- Use one per page, in a pose that tells what happened, and a different one from the other pages. Only the login page shows all four.
+- Draw them in `scripts/art/` and run `scripts/draw-characters.mjs`. Do not edit the SVG files by hand.
+
 ## Icons in buttons
 
 Use `@lucide/svelte` icons in the shadcn `Button`:
@@ -10,7 +56,8 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 - No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer.
 - Only a control everyone knows may be an icon alone: close, clear, previous and next. Give it an `aria-label`. The sort menu also hides its text on phones, but keeps it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
-- A button for another company's account has that company's own logo.
+- Each option in the sort menu has an icon.
+- A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
 - The same action has the same icon everywhere. Look here first, and add new ones:
 
 | Action          | Icon                |
@@ -33,11 +80,26 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 
 Two or more action buttons next to each other have the same width: put them in `<div class="grid auto-cols-fr grid-flow-col gap-3">`. This does not apply to choices in a row, such as categories.
 
+## Languages
+
+- Every text on the site is in both `messages/th.json` and `messages/en.json`. Only `src/error.html` holds its own.
+- A name or description that people type has an optional English column next to it, such as `name` and `nameEn`. Show it with `localized()`, which falls back to the first text, and search both.
+
+## Login and access
+
+- Login is its own page, not a dialog. Link to it with `loginPath(page.url)`, so that people come back to where they were. A page that needs login calls `requireUser(event)`.
+- Pass every return address through `safeReturnTo()`, so that it cannot lead to another website.
+- Nobody logs in, by any method, before ticking that they have read the privacy policy and the terms.
+- Inside another app's browser, such as Facebook's, the login page offers to open the real browser instead.
+- An account whose email is not verified can never become super admin, whichever way the role is given.
+- To anyone below staff, a `hide` album gives exactly the same answer as one that does not exist, on pages and in the API. Lists and search show only `publish` albums.
+
 ## API routes
 
 Routes live in `src/lib/server/api/`. Do this for every new or changed route:
 
 - Put it under `/api/v1` if other apps may call it later, or `/api/internal` if only our own web app uses it. `/api/auth` belongs to Better Auth.
+- For a route under `/api/v1`, choose its scope from the list in the design doc and name it in the pull request. Tokens and scopes are not built yet.
 - Give it `detail` with a `summary`, a `description` and `tags`. Write them in English, for a developer who has never seen this code.
 - Give it a schema for `params`, `query` and `body` when it has them, and a `response` schema for every status it can return. Use `problem()` for error statuses.
 - Put a `description` on every response and every field.
