@@ -70,6 +70,9 @@ export const app = new Elysia({ prefix: '/api' })
 							t.Object({
 								slug: t.String({ description: 'Name in the URL, as in `/album/<slug>`' }),
 								name: t.String({ description: 'Name of the album' }),
+								description: t.Union([t.String(), t.Null()], {
+									description: 'What the album is about, as plain text, or null if it has none'
+								}),
 								date: t.Union([t.String(), t.Null()], {
 									description: 'Date of the event as YYYY-MM-DD, or null if it has none'
 								}),

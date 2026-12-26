@@ -8,6 +8,7 @@ test('shows published albums, newest first, and loads older ones', async ({ page
 	await page.goto('/');
 	await expect(cards(page)).toHaveCount(13);
 	await expect(cards(page).first()).toContainText('Winter Market 2026');
+	await expect(cards(page).first()).toContainText('ตลาดนัดกลางคืนส่งท้ายปี');
 	await expect(cards(page).first()).toContainText('412 รูป');
 	const widths = () =>
 		cards(page)

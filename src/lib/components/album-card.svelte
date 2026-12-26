@@ -7,6 +7,7 @@
 	type Album = {
 		slug: string;
 		name: string;
+		description: string | null;
 		date: string | null;
 		photos: number;
 		coverUrl: string | null;
@@ -64,10 +65,20 @@
 			/>
 		{/if}
 	</div>
-	<div class="flex flex-col gap-0.5 px-1">
+	<div class="flex flex-col gap-1 px-1">
 		<h2 class={cn('line-clamp-2 leading-snug font-medium', large && 'text-xl font-semibold')}>
 			{album.name}
 		</h2>
+		{#if album.description}
+			<p
+				class={cn(
+					'line-clamp-2 text-sm leading-relaxed',
+					large && 'sm:text-base sm:leading-relaxed'
+				)}
+			>
+				{album.description}
+			</p>
+		{/if}
 		<p class="flex flex-wrap gap-x-1 text-sm text-muted-foreground">
 			{#each details as detail, index (index)}
 				<span>{index ? '· ' : ''}{detail}</span>

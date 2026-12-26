@@ -45,6 +45,7 @@ beforeAll(async () => {
 	await db.insert(schema.album).values([
 		album('sports-day', {
 			name: 'กีฬาสี',
+			description: 'ขบวนพาเหรดและกองเชียร์',
 			eventDate: '2026-12-05',
 			categoryId: 'sport',
 			thumbnailFileId: 'cover',
@@ -100,10 +101,11 @@ test('never finds hidden or unlisted albums', async () => {
 	expect(await slugs({ q: 'กลางคืน' })).toEqual(['freshy']);
 });
 
-test('searches the name, slug, category and tags, and needs every word', async () => {
+test('searches the name, slug, description, category and tags, and needs every word', async () => {
 	expect(await slugs({ q: 'FRESHY กลางคืน' })).toEqual(['freshy']);
 	expect(await slugs({ q: 'คอนเสิร์ต' })).toEqual(['freshy']);
 	expect(await slugs({ q: 'sports-day' })).toEqual(['sports-day']);
+	expect(await slugs({ q: 'พาเหรด' })).toEqual(['sports-day']);
 	expect(await slugs({ q: 'freshy กีฬาสี' })).toEqual([]);
 	expect(await slugs({ q: 'night', category: 'concert' })).toEqual(['freshy']);
 });
@@ -133,6 +135,7 @@ test('counts only photos that are ready', async () => {
 		{
 			slug: 'freshy',
 			name: 'Freshy Night',
+			description: null,
 			date: '2026-09-12',
 			photos: 2,
 			coverUrl: null,
@@ -141,9 +144,10 @@ test('counts only photos that are ready', async () => {
 	]);
 });
 
-test('gives the cover and the logo of an album', async () => {
+test('gives the description, cover and logo of an album', async () => {
 	const { albums } = await listAlbums(db, { q: 'sports-day' });
 	expect(albums[0]).toMatchObject({
+		description: 'ขบวนพาเหรดและกองเชียร์',
 		coverUrl: 'https://cdn.example.com/cover',
 		logoUrl: 'https://cdn.example.com/logo'
 	});

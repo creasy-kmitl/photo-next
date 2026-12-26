@@ -66,6 +66,19 @@ const albums: Sample[] = [
 	['valentine-market-2027', 'Valentine Market 2027', 'campus', ['night', 'shops'], '2026-12-21', 341, 'hide']
 ];
 
+/** The rest have no description, as many real albums will. */
+const descriptions: Record<string, string> = {
+	'winter-market-2026': 'ตลาดนัดกลางคืนส่งท้ายปี มีร้านของนักศึกษา ของกินอุ่นๆ และไฟประดับทั่วลานกิจกรรม',
+	'music-in-the-park-8': 'ฟังเพลงบนสนามหญ้ากับวงนักศึกษา 6 วง',
+	'color-sports-2026':
+		'สี่สี สองวันเต็ม ตั้งแต่ขบวนพาเหรด กองเชียร์ และกีฬาพื้นบ้าน ไปจนถึงนัดชิงฟุตบอลและพิธีปิดในสนามใหญ่',
+	'loy-krathong-2026': 'กระทงใบตองและโคมไฟริมน้ำ',
+	'graduation-rehearsal-2026': 'ภาพหมู่แต่ละคณะและบรรยากาศวันซ้อมใหญ่',
+	'hack-night-2026': 'เขียนโค้ดข้ามคืน 12 ทีม',
+	'freshy-basketball-final': 'นัดตัดสินแชมป์ในโรงยิม',
+	'songkran-2026': 'สรงน้ำพระ รดน้ำผู้ใหญ่ และเล่นน้ำหน้าอาคารเรียน'
+};
+
 /** The rest have no logo, as many real albums will. */
 const withLogo = [
 	'winter-market-2026',
@@ -143,6 +156,13 @@ export async function addSamples(db: Db) {
 			insert or ignore into album_photo (album_id, photo_id, checksum, taken_at, added_by, created_at)
 			select ${id}, id, checksum, taken_at, uploaded_by, created_at from photo
 			where id >= ${`${id}-`} and id < ${`${id}.`}`);
+	}
+
+	for (const [slug, description] of Object.entries(descriptions)) {
+		await db
+			.update(album)
+			.set({ description })
+			.where(eq(album.id, sampleId(slug)));
 	}
 
 	for (const slug of withLogo) {

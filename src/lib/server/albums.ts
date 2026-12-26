@@ -22,7 +22,7 @@ const photos = sql<number>`(
 	where ${albumPhoto.albumId} = ${album.id} and ${photo.status} = 'ready'
 )`;
 
-const searchText = sql`lower(concat_ws(' ', ${album.name}, ${album.slug}, ${category.name}, (
+const searchText = sql`lower(concat_ws(' ', ${album.name}, ${album.slug}, ${album.description}, ${category.name}, (
 	select group_concat(${tag.name}, ' ') from ${albumTag}
 	inner join ${tag} on ${tag.id} = ${albumTag.tagId}
 	where ${albumTag.albumId} = ${album.id}
@@ -39,6 +39,7 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 			day,
 			slug: album.slug,
 			name: album.name,
+			description: album.description,
 			date: album.eventDate,
 			photos,
 			coverUrl: cover.url,
@@ -64,9 +65,10 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 	const page = rows.slice(0, limit);
 	const last = page.at(-1);
 	return {
-		albums: page.map(({ slug, name, date, photos, coverUrl, logoUrl }) => ({
+		albums: page.map(({ slug, name, description, date, photos, coverUrl, logoUrl }) => ({
 			slug,
 			name,
+			description,
 			date,
 			photos,
 			coverUrl,
