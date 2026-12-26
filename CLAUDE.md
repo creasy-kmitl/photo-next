@@ -41,11 +41,13 @@ Use the same words on the page, in code and in the database:
 
 ## Characters
 
-Four low-poly characters appear on the site: the big-bike rider, the event photographer, the network keeper and the web coder.
+The site tells its story with cute low-poly characters. The first four are the big-bike rider, the event photographer, the network keeper and the web coder.
 
-- They stand for real people. Never write those people's names in art, text, alt text, file names, code or commits. Use the roles above.
-- Put them only where a page would otherwise be empty, such as an error or a search with no results, and on the login page. Never put them among albums or photos.
-- Use one per page, in a pose that tells what happened, and a different one from the other pages. Only the login page shows all four.
+- These four stand for real people. Never write those people's names in art, text, alt text, file names, code or commits. Use the roles above.
+- Use them where a page would otherwise be empty or waiting, such as an error, a search with no results or loading, and on the login page. Do not squeeze them in among albums or photos.
+- Use as many as suit the page, doing something that tells what is happening there. Vary them between pages.
+- You do not have to reuse the pictures we have. Draw new poses, actions and characters when they fit the story.
+- They may move, to make the site feel alive: for example, the web coder typing while a page loads. Keep them still for people who ask their device for less motion.
 - Draw them in `scripts/art/` and run `scripts/draw-characters.mjs`. Do not edit the SVG files by hand.
 
 ## Icons in buttons
