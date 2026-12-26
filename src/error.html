@@ -1,0 +1,108 @@
+<!doctype html>
+<!--
+	Shown when the site cannot build a normal page, for example when the database is down.
+	It uses nothing else from the site, so the colours are copied from src/routes/layout.css.
+	The chosen language is unknown here, so it has both.
+-->
+<html lang="th">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>เปิดหน้านี้ไม่ได้ · CreasyPhoto NEXT</title>
+		<style>
+			body {
+				display: flex;
+				min-height: 100dvh;
+				margin: 0;
+				padding: 1.5rem;
+				box-sizing: border-box;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 0.5rem;
+				background: oklch(1 0 0);
+				color: oklch(0.141 0.005 285.823);
+				font:
+					1rem/1.6 'IBM Plex Sans Thai',
+					system-ui,
+					sans-serif;
+				text-align: center;
+				text-wrap: balance;
+			}
+			svg {
+				height: 4rem;
+				margin-bottom: 1rem;
+			}
+			h1 {
+				margin: 0;
+				font-size: 1.25rem;
+				font-weight: 600;
+			}
+			p {
+				margin: 0;
+				color: oklch(0.552 0.016 285.938);
+				font-size: 0.875rem;
+			}
+			nav {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.5rem;
+				margin-top: 1rem;
+			}
+			a {
+				padding: 0.4rem 0.9rem;
+				border: 1px solid oklch(0.92 0.004 286.32);
+				border-radius: 0.875rem;
+				color: inherit;
+				font-size: 0.875rem;
+				font-weight: 500;
+				text-decoration: none;
+			}
+			a:hover {
+				background: oklch(0.967 0.001 286.375);
+			}
+			a:first-child {
+				border-color: transparent;
+				background: oklch(0.841 0.238 128.85);
+				color: oklch(0.405 0.101 131.063);
+			}
+		</style>
+	</head>
+	<body>
+		<svg viewBox="20 0 276 256" role="img" aria-label="CreasyPhoto">
+			<linearGradient
+				id="rainbow"
+				gradientUnits="userSpaceOnUse"
+				x1="186"
+				y1="206"
+				x2="128"
+				y2="22"
+			>
+				<stop stop-color="#FF6467" />
+				<stop offset=".25" stop-color="#FDC700" />
+				<stop offset=".5" stop-color="#05DF72" />
+				<stop offset=".77" stop-color="#00D5BE" />
+				<stop offset="1" stop-color="#51A2FF" />
+			</linearGradient>
+			<g fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+				<path
+					stroke="url(#rainbow)"
+					d="M183 190L215.61 68.29A16 16 0 0 0 204.3 48.7L121.23 26.44A16 16 0 0 0 101.63 37.75L98.53 49.34"
+				/>
+				<path
+					stroke="currentColor"
+					d="M46 84H134A16 16 0 0 1 150 100V216A16 16 0 0 1 134 232H46A16 16 0 0 1 30 216V100A16 16 0 0 1 46 84Z"
+				/>
+				<path stroke="currentColor" d="M34 212L78 156L104 188L118 172L146 204" />
+			</g>
+		</svg>
+		<h1>เปิดหน้านี้ไม่ได้</h1>
+		<p>มีบางอย่างผิดพลาด ลองใหม่อีกครั้งในอีกสักครู่</p>
+		<p lang="en">This page did not open. Please try again in a moment.</p>
+		<nav>
+			<a href="">ลองใหม่ · <span lang="en">Try again</span></a>
+			<a href="/">กลับหน้าแรก · <span lang="en">Home</span></a>
+		</nav>
+	</body>
+</html>
