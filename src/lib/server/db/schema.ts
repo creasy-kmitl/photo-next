@@ -167,6 +167,8 @@ export const album = snakeCase.table(
 		visibility: text({ enum: ['hide', 'unlist', 'publish'] })
 			.notNull()
 			.default('hide'),
+		/** When it was first set to `publish`. Null until then, and kept when it is hidden later. */
+		publishedAt: time(),
 		/** YYYY-MM-DD */
 		eventDate: text(),
 		categoryId: text().references(() => category.id, { onDelete: 'set null' }),

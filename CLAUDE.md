@@ -75,6 +75,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Copy            | `copy`              |
 | Open in browser | `external-link`     |
 | Sort            | `arrow-up-down`     |
+| Choose a year   | `calendar-days`     |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

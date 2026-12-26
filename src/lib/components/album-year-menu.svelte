@@ -1,0 +1,47 @@
+<script lang="ts">
+	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+
+	type Props = { years: number[]; year?: number; onselect: (year: number | undefined) => void };
+	let { years, year, onselect }: Props = $props();
+
+	/** Thai pages count years in the Buddhist era. Addresses and the API never do. */
+	const yearName = (year: number) => String(getLocale() === 'th' ? year + 543 : year);
+</script>
+
+<DropdownMenu.Root>
+	<DropdownMenu.Trigger>
+		{#snippet child({ props })}
+			<!-- On phones the text shows only once a year is picked, to leave room for the search box. -->
+			<Button {...props} variant="outline" size="lg" class="h-11 bg-transparent">
+				<CalendarDaysIcon />
+				<span class="sr-only">{m.albums_year()}</span>
+				<span class={{ 'max-sm:sr-only': !year }}>
+					{year ? yearName(year) : m.albums_year_all()}
+				</span>
+			</Button>
+		{/snippet}
+	</DropdownMenu.Trigger>
+	<!-- A solid background, as in the language menu. -->
+	<DropdownMenu.Content align="end" class="max-h-80 min-w-36 bg-popover">
+		<DropdownMenu.RadioGroup value={String(year ?? '')} aria-label={m.albums_year()}>
+			<!-- Says which year it is, because album names often hold the year of the event. -->
+			<DropdownMenu.Label aria-hidden="true">{m.albums_year()}</DropdownMenu.Label>
+			<DropdownMenu.RadioItem value="" closeOnSelect onSelect={() => onselect(undefined)}>
+				{m.albums_year_all()}
+			</DropdownMenu.RadioItem>
+			{#each years as option (option)}
+				<DropdownMenu.RadioItem
+					value={String(option)}
+					closeOnSelect
+					onSelect={() => onselect(option)}
+				>
+					{yearName(option)}
+				</DropdownMenu.RadioItem>
+			{/each}
+		</DropdownMenu.RadioGroup>
+	</DropdownMenu.Content>
+</DropdownMenu.Root>

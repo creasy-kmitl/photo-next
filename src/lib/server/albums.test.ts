@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openLocalD1 } from '../../../scripts/local-d1';
-import { listAlbums, listCategories } from './albums';
+import { listAlbums, listCategories, listYears } from './albums';
 import { createDb } from './db';
 import * as schema from './db/schema';
 
@@ -51,15 +51,31 @@ beforeAll(async () => {
 			description: 'ขบวนพาเหรดและกองเชียร์',
 			descriptionEn: 'Parade and cheering',
 			eventDate: '2026-12-05',
+			// 01:00 on 1 January 2027 in Thailand, which is still 2026 in UTC.
+			publishedAt: new Date('2026-12-31T18:00:00Z'),
 			categoryId: 'sport',
 			thumbnailFileId: 'cover',
 			logoFileId: 'logo'
 		}),
-		album('freshy', { name: 'Freshy Night', eventDate: '2026-09-12', categoryId: 'concert' }),
+		album('freshy', {
+			name: 'Freshy Night',
+			eventDate: '2026-09-12',
+			categoryId: 'concert',
+			publishedAt: new Date('2025-06-01T00:00:00Z')
+		}),
 		// Made at 01:00 on 1 October in Thailand, which is still September in UTC.
 		album('undated', { name: 'No date', createdAt: new Date('2026-09-30T18:00:00Z') }),
-		album('same-day', { name: '100% fun_night', eventDate: '2026-09-12' }),
-		album('hidden', { eventDate: '2026-12-31', visibility: 'hide', categoryId: 'secret' }),
+		album('same-day', {
+			name: '100% fun_night',
+			eventDate: '2026-09-12',
+			publishedAt: new Date('2025-12-31T16:59:59Z')
+		}),
+		album('hidden', {
+			eventDate: '2026-12-31',
+			visibility: 'hide',
+			categoryId: 'secret',
+			publishedAt: new Date('2020-06-01T00:00:00Z')
+		}),
 		album('unlisted', { eventDate: '2026-12-30', visibility: 'unlist', categoryId: 'secret' })
 	]);
 	await db.insert(schema.albumTag).values([
@@ -182,6 +198,16 @@ test('gives the description, cover and logo of an album', async () => {
 		coverUrl: 'https://cdn.example.com/cover',
 		logoUrl: 'https://cdn.example.com/logo'
 	});
+});
+
+test('goes by the year an album was posted, in Thai time, or was made if that is unknown', async () => {
+	expect(await listYears(db)).toEqual([2027, 2026, 2025]);
+	expect(await slugs({ year: 2027 })).toEqual(['sports-day']);
+	expect(await slugs({ year: 2026 })).toEqual(['undated']);
+	expect(await slugs({ year: 2025 })).toEqual(['same-day', 'freshy']);
+	expect(await slugs({ year: 2020 })).toEqual([]);
+	expect(await slugs({ year: 2025, category: 'concert', q: 'night' })).toEqual(['freshy']);
+	expect(await listAlbums(db, { year: 2025, limit: 1 })).toMatchObject({ total: 2, pages: 2 });
 });
 
 test('lists categories in order, without those that have nothing to show', async () => {

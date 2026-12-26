@@ -1,6 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { albumSorts } from '../../album-sort';
-import { listAlbums, listCategories } from '../albums';
+import { listAlbums, listCategories, listYears } from '../albums';
 import { createAuth } from '../auth';
 import { createDb } from '../db';
 import { getEnv } from '../env';
@@ -52,6 +52,14 @@ export const app = new Elysia({ prefix: '/api' })
 				),
 				category: t.Optional(
 					t.String({ maxLength: 100, description: 'Slug of the category to show' })
+				),
+				year: t.Optional(
+					t.Integer({
+						minimum: 2000,
+						maximum: 2999,
+						description:
+							'Year (AD) in which the album was posted, in Thai time. Not the year of the event.'
+					})
 				),
 				sort: t.Optional(
 					t.UnionEnum(albumSorts, {
@@ -113,6 +121,30 @@ export const app = new Elysia({ prefix: '/api' })
 			}
 		},
 		({ query }) => listAlbums(createDb(getEnv().DB), query)
+	)
+	.get(
+		'/v1/album-years',
+		{
+			detail: {
+				summary: 'List the years albums were posted',
+				description:
+					'Latest first. Leaves out years in which no album was posted that is published now.',
+				tags: ['Albums']
+			},
+			response: {
+				200: t.Object(
+					{
+						years: t.Array(
+							t.Integer({ description: 'Year (AD). Send this as `year` when listing albums.' }),
+							{ description: 'The years, in Thai time' }
+						)
+					},
+					{ description: 'Every year with at least one published album' }
+				),
+				500: problem('The database cannot be reached')
+			}
+		},
+		async () => ({ years: await listYears(createDb(getEnv().DB)) })
 	)
 	.get(
 		'/v1/categories',
