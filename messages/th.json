@@ -28,7 +28,7 @@
 	"page_home": "กลับหน้าแรก",
 	"language": "ภาษา",
 	"login_title": "เข้าสู่ระบบ",
-	"login_description": "เมื่อเสร็จแล้วจะพากลับไปหน้าเดิม",
+	"login_description": "เลือกบัญชีที่ใช้ประจำ แล้วกลับไปดูรูปต่อได้เลย",
 	"login_google": "ใช้บัญชี Google",
 	"login_creasy": "ใช้บัญชี Creasy",
 	"login_passkey": "ใช้ passkey",

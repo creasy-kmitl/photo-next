@@ -1,9 +1,9 @@
 <script lang="ts">
 	import KeyRoundIcon from '@lucide/svelte/icons/key-round';
+	import creasy from '#lib/assets/creasy.svg';
 	import crew from '#lib/assets/crew.svg';
+	import google from '#lib/assets/google.png';
 	import { authClient } from '#lib/auth-client.js';
-	import CreasyLogo from '#lib/components/creasy-logo.svelte';
-	import GoogleLogo from '#lib/components/google-logo.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -15,6 +15,9 @@
 	let { data }: PageProps = $props();
 	let passkeyFailed = $state(false);
 	let waiting = $state(false);
+
+	// Both logos are drawn for a white background, so these buttons stay white.
+	const brand = 'bg-white text-neutral-900 hover:bg-neutral-100 hover:text-neutral-900';
 
 	const errors = {
 		cancelled: m.login_error_cancelled,
@@ -73,15 +76,22 @@
 									value="google"
 									variant="outline"
 									size="lg"
-									class="bg-white text-neutral-900 hover:bg-neutral-100 hover:text-neutral-900"
+									class={brand}
 								>
-									<GoogleLogo />
+									<img src={google} alt="" class="size-5" data-icon="inline-start" />
 									{m.login_google()}
 								</Button>
 							{/if}
 							{#if data.providers.creasy}
-								<Button type="submit" name="provider" value="creasy" size="lg">
-									<CreasyLogo />
+								<Button
+									type="submit"
+									name="provider"
+									value="creasy"
+									variant="outline"
+									size="lg"
+									class={brand}
+								>
+									<img src={creasy} alt="" class="h-4 w-6" data-icon="inline-start" />
 									{m.login_creasy()}
 								</Button>
 							{/if}
