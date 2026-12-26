@@ -76,64 +76,63 @@
 	<main class="flex flex-1 flex-col gap-5 pt-2 pb-16">
 		<h1 class="sr-only">{m.albums_title()}</h1>
 		{#if !noAlbums}
-			<form
-				role="search"
-				action="/"
-				onsubmit={(event) => {
-					event.preventDefault();
-					show();
-				}}
-			>
-				{#if data.category}
-					<input type="hidden" name="category" value={data.category} />
-				{/if}
-				{#if data.sort !== albumSorts[0]}
-					<input type="hidden" name="sort" value={data.sort} />
-				{/if}
-				<InputGroup.Root class="h-11">
-					<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
-					<InputGroup.Input
-						bind:value={query}
-						oninput={() => show({}, 250)}
-						name="q"
-						maxlength={100}
-						autocomplete="off"
-						enterkeyhint="search"
-						class="text-base"
-						placeholder={m.albums_search()}
-						aria-label={m.albums_search()}
-					/>
-					{#if query}
-						<InputGroup.Addon align="inline-end">
-							<InputGroup.Button
-								size="icon-xs"
-								aria-label={m.albums_search_clear()}
-								onclick={() => {
-									query = '';
-									show();
-								}}
-							>
-								<XIcon />
-							</InputGroup.Button>
-						</InputGroup.Addon>
-					{/if}
-				</InputGroup.Root>
-			</form>
-		{/if}
-
-		{#if !noAlbums}
-			<div class="flex items-center gap-2 sm:gap-4">
-				<nav
-					aria-label={m.albums_category()}
-					class="-ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
+			<div class="flex items-center gap-2">
+				<form
+					role="search"
+					class="min-w-0 flex-1"
+					action="/"
+					onsubmit={(event) => {
+						event.preventDefault();
+						show();
+					}}
 				>
-					{@render categoryLink('', m.albums_all())}
-					{#each data.categories as { slug, name } (slug)}
-						{@render categoryLink(slug, name)}
-					{/each}
-				</nav>
+					{#if data.category}
+						<input type="hidden" name="category" value={data.category} />
+					{/if}
+					{#if data.sort !== albumSorts[0]}
+						<input type="hidden" name="sort" value={data.sort} />
+					{/if}
+					<InputGroup.Root class="h-11">
+						<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
+						<InputGroup.Input
+							bind:value={query}
+							oninput={() => show({}, 250)}
+							name="q"
+							maxlength={100}
+							autocomplete="off"
+							enterkeyhint="search"
+							class="text-base"
+							placeholder={m.albums_search()}
+							aria-label={m.albums_search()}
+						/>
+						{#if query}
+							<InputGroup.Addon align="inline-end">
+								<InputGroup.Button
+									size="icon-xs"
+									aria-label={m.albums_search_clear()}
+									onclick={() => {
+										query = '';
+										show();
+									}}
+								>
+									<XIcon />
+								</InputGroup.Button>
+							</InputGroup.Addon>
+						{/if}
+					</InputGroup.Root>
+				</form>
 				<AlbumSortMenu sort={data.sort} onselect={(sort: AlbumSort) => show({ sort })} />
 			</div>
+
+			<nav
+				aria-label={m.albums_category()}
+				class="-mx-4 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:-mx-0.5 sm:px-0.5"
+			>
+				{@render categoryLink('', m.albums_all())}
+				{#each data.categories as { slug, name } (slug)}
+					{@render categoryLink(slug, name)}
+				{/each}
+			</nav>
 		{/if}
 
 		{#if data.albums.length}

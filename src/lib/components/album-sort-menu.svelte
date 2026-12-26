@@ -18,8 +18,8 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<!-- On phones only the icon shows, to leave room for the categories. -->
-			<Button {...props} variant="outline" size="lg" class="shrink-0 bg-transparent">
+			<!-- On phones only the icon shows, to leave room for the search box. -->
+			<Button {...props} variant="outline" size="lg" class="h-11 bg-transparent">
 				<ArrowUpDownIcon />
 				<span class="sr-only">{m.albums_sort()}</span>
 				<span class="max-sm:sr-only">{names[sort]}</span>
