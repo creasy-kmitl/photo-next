@@ -66,13 +66,14 @@
 		<PhotoCredit
 			person={photo.uploader}
 			class="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent pt-12 pr-11 pb-2 pl-2.5 text-sm text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-has-focus-visible:opacity-100 motion-reduce:transition-none starting:opacity-0! [@media(hover:none)]:hidden"
+			avatarClass="@max-[9rem]:hidden"
 			labelClass="text-xs text-white/80"
 		/>
 	{/if}
 {/snippet}
 
 <div
-	class={['group relative focus-within:z-10', className]}
+	class={['group @container relative focus-within:z-10', className]}
 	{style}
 	role="presentation"
 	onpointerenter={() => (near = true)}

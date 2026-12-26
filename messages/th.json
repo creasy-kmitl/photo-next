@@ -103,6 +103,7 @@
 	"photos_layout": "รูปแบบการแสดงรูป",
 	"photos_layout_grid": "Grid",
 	"photos_layout_masonry": "Masonry",
+	"back_to_top": "กลับขึ้นบนสุด",
 	"photos_select": "เลือกรูป",
 	"photos_selecting": "กำลังเลือก {count}",
 	"photos_selected": "เลือกแล้ว {count} รูป",

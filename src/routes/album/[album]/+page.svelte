@@ -14,6 +14,7 @@
 	import shooting from '#lib/assets/shooting.svg';
 	import shootingStill from '#lib/assets/shooting-still.svg';
 	import AlbumAbout from '#lib/components/album/album-about.svelte';
+	import BackToTop from '#lib/components/album/back-to-top.svelte';
 	import DownloadButton from '#lib/components/album/download-button.svelte';
 	import LayoutMenu from '#lib/components/album/layout-menu.svelte';
 	import LoginDialog from '#lib/components/album/login-dialog.svelte';
@@ -411,6 +412,8 @@
 
 	<SiteFooter user={data.user} />
 </div>
+
+<BackToTop />
 
 {#if open}
 	<PhotoViewer

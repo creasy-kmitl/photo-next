@@ -1126,3 +1126,47 @@ for (const layout of ['grid', 'masonry'])
 		await unnamed.hover();
 		await expect(unnamed).not.toContainText('ภาพโดย');
 	});
+
+for (const width of [360, 1280])
+	test(`the way back to the top is there on the way up at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 740 });
+		await page.goto(album);
+		await expect(tiles(page).first()).toBeVisible();
+		const button = page.getByRole('button', { name: 'กลับขึ้นบนสุด' });
+		const scroll = async (by: number) => {
+			await page.mouse.wheel(0, by);
+			await page.waitForTimeout(200);
+		};
+		await page.mouse.move(width / 2, 400);
+		// Not near the top, and not on the way down.
+		await scroll(600);
+		await scroll(-100);
+		await expect(button).toHaveCount(0);
+		await scroll(2000);
+		await expect(button).toHaveCount(0);
+		await scroll(-100);
+		await expect(button).toBeVisible();
+		const { x, y, width: size, height } = (await button.boundingBox())!;
+		expect(x + size).toBeGreaterThan(width - 40);
+		expect(x + size).toBeLessThan(width);
+		expect(y + height).toBeGreaterThan(740 - 40);
+		expect(y + height).toBeLessThan(740);
+		await scroll(100);
+		await expect(button).toHaveCount(0);
+		await scroll(-100);
+
+		// Everything at the top is back in its own place, as on a page that was just opened.
+		await button.click();
+		await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+		await expect(button).toHaveCount(0);
+		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+		const places = () =>
+			page
+				.locator('[data-top-bar], [data-photo]:first-child')
+				.evaluateAll((all) => all.slice(0, 3).map((part) => part.getBoundingClientRect().top));
+		const after = await places();
+		await page.reload();
+		await expect(tiles(page).first()).toBeVisible();
+		await page.evaluate(() => scrollTo(0, 0));
+		await expect.poll(places).toEqual(after);
+	});

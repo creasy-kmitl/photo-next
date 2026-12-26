@@ -15,7 +15,7 @@
 <span class={['flex min-w-0 items-center gap-2 leading-tight', className]}>
 	<PersonAvatar {person} class={avatarClass} />
 	<span class="flex min-w-0 flex-col">
-		<span class={labelClass}>{m.photo_credit()}</span>
+		<span class={['truncate', labelClass]}>{m.photo_credit()}</span>
 		<span class="truncate font-medium">{person.name}</span>
 	</span>
 </span>
