@@ -242,6 +242,7 @@
 	"sections_hint": "Groups of photos. Deleting one keeps its photos.",
 	"sections_name": "Section name",
 	"sections_new": "New section",
+	"sections_new_with": "The {count} chosen photos go into it",
 	"sections_new_example": "New section, such as Opening",
 	"sections_add": "Add",
 	"sections_up": "Move {name} up",

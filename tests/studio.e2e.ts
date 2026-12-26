@@ -67,6 +67,18 @@ async function dropFiles(place: Locator, files: File64[]) {
 	await place.dispatchEvent('drop', { dataTransfer });
 }
 
+/** While photos are chosen, the sections only show once something is dragged. */
+async function dragPhoto(photo: Locator, section: Locator) {
+	const { mouse } = photo.page();
+	await photo.hover();
+	await mouse.down();
+	const { x, y } = (await photo.boundingBox())!;
+	await mouse.move(x + 5, y + 5, { steps: 4 });
+	await section.hover();
+	await section.hover();
+	await mouse.up();
+}
+
 test('asks visitors to log in, and hides the studio from everyone below staff', async ({
 	page
 }) => {
@@ -132,11 +144,27 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await page.keyboard.press('ControlOrMeta+a');
 	await page.getByRole('button', { name: 'จัดรูป' }).click();
 	await page.getByRole('menuitemcheckbox', { name: 'Concert', checked: true }).click();
-	// The menu, and then the choosing. The sections are back after it.
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('menu')).toBeHidden();
-	await page.keyboard.press('Escape');
+	// Nothing is chosen any more, so the sections are back.
 	await expect(concert).toContainText('0');
+	await expect(page.getByRole('menu')).toBeHidden();
+	await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+
+	// The chosen photos go into a section that is made for them.
+	await photos.first().click();
+	await photos.nth(1).click();
+	await page.getByRole('button', { name: 'จัดรูป' }).click();
+	await page.getByRole('menuitem', { name: 'ช่วงงานใหม่' }).click();
+	await page.getByRole('textbox', { name: 'ชื่อช่วงงาน' }).fill('Backstage');
+	await page.keyboard.press('Enter');
+	await expect(sections.getByRole('link', { name: 'Backstage' })).toContainText('2');
+
+	// Dragging chosen photos ends the choice too. One that was not chosen leaves it alone.
+	await photos.first().click();
+	await photos.nth(1).click();
+	await dragPhoto(photos.nth(2), concert);
+	await expect(page.getByRole('button', { name: 'กำลังเลือก 2' })).toBeVisible();
+	await dragPhoto(photos.first(), concert);
+	await expect(concert).toContainText('3');
 
 	await photos.first().click();
 	await page.keyboard.press('Delete');

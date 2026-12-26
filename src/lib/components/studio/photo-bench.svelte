@@ -2,6 +2,7 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import Settings2Icon from '@lucide/svelte/icons/settings-2';
 	import TrashIcon from '@lucide/svelte/icons/trash';
@@ -25,6 +26,7 @@
 	import BenchTile from './bench-tile.svelte';
 	import { scrollWhileDragging, type Dragging } from './dragging.svelte';
 	import { showNumber } from './format';
+	import NewSection from './new-section.svelte';
 	import SectionsDialog from './sections-dialog.svelte';
 	import { StudioPhotos, type StudioFilter } from './studio-photos.svelte';
 	import type { StudioAlbum, StudioPhotoPage } from './types';
@@ -63,6 +65,7 @@
 	let startButton = $state<HTMLElement | null>(null);
 	let stopButton = $state<HTMLElement | null>(null);
 	let sorting = $state(false);
+	let naming = $state(false);
 	let deleting = $state(false);
 	let showingShortcuts = $state(false);
 	let busy = $state(false);
@@ -93,7 +96,8 @@
 		return selection;
 	}
 	async function stop() {
-		const hadFocus = stopButton?.contains(document.activeElement);
+		// Its buttons and their menu go away.
+		const hadFocus = document.activeElement?.closest('[data-choosing], [role=menu]');
 		selection = undefined;
 		catchUp();
 		await tick();
@@ -170,6 +174,8 @@
 			name: slug,
 			nameEn: null
 		};
+		// One that was dragged by itself leaves the choice alone.
+		const wereChosen = places.every((place) => selection?.has(place));
 		const done = await change(places, (ids) =>
 			inParts(ids, (part) =>
 				route()
@@ -179,9 +185,22 @@
 		);
 		if (!done.length) return;
 		// The rest would be at other places now.
-		if (photos.move(done, slug, into)) void stop();
+		const moved = photos.move(done, slug, into);
+		// After a failure the choice stays, for another try.
+		if (moved || (wereChosen && done.length === places.length)) void stop();
 		const text = { count: showNumber(done.length), section: localized(name, nameEn) };
 		say(into ? m.photos_dropped(text) : m.photos_taken_out(text));
+	}
+	/** Makes a section for the chosen photos. */
+	async function putInNew(name: string) {
+		const places = selection?.places ?? [];
+		const { data } = await route()
+			.sections.post({ name })
+			.catch(() => ({ data: null }));
+		if (!data) return false;
+		await onchange();
+		void put(data.slug, places, true);
+		return true;
 	}
 	async function remove() {
 		deleting = false;
@@ -246,7 +265,7 @@
 	{#if album.photos || album.sections.length}
 		<div class="flex items-center gap-3 px-4 pb-3">
 			{#if selection && !dragging.what}
-				<div class="flex min-w-0 flex-1">
+				<div class="flex min-w-0 flex-1" data-choosing>
 					<Button
 						bind:ref={stopButton}
 						class="bg-foreground text-background tabular-nums hover:bg-foreground/85"
@@ -257,7 +276,7 @@
 						{m.photos_selecting({ count: showNumber(selection.size) })}
 					</Button>
 				</div>
-				<div class="grid auto-cols-fr grid-flow-col gap-3">
+				<div class="grid auto-cols-fr grid-flow-col gap-3" data-choosing>
 					<DropdownMenu.Root>
 						<DropdownMenu.Trigger disabled={!selection.size || busy}>
 							{#snippet child({ props })}
@@ -272,15 +291,16 @@
 								<DropdownMenu.Label>{m.album_sections()}</DropdownMenu.Label>
 								{#each album.sections as { slug, name, nameEn } (slug)}
 									<DropdownMenu.CheckboxItem
+										closeOnSelect
 										checked={allIn(slug)}
 										onCheckedChange={(into: boolean) => void put(slug, selection!.places, into)}
 									>
 										{localized(name, nameEn)}
 									</DropdownMenu.CheckboxItem>
 								{/each}
-								<DropdownMenu.Item onSelect={() => (sorting = true)}>
-									<Settings2Icon />
-									{m.sections_manage()}
+								<DropdownMenu.Item onSelect={() => (naming = true)}>
+									<PlusIcon />
+									{m.sections_new()}
 								</DropdownMenu.Item>
 							</DropdownMenu.Group>
 							{#if isAdmin}
@@ -431,6 +451,7 @@
 	{onchange}
 	ondeleted={() => void invalidate('studio:photos')}
 />
+<NewSection bind:open={naming} count={selection?.size ?? 0} oncreate={putInNew} />
 {#if showingShortcuts}<ShortcutsDialog bind:open={showingShortcuts} studio />{/if}
 <AlertDialog.Root bind:open={deleting}>
 	<AlertDialog.Content>

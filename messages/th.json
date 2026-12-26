@@ -233,6 +233,7 @@
 	"sections_hint": "แบ่งรูปเป็นกลุ่ม ลบช่วงงานแล้วรูปไม่หาย",
 	"sections_name": "ชื่อช่วงงาน",
 	"sections_new": "ช่วงงานใหม่",
+	"sections_new_with": "ใส่ {count} รูปที่เลือกไว้ให้เลย",
 	"sections_new_example": "ช่วงงานใหม่ เช่น พิธีเปิด",
 	"sections_add": "เพิ่ม",
 	"sections_up": "เลื่อน {name} ขึ้น",
