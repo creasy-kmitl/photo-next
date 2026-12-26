@@ -149,7 +149,10 @@ test('serves each version, our internal routes and the login routes as documents
 		'/api/internal/album-slug',
 		'/api/internal/tags',
 		'/api/internal/albums/{album}/storage',
-		'/api/internal/albums/{album}'
+		'/api/internal/albums/{album}',
+		'/api/internal/profile/username',
+		'/api/internal/profile',
+		'/api/internal/profile/picture'
 	]);
 	expect(Object.keys(await read('/api/openapi/v1.json'))).toEqual([
 		'/api/v1/albums',

@@ -9,6 +9,7 @@ What the site should do, such as who may do what, how uploads work and how to ad
 - Build only what was asked. Do not start another feature, and do not deploy, until the owner says so.
 - For a new page or a new look, make 2 or 3 clearly different versions to compare before building one.
 - Show work by leaving `bun run dev` running with the samples and sending the localhost link. Send screenshots only when asked.
+- What the owner looks at is always on port 5173, with the newest version. When you need your own server, start it with `DEV_PORT=5181 bun run dev` or another free port, and stop it when you are done. Do not change the port in the code. Google login works only on 5173.
 - Write to the owner in short, everyday Thai. Decide small things that are easy to change yourself, and say what you chose. Ask only when the answer changes what people see or can do.
 - Before asking for a review, `bun run check`, `bun run lint` and `bun run test` pass, and so does the Security workflow on the pull request.
 - Before saying that a page is done, try it in Safari on the Mac and in the iPhone simulator, not only in Chromium. Say what you could not try.
@@ -82,6 +83,9 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Log in, log out | `log-in`, `log-out`               |
 | My account      | `user-round`                      |
 | Add, delete     | `plus`, `trash`                   |
+| Edit            | `pencil`                          |
+| Save, cancel    | `check`, `x`                      |
+| Upload a photo  | `image-up`                        |
 | Passkey         | `key-round`                       |
 | Copy            | `copy`                            |
 | Open in browser | `external-link`                   |
@@ -114,6 +118,8 @@ Two or more action buttons next to each other have the same width: put them in `
 ## Login and access
 
 - Someone who is not logged in still sees the buttons that need it. Pressing one opens a dialog that says so, with a picture and a login button, and a page that needs it can be an empty page like that. Do not send people straight to the login page.
+- The account page has a menu of sections at the side, which is a page of its own on phones. A new section goes in `account/sections.ts`, and only once it works. Each thing in a section is a row (`account-row.svelte`) that shows what it is now, and is changed and saved on its own.
+- What people chose in their profile stays when they log in again. Names, usernames and pictures change only through `/api/internal/profile`.
 - Login itself is its own page, not a dialog. Link to it with `loginPath(page.url)`, so that people come back to where they were. A page about the account itself, which has nothing to show without one, calls `requireUser(event)`.
 - Pass every return address through `safeReturnTo()`, so that it cannot lead to another website.
 - Nobody logs in, by any method, before ticking that they have read the privacy policy and the terms.

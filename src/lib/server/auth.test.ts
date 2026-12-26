@@ -139,6 +139,24 @@ test('recognises a returning Creasy user by sub after their email changes', asyn
 	expect(await users()).toHaveLength(1);
 });
 
+test('logging in again keeps the name and picture that the person chose', async () => {
+	const { cookie } = await login(people.ploy);
+	const chosen = { name: 'Chosen', image: null, username: 'ploy.photo' };
+	await createDb(d1.DB).update(user).set(chosen);
+	await login({ ...people.ploy, name: 'From Creasy' });
+
+	expect(await users()).toMatchObject([chosen]);
+	expect((await session(cookie))?.user).toMatchObject(chosen);
+});
+
+test('the profile cannot be changed past our own checks', async () => {
+	const { cookie } = await login(people.ploy);
+	const body = { name: 'New', image: 'https://evil.example/pixel' };
+
+	expect((await call('update-user', { cookie, body })).status).toBe(404);
+	expect(await users()).toMatchObject([{ name: people.ploy.name, image: null }]);
+});
+
 test('merges with a Google account when both emails are verified', async () => {
 	await addGoogleUser(people.ploy.email, true);
 	const { cookie } = await login(people.ploy);
@@ -221,7 +239,7 @@ test('people cannot change their own role or suspension', async () => {
 	const role = await call('update-user', { cookie, body: { role: 'super_admin' } });
 	const suspension = await call('update-user', { cookie, body: { suspendedAt: null } });
 
-	expect([role.status, suspension.status]).toEqual([400, 400]);
+	expect([role.status, suspension.status]).toEqual([404, 404]);
 	expect((await users())[0]?.role).toBe('user');
 });
 

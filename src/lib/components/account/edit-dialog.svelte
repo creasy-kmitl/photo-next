@@ -1,0 +1,58 @@
+<script lang="ts">
+	import CheckIcon from '@lucide/svelte/icons/check';
+	import XIcon from '@lucide/svelte/icons/x';
+	import type { Snippet } from 'svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { m } from '#lib/paraglide/messages.js';
+
+	/** A dialog with one field. `save` returns false to stay open, after showing why in the field. */
+	type Props = {
+		title: string;
+		children: Snippet;
+		save: () => Promise<boolean>;
+		onclose: () => void;
+	};
+	let { title, children, save, onclose }: Props = $props();
+
+	let open = $state(true);
+	let saving = $state(false);
+	let failed = $state(false);
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		if (saving) return;
+		saving = true;
+		failed = false;
+		try {
+			if (await save()) open = false;
+		} catch {
+			failed = true;
+		}
+		saving = false;
+	}
+</script>
+
+<Dialog.Root bind:open onOpenChangeComplete={(open) => !open && onclose()}>
+	<Dialog.Content showCloseButton={false} class="sm:max-w-sm">
+		<Dialog.Header>
+			<Dialog.Title>{title}</Dialog.Title>
+		</Dialog.Header>
+		<form novalidate onsubmit={submit} class="flex flex-col gap-6">
+			{@render children()}
+			<div role="alert" class="text-sm text-destructive empty:hidden">
+				{failed ? m.save_failed() : ''}
+			</div>
+			<div class="grid auto-cols-fr grid-flow-col gap-3">
+				<Button variant="outline" onclick={() => (open = false)}>
+					<XIcon data-icon="inline-start" />
+					{m.cancel()}
+				</Button>
+				<Button type="submit" disabled={saving}>
+					<CheckIcon data-icon="inline-start" />
+					{m.save()}
+				</Button>
+			</div>
+		</form>
+	</Dialog.Content>
+</Dialog.Root>

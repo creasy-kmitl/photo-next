@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { getEnv } from '../env';
 import { checkHealth } from '../health';
 import { internalAlbums } from './internal-albums';
+import { internalProfile } from './internal-profile';
 import { problem } from './problem';
 
 /** Only our own web app calls these, so they have no versions. */
@@ -29,4 +30,5 @@ export const internal = new Elysia({ prefix: '/internal' })
 		},
 		() => checkHealth(getEnv())
 	)
-	.use(internalAlbums);
+	.use(internalAlbums)
+	.use(internalProfile);

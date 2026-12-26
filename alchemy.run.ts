@@ -3,6 +3,7 @@ import * as Alchemy from 'alchemy';
 import * as Config from 'effect/Config';
 import * as Effect from 'effect/Effect';
 import * as Redacted from 'effect/Redacted';
+import { devPort } from './scripts/dev-port';
 
 const optional = (name: string) => Config.String(name).pipe(Config.withDefault(''));
 const optionalSecret = (name: string) =>
@@ -19,7 +20,9 @@ export const Website = Cloudflare.Website.SvelteKit('Website', {
 		FILES: Files,
 		// Elysia sends error details to the client unless this is set.
 		NODE_ENV: 'production',
-		BETTER_AUTH_URL: Config.String('BETTER_AUTH_URL'),
+		BETTER_AUTH_URL: process.env.DEV_PORT
+			? `http://localhost:${devPort}`
+			: Config.String('BETTER_AUTH_URL'),
 		BETTER_AUTH_SECRET: Config.Redacted('BETTER_AUTH_SECRET'),
 		// A login method without its ID and secret is hidden from the login page.
 		GOOGLE_CLIENT_ID: optional('GOOGLE_CLIENT_ID'),
@@ -29,7 +32,8 @@ export const Website = Cloudflare.Website.SvelteKit('Website', {
 		CREASY_DISCOVERY_URL: 'https://api.creasy.club/api/auth/.well-known/openid-configuration',
 		SUPER_ADMIN_EMAIL: optional('SUPER_ADMIN_EMAIL')
 	},
-	dev: { port: 5173 }
+	// Login works only on the port that Google knows, so never move to the next free one.
+	dev: { port: devPort, strictPort: true }
 });
 
 export type WebsiteEnv = Cloudflare.InferEnv<typeof Website>;

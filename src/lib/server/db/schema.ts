@@ -31,7 +31,7 @@ export const user = snakeCase.table(
 		image: text(),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
-		/** Letters a to z, digits and hyphens. Null until the person chooses one. */
+		/** See `usernameProblem()`. Null until the person chooses one. */
 		username: text(),
 		/** Off when the person does not want their name on the photos they uploaded. */
 		showCredit: integer({ mode: 'boolean' }).notNull().default(true),

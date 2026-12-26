@@ -26,6 +26,8 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 
 ก่อนรัน `test:e2e` ครั้งแรก ให้ลงเบราว์เซอร์ด้วย `PLAYWRIGHT_SKIP_BROWSER_GC=1 bunx playwright install chromium --only-shell` ตัวแปรข้างหน้ากันไม่ให้ Playwright ลบเบราว์เซอร์ของโปรเจกต์อื่นในเครื่อง
 
+`bun run dev` ใช้พอร์ต 5173 เสมอ ถ้าไม่ว่างจะบอกแล้วหยุด ไม่ย้ายไปพอร์ตอื่น ถ้าอยากเปิดอีกตัวพร้อมกันใช้ `DEV_PORT=5181 bun run dev` แต่ตัวนั้น login ด้วย Google และ Creasy ไม่ได้ เพราะลงทะเบียนไว้แค่ 5173
+
 ## เปิดใช้ login
 
 ปุ่ม Google และ Creasy จะขึ้นเมื่อใส่ client ID และ secret ใน `.env` แล้วเปิด `bun run dev` ใหม่
@@ -36,7 +38,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 | Creasy | Developer Dashboard ของ creasy.club, แยกจากแอปเดิม | `http://localhost:5173/api/auth/callback/creasy` | `CREASY_CLIENT_ID`, `CREASY_CLIENT_SECRET` |
 
 - `SUPER_ADMIN_EMAIL`: คนที่ login ด้วยอีเมลนี้และยืนยันอีเมลแล้วจะเป็น super admin ใช้ได้เฉพาะตอนที่ยังไม่มี super admin
-- Passkey เพิ่มได้ที่ `/account` หลัง login ด้วยวิธีอื่นแล้ว และผูกกับโดเมน ถ้าเปลี่ยนโดเมนต้องเพิ่มใหม่
+- Passkey เพิ่มได้ที่ `/account/sign-in` หลัง login ด้วยวิธีอื่นแล้ว และผูกกับโดเมน ถ้าเปลี่ยนโดเมนต้องเพิ่มใหม่
 - ก่อน login ต้องติ๊กรับทราบนโยบายความเป็นส่วนตัวและข้อกำหนด ระบบจำไว้ในเครื่องนั้น 1 ปี ด้วยคุกกี้ `accepted_terms`
 - ถ้าเปิดจากในแอป เช่น Facebook หรือ LINE หน้า login จะให้เปิดในเบราว์เซอร์แทน รายชื่อแอปอยู่ใน `src/lib/in-app-browser.ts`
 - หน้าที่ต้อง login ให้เรียก `requireUser(event)` ใน `load` แล้วจะพากลับหน้านั้นเอง
@@ -52,6 +54,9 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/lib/server/albums.ts`: ดึงและค้นหาอัลบั้มสำหรับหน้ารวม ซึ่งมีเฉพาะอัลบั้มที่ publish
 - `src/lib/server/album.ts`: อัลบั้มเดียว ช่วงงาน และรูปในอัลบั้ม
 - `src/lib/server/storage/`: ที่เก็บต้นฉบับ ตอนนี้มีแค่ตัวอย่างกับที่เก็บจำลอง ซึ่งใช้ได้เฉพาะบน localhost ที่เก็บจริงให้เพิ่มที่นี่
+- `src/routes/account/[[section]]/`: หน้าบัญชี หัวข้อในเมนูอยู่ใน `src/lib/components/account/sections.ts`
+- `src/lib/username.ts`: กฎชื่อผู้ใช้ และชื่อที่สงวนไว้
+- `src/lib/server/public-files.ts`: ไฟล์ใน R2 ที่ใครก็เปิดได้ที่ `/files/...` มีเฉพาะที่อยู่ใต้ `public/` ตอนนี้คือรูปโปรไฟล์
 - `src/routes/album/[album]/`: หน้าอัลบั้ม ส่วนประกอบอยู่ใน `src/lib/components/album/`
 - `samples/`: อัลบั้มและภาพวาดตัวอย่างสำหรับรันในเครื่องเท่านั้น ไม่อยู่ใน build รูปใน `samples/pictures` วาดครั้งแรกครั้งเดียว ราว 60 MB และไม่เข้า git
 - `src/lib/components/logo.svelte`: โลโก้บนหน้าเว็บ ส่วน `brand/` เป็นไฟล์โลโก้สำหรับใช้นอกเว็บ
