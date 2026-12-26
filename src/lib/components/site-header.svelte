@@ -10,7 +10,8 @@
 	/**
 	 * `search`: a search box for the bar, for as long as the one on the page is out of sight. The page
 	 * then has its own row below the bar, which draws the line under both.
-	 * `row`: the page has such a row without a search box.
+	 * `row`: such a row is below the bar now, without a search box. It takes the bar's place while
+	 * the bar is away.
 	 */
 	type Props = { user: { name: string } | null; search?: Snippet; row?: boolean };
 	let { user, search, row = false }: Props = $props();
@@ -26,7 +27,7 @@
 		class={[
 			'pointer-events-auto relative flex h-full items-center gap-3 transition-[translate] duration-200 ease-out full-width-background motion-reduce:transition-none',
 			topBar.scrolled && !search && !row && 'full-width-line',
-			topBar.away && '-translate-y-27 motion-reduce:translate-y-0'
+			topBar.away && [search ? '-translate-y-27' : '-translate-y-15', 'motion-reduce:translate-y-0']
 		]}
 	>
 		<a

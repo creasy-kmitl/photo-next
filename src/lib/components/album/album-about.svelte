@@ -18,8 +18,7 @@
 		tags: Named[];
 	};
 
-	/** `stacked`: the logo is above the name, for a narrow column. */
-	let { album, stacked = false }: { album: Album; stacked?: boolean } = $props();
+	let { album }: { album: Album } = $props();
 
 	const locale = getLocale() === 'th' ? 'th-TH' : 'en-GB';
 	const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
@@ -32,7 +31,7 @@
 </script>
 
 <div class="flex flex-col gap-4">
-	<div class={['flex gap-4', stacked ? 'flex-col' : 'items-center']}>
+	<div class="flex items-center gap-4">
 		{#if album.logoUrl}
 			<!-- Always white behind it, as on the album's card. -->
 			<img

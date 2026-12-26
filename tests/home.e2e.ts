@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // The preview server starts with the sample albums in samples/albums.ts.
-const cards = (page: Page) => page.getByRole('main').locator('a[href^="/album/"]');
+const cards = (page: Page) => page.getByRole('main').locator('a[href*="/album/"]');
 const pages = (page: Page) => page.getByRole('navigation', { name: 'หน้า', exact: true });
 const search = (page: Page) => page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
 

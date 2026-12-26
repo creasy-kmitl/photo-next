@@ -39,8 +39,6 @@ export const load: PageServerLoad = async ({ fetch, params, url }) => {
 		opened:
 			opened?.data && place >= 0
 				? { page: opened.data, index: (opened.data.page - 1) * photosPerPage + place }
-				: null,
-		// Only while the three looks are compared.
-		look: read('look') ?? '1'
+				: null
 	};
 };

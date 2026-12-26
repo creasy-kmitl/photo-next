@@ -35,7 +35,7 @@ Use the same words on the page, in code and in the database:
 - When one rounded box sits inside another, the inner radius is the outer radius less the gap, and the gap is the same on each side. The logo in `album-card.svelte` is the example.
 - Things in a row have the same size and their edges line up, however long their text is.
 - Album cards are in one column on phones.
-- The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. Its rows are 36px high with 12px around them. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
+- The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Long lists have numbered pages, with `pagination.svelte`. Do not use "show more" or endless scrolling.
 - Before adding a button, check that nothing on the page already does the same. The 404 page has no "back to home", because the logo in the header leads there.
 - Keep text short. Leave out explanations that people can do without.
@@ -77,6 +77,10 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Open in browser | `external-link`     |
 | Sort            | `arrow-up-down`     |
 | Choose a year   | `calendar-days`     |
+| Download        | `download`          |
+| Details         | `info`              |
+| Choose photos   | `list-checks`       |
+| Open a map      | `map-pin`           |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

@@ -7,26 +7,20 @@ test('shows Thai first', async ({ page }) => {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('อัลบั้ม');
 });
 
-test('loads both fonts', async ({ page }) => {
-	await page.goto('/return-check/a');
+// The font for long text is not here: no page has one yet.
+test('loads the Thai font', async ({ page }) => {
+	await page.goto('/album/color-sports-2026');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveCSS(
 		'font-family',
 		/^"IBM Plex Sans Thai",/
 	);
-	await expect(page.getByText('ใช้แทนหน้าอัลบั้มชั่วคราว')).toHaveCSS(
-		'font-family',
-		/^"IBM Plex Sans Thai Looped",/
-	);
-
 	const loaded = await page.evaluate(async () => {
 		await document.fonts.ready;
 		return [...document.fonts]
 			.filter((font) => font.status === 'loaded')
-			.map((font) => font.family);
+			.map((font) => font.family.replaceAll('"', ''));
 	});
-	expect(loaded.map((family) => family.replaceAll('"', ''))).toEqual(
-		expect.arrayContaining(['IBM Plex Sans Thai', 'IBM Plex Sans Thai Looped'])
-	);
+	expect(loaded).toContain('IBM Plex Sans Thai');
 });
 
 test('reaches D1 and R2', async ({ request }) => {

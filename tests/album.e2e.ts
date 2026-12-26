@@ -1,0 +1,200 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The preview server starts with the sample albums in samples/albums.ts.
+const album = '/album/color-sports-2026';
+const tiles = (page: Page) => page.locator('main [data-photo]');
+const sections = (page: Page) => page.getByRole('navigation', { name: 'ช่วงงาน' });
+const viewer = (page: Page) => page.getByRole('dialog');
+
+test('opens from the home page, with its details and photos', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('link', { name: 'กีฬาสีสัมพันธ์ 2569' }).click();
+	await expect(page).toHaveURL(album);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('กีฬาสีสัมพันธ์ 2569');
+	await expect(page.getByText('1,204 รูป')).toBeVisible();
+	await expect(tiles(page)).toHaveCount(60);
+	await expect
+		.poll(() =>
+			tiles(page)
+				.first()
+				.locator('img')
+				.evaluate((image: HTMLImageElement) => image.naturalWidth)
+		)
+		.toBeGreaterThan(0);
+});
+
+test('loads more photos on the way down', async ({ page }) => {
+	await page.goto(album);
+	await expect(tiles(page)).toHaveCount(60);
+	await tiles(page).last().scrollIntoViewIfNeeded();
+	await expect.poll(() => tiles(page).count()).toBeGreaterThan(60);
+});
+
+test('shows one section, from its first photo', async ({ page }) => {
+	await page.goto(album);
+	const first = await tiles(page).first().getAttribute('data-photo');
+	await page.mouse.move(200, 400);
+	await page.mouse.wheel(0, 1500);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+	await sections(page).getByRole('link', { name: 'ฟุตบอล' }).click();
+	await expect(page).toHaveURL(`${album}?section=football`);
+	await expect(sections(page).getByRole('link', { name: 'ฟุตบอล' })).toHaveAttribute(
+		'aria-current',
+		'true'
+	);
+	await expect(tiles(page).first()).toBeInViewport();
+	expect(await tiles(page).first().getAttribute('data-photo')).not.toBe(first);
+});
+
+test('an ID leads to the address people know, and wrong parts are dropped', async ({ page }) => {
+	const response = await page.request.get('/api/v1/albums/color-sports-2026');
+	const { id } = (await response.json()) as { id: string };
+	await page.goto(`/album/${id}?section=football`);
+	await expect(page).toHaveURL(`${album}?section=football`);
+	await page.goto(`${album}?section=nothing&photo=nothing`);
+	await expect(page).toHaveURL(album);
+});
+
+test('a hidden album looks exactly like a missing one', async ({ page, request }) => {
+	const text = async (slug: string) => {
+		const response = await page.goto(`/album/${slug}`);
+		expect(response?.status()).toBe(404);
+		return page.locator('body').innerText();
+	};
+	expect(await text('valentine-market-2027')).toBe(await text('no-such-album'));
+
+	const answer = async (path: string) => {
+		const response = await request.get(`/api/v1/albums/${path}`);
+		return [response.status(), await response.text()];
+	};
+	expect(await answer('valentine-market-2027')).toEqual(await answer('no-such-album'));
+	expect(await answer('valentine-market-2027/photos')).toEqual(
+		await answer('no-such-album/photos')
+	);
+});
+
+test('an unlisted album opens from its link', async ({ page }) => {
+	await page.goto('/album/old-town-photo-walk');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Photo Walk ย่านเมืองเก่า');
+	await expect(tiles(page)).toHaveCount(60);
+});
+
+test('an album without photos says so', async ({ page }) => {
+	await page.goto('/album/new-year-party-2027');
+	await expect(page.getByText('ยังไม่มีรูปในอัลบั้มนี้')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'เลือกรูป' })).toHaveCount(0);
+});
+
+test('shows a photo in full screen, with the keyboard and the back button', async ({ page }) => {
+	await page.goto(album);
+	await tiles(page).nth(2).click();
+	await expect(viewer(page).getByText('3 จาก 1204')).toBeVisible();
+	await expect(page).toHaveURL(/\?photo=/);
+	const third = page.url();
+
+	await page.keyboard.press('ArrowRight');
+	await expect(viewer(page).getByText('4 จาก 1204')).toBeVisible();
+	await expect(page).not.toHaveURL(third);
+	await page.keyboard.press('ArrowLeft');
+	await expect(page).toHaveURL(third);
+	await viewer(page).getByRole('button', { name: 'รายละเอียด' }).click();
+	await expect(viewer(page).getByText('กล้อง')).toBeVisible();
+
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toBeHidden();
+	await expect(page).toHaveURL(album);
+	await expect(tiles(page).nth(2)).toBeFocused();
+
+	await tiles(page).nth(2).click();
+	await expect(viewer(page)).toBeVisible();
+	await page.goBack();
+	await expect(viewer(page)).toBeHidden();
+	await expect(page).toHaveURL(album);
+});
+
+test('a link to one photo opens it, and closing it leads to its place', async ({ page }) => {
+	const response = await page.request.get(
+		'/api/v1/albums/color-sports-2026/photos?page=3&limit=60'
+	);
+	const { photos } = (await response.json()) as { photos: { id: string }[] };
+	const { id } = photos[4];
+	await page.goto(`${album}?photo=${id}`);
+	await expect(viewer(page).getByText('125 จาก 1204')).toBeVisible();
+	await viewer(page).getByRole('button', { name: 'ปิด' }).click();
+	await expect(page).toHaveURL(album);
+	await expect(page.locator(`[data-photo="${id}"]`)).toBeInViewport();
+});
+
+test('downloads one photo, or the chosen ones', async ({ page }) => {
+	await page.goto(album);
+	await tiles(page).first().click();
+	const one = page.waitForEvent('download');
+	await viewer(page).getByRole('link', { name: 'ดาวน์โหลด' }).click();
+	expect((await one).suggestedFilename()).toMatch(/\.jpe?g$/i);
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toBeHidden();
+
+	const names: string[] = [];
+	page.on('download', (download) => names.push(download.suggestedFilename()));
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
+	await page.getByRole('checkbox', { name: 'รูปที่ 2', exact: true }).click();
+	await expect(page.getByText('เลือกแล้ว 2 รูป')).toBeVisible();
+	await page.getByRole('button', { name: 'ดาวน์โหลด' }).click();
+	await expect.poll(() => new Set(names).size).toBe(2);
+});
+
+for (const width of [1280, 390]) {
+	test(`the sections stay in place, then follow the bar at the top, ${width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(album);
+		// Compares the row with its own place on the page and with the bar, in every frame.
+		await page.evaluate(() => {
+			const row = document.querySelector('main [data-top-bar]')!;
+			const bar = document.querySelector('header [data-top-bar]')!;
+			const top = () => row.getBoundingClientRect().top;
+			const below = () => row.nextElementSibling!.getBoundingClientRect().top;
+			const height = below() - top();
+			const seen = { early: 0, gaps: 0, atTop: 0, belowBar: 0 };
+			Object.assign(window, { seen });
+			const look = () => {
+				const own = below() - height;
+				const barEnd = Math.max(0, bar.getBoundingClientRect().bottom);
+				if (top() < own - 1) seen.early++;
+				if (top() > own + 1) {
+					if (top() > barEnd + 1) seen.gaps++;
+					if (top() === 0) seen.atTop++;
+					if (barEnd === 60) seen.belowBar++;
+				}
+				requestAnimationFrame(look);
+			};
+			look();
+		});
+		await page.mouse.move(200, 500);
+		// Slowly down past the start of the photos, with turns on the way, then back up.
+		for (const [times, distance] of [
+			[14, 15],
+			[4, -15],
+			[10, 20],
+			[5, -20],
+			[12, 40],
+			[5, -40],
+			[8, 40],
+			[30, -40]
+		]) {
+			for (let i = 0; i < times; i++) {
+				await page.mouse.wheel(0, distance);
+				await page.waitForTimeout(20);
+			}
+			await page.waitForTimeout(250);
+		}
+		const seen = await page.evaluate(
+			() => (window as unknown as { seen: Record<string, number> }).seen
+		);
+		expect(seen).toMatchObject({ early: 0, gaps: 0 });
+		expect(seen.atTop).toBeGreaterThan(0);
+		expect(seen.belowBar).toBeGreaterThan(0);
+	});
+}

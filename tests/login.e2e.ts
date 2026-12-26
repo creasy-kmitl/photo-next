@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const albumA = '/return-check/a?section=stage';
+const albumA = '/album/color-sports-2026?section=football';
 
 async function openLoginFromAlbumA(page: Page) {
 	await page.goto(albumA);
-	await page.getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
+	await page.getByRole('banner').getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
 	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
 }
 
@@ -166,7 +166,7 @@ test.describe('inside the Facebook app', () => {
 		await expect(page.getByRole('button', { name: 'ใช้บัญชี Google' })).toHaveCount(0);
 		await expect(page.getByRole('link', { name: 'เปิดในเบราว์เซอร์' })).toHaveAttribute(
 			'href',
-			/^intent:\/\/localhost:4173\/login\?returnTo=%2Freturn-check%2Fa%3Fsection%3Dstage#Intent;scheme=http;/
+			/^intent:\/\/localhost:4173\/login\?returnTo=%2Falbum%2Fcolor-sports-2026%3Fsection%3Dfootball#Intent;scheme=http;/
 		);
 	});
 });
