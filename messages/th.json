@@ -89,8 +89,8 @@
 	"photos_layout_grid": "Grid",
 	"photos_layout_masonry": "Masonry",
 	"photos_select": "เลือกรูป",
+	"photos_selecting": "กำลังเลือก {count}",
 	"photos_selected": "เลือกแล้ว {count} รูป",
 	"photos_downloading": "กำลังดาวน์โหลด {done} จาก {count}",
-	"photos_cancel": "ยกเลิก",
 	"photos_failed": "โหลดรูปเพิ่มไม่ได้"
 }

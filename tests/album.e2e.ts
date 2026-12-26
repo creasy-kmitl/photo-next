@@ -11,7 +11,7 @@ test('opens from the home page, with its details and photos', async ({ page }) =
 	await page.getByRole('link', { name: 'กีฬาสีสัมพันธ์ 2569' }).click();
 	await expect(page).toHaveURL(album);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('กีฬาสีสัมพันธ์ 2569');
-	await expect(page.getByText('1,204 รูป')).toBeVisible();
+	await expect(page.getByText('5 ธันวาคม 2569· 1,204 รูป')).toBeVisible();
 	await expect(tiles(page)).toHaveCount(60);
 	await expect
 		.poll(() =>
@@ -46,8 +46,14 @@ test('shows one section, from its first photo', async ({ page }) => {
 	expect(await tiles(page).first().getAttribute('data-photo')).not.toBe(first);
 });
 
-test('shows a small picture in the button of every section', async ({ page }) => {
+test('shows a small picture and the number of photos in the button of every section', async ({
+	page
+}) => {
 	await page.goto('/album/winter-market-2026');
+	await expect(sections(page).getByRole('link').first()).toContainText('412 รูป');
+	for (const link of await sections(page).getByRole('link').all()) {
+		await expect(link).toContainText(/\d รูป/);
+	}
 	const pictures = sections(page).getByRole('link').locator('img');
 	await expect(sections(page).getByRole('link')).toHaveCount(5);
 	await expect(pictures).toHaveCount(5);
@@ -59,7 +65,7 @@ test('shows a small picture in the button of every section', async ({ page }) =>
 	const sizes = await sections(page)
 		.getByRole('link')
 		.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
-	expect(new Set(sizes)).toEqual(new Set([36]));
+	expect(new Set(sizes)).toEqual(new Set([44]));
 });
 
 test('an ID leads to the address people know, and wrong parts are dropped', async ({ page }) => {
@@ -155,9 +161,29 @@ test('downloads one photo, or the chosen ones', async ({ page }) => {
 	await page.getByRole('button', { name: 'เลือกรูป' }).click();
 	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
 	await page.getByRole('checkbox', { name: 'รูปที่ 2', exact: true }).click();
-	await expect(page.getByText('เลือกแล้ว 2 รูป')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'กำลังเลือก 2' })).toBeVisible();
 	await page.getByRole('button', { name: 'ดาวน์โหลด' }).click();
 	await expect.poll(() => new Set(names).size).toBe(2);
+});
+
+test('the button to choose photos stays, counts them, and stops choosing', async ({ page }) => {
+	await page.goto(album);
+	const start = page.getByRole('button', { name: 'เลือกรูป' });
+	const choosing = page.getByRole('button', { name: 'กำลังเลือก' });
+	const download = page.getByRole('button', { name: 'ดาวน์โหลด' });
+	await start.click();
+	await expect(choosing).toHaveText('กำลังเลือก 0');
+	await expect(choosing).toHaveAttribute('aria-pressed', 'true');
+	await expect(download).toBeHidden();
+	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
+	await page.getByRole('checkbox', { name: 'รูปที่ 3', exact: true }).click();
+	await expect(choosing).toHaveText('กำลังเลือก 2');
+	await expect(download).toBeVisible();
+
+	await choosing.click();
+	await expect(start).toHaveAttribute('aria-pressed', 'false');
+	await expect(download).toBeHidden();
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
 });
 
 const layoutMenu = (page: Page) => page.getByRole('button', { name: 'รูปแบบการแสดงรูป' });
@@ -271,7 +297,7 @@ test('another layout keeps the place, the section and the chosen photos', async 
 	await page.waitForTimeout(400);
 	const firstInView = () =>
 		tiles(page).evaluateAll((all) => {
-			const tile = all.find((photo) => photo.getBoundingClientRect().top >= 108)!;
+			const tile = all.find((photo) => photo.getBoundingClientRect().top >= 116)!;
 			return { id: tile.getAttribute('data-photo'), top: tile.getBoundingClientRect().top };
 		});
 	const barEnd = () =>
@@ -288,7 +314,7 @@ test('another layout keeps the place, the section and the chosen photos', async 
 		expect(await barEnd()).toBe(bar);
 	}
 	await expect(page).toHaveURL(`${album}?section=football`);
-	await expect(page.getByText('เลือกแล้ว 1 รูป')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'กำลังเลือก 1' })).toBeVisible();
 });
 
 for (const width of [1280, 390]) {

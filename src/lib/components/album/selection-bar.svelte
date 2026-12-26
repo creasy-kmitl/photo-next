@@ -1,38 +1,35 @@
 <script lang="ts">
 	import DownloadIcon from '@lucide/svelte/icons/download';
-	import XIcon from '@lucide/svelte/icons/x';
 	import type { SvelteSet } from 'svelte/reactivity';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { downloadPhotos } from '#lib/download-photos.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	let { selection, onclose }: { selection: SvelteSet<string>; onclose: () => void } = $props();
+	/** `ondone`: every chosen photo has been sent to the browser. */
+	type Props = { selection: SvelteSet<string>; downloading: boolean; ondone: () => void };
+	let { selection, downloading = $bindable(), ondone }: Props = $props();
 
-	let done = $state<number>();
+	let started = $state(0);
 
 	async function download() {
-		done = 0;
-		await downloadPhotos([...selection], (count) => (done = count));
-		onclose();
+		downloading = true;
+		await downloadPhotos([...selection], (count) => (started = count));
+		downloading = false;
+		ondone();
 	}
 </script>
 
-<div
-	class="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-3xl border bg-popover p-3 shadow-lg"
->
-	<p class="min-w-0 flex-1 pl-2 text-sm" role="status">
-		{done === undefined
-			? m.photos_selected({ count: selection.size })
-			: m.photos_downloading({ done, count: selection.size })}
-	</p>
-	<div class="grid auto-cols-fr grid-flow-col gap-3">
-		<Button variant="outline" onclick={onclose} disabled={done !== undefined}>
-			<XIcon data-icon="inline-start" />
-			{m.photos_cancel()}
-		</Button>
-		<Button onclick={download} disabled={!selection.size || done !== undefined}>
+<!-- The button above the photos shows the number. This is for people who cannot see it change. -->
+<p class="sr-only" role="status">{m.photos_selected({ count: selection.size })}</p>
+{#if selection.size}
+	<div
+		class="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3"
+	>
+		<Button size="lg" class="h-11 shadow-lg" onclick={download} disabled={downloading}>
 			<DownloadIcon data-icon="inline-start" />
-			{m.photo_download()}
+			{downloading
+				? m.photos_downloading({ done: started, count: selection.size })
+				: m.photo_download()}
 		</Button>
 	</div>
-</div>
+{/if}

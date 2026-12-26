@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
+	import XIcon from '@lucide/svelte/icons/x';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { AlbumPhotos, type AlbumPhoto } from '#lib/album-photos.svelte.js';
@@ -19,6 +20,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { photoLayoutCookie, type PhotoLayout } from '#lib/photo-layout.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
@@ -27,6 +29,7 @@
 
 	const album = $derived(data.album);
 	const name = $derived(localized(album.name, album.nameEn));
+	const number = new Intl.NumberFormat(getLocale() === 'th' ? 'th-TH' : 'en-GB');
 
 	const photos = $derived(
 		new AlbumPhotos(
@@ -73,7 +76,7 @@
 		const tile = id && document.querySelector<HTMLElement>(`[data-photo="${CSS.escape(id)}"]`);
 		if (!tile) return;
 		const { top, bottom } = tile.getBoundingClientRect();
-		if (top < 120 || bottom > innerHeight) tile.scrollIntoView({ block: 'center' });
+		if (top < 128 || bottom > innerHeight) tile.scrollIntoView({ block: 'center' });
 		tile.focus({ preventScroll: true });
 	}
 
@@ -94,7 +97,7 @@
 		// For a year. The server reads it for the next page.
 		document.cookie = `${photoLayoutCookie}=${next}; path=/; max-age=31536000; samesite=lax`;
 		// Further down the page, the first photo in full view stays where it is.
-		const from = rowAtTop ? 108 : Infinity;
+		const from = rowAtTop ? 116 : Infinity;
 		const tile = [...(results?.querySelectorAll('[data-photo]') ?? [])].find(
 			(photo) => photo.getBoundingClientRect().top >= from
 		);
@@ -107,13 +110,14 @@
 	}
 
 	let selection = $state<SvelteSet<string>>();
+	let downloading = $state(false);
 	let results = $state<HTMLElement>();
 	afterNavigate(({ shallow, type, from, to }) => {
 		if (shallow) return;
 		selection = undefined;
 		if (type !== 'link' || from?.route.id !== to?.route.id || !results) return;
 		// Another section starts at its first photo, right below the bar.
-		const top = results.getBoundingClientRect().top - 120;
+		const top = results.getBoundingClientRect().top - 128;
 		if (top < 0) scrollBy({ top, behavior: 'instant' });
 	});
 </script>
@@ -124,22 +128,31 @@
 	<title>{name} · CreasyPhoto NEXT</title>
 </svelte:head>
 
-{#snippet sectionLink(slug: string, text: string, picture: string | null | undefined)}
+{#snippet sectionLink(slug: string, text: string, photos: number, picture: string | null)}
 	<Button
 		href={address({ section: slug })}
 		variant="outline"
 		class={[
-			'bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
+			'h-11 rounded-md bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
 			picture && 'pl-1'
 		]}
 		aria-current={slug === data.section ? 'true' : undefined}
 		data-sveltekit-reset={false}
 	>
 		{#if picture}
-			<!-- 4px from the edge of the button on all sides. -->
-			<img src={picture} alt="" class="size-6.5 rounded-full bg-muted object-cover" />
+			<!-- With the border, 5px from the edge of the button. Its corner follows the button's. -->
+			<img
+				src={picture}
+				alt=""
+				class="size-8.5 rounded-[calc(var(--radius-md)-5px)] bg-muted object-cover"
+			/>
 		{/if}
-		{text}
+		<span class="flex flex-col items-start pt-0.5">
+			<span class="leading-4.5">{text}</span>
+			<span class="text-xs leading-4 font-normal opacity-70">
+				{m.album_photos({ count: photos, text: number.format(photos) })}
+			</span>
+		</span>
 	</Button>
 {/snippet}
 
@@ -165,25 +178,37 @@
 					class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
 				>
 					{#if album.sections.length}
-						{@render sectionLink('', m.albums_all(), album.coverUrl ?? album.sections[0].thumbUrl)}
+						{@render sectionLink(
+							'',
+							m.albums_all(),
+							album.photos,
+							album.coverUrl ?? album.sections[0].thumbUrl
+						)}
 						{#each album.sections as section (section.slug)}
 							{@render sectionLink(
 								section.slug,
 								localized(section.name, section.nameEn),
+								section.photos,
 								section.thumbUrl
 							)}
 						{/each}
 					{/if}
 				</nav>
 				<LayoutMenu {layout} onselect={changeLayout} />
-				<!-- Keeps its place while people choose, so that the sections do not move. -->
 				<Button
 					variant="outline"
-					class={['bg-transparent', selection && 'invisible']}
-					onclick={() => (selection = new SvelteSet())}
+					class="h-11 rounded-md bg-transparent tabular-nums aria-pressed:bg-foreground aria-pressed:text-background"
+					aria-pressed={Boolean(selection)}
+					disabled={downloading}
+					onclick={() => (selection = selection ? undefined : new SvelteSet())}
 				>
-					<ListChecksIcon data-icon="inline-start" />
-					{m.photos_select()}
+					{#if selection}
+						<XIcon data-icon="inline-start" />
+						{m.photos_selecting({ count: selection.size })}
+					{:else}
+						<ListChecksIcon data-icon="inline-start" />
+						{m.photos_select()}
+					{/if}
 				</Button>
 			</div>
 			<div bind:this={results}>
@@ -212,5 +237,5 @@
 	<PhotoViewer {photos} start={open.index} href={photoAddress} onshow={follow} onclose={close} />
 {/if}
 {#if selection}
-	<SelectionBar {selection} onclose={() => (selection = undefined)} />
+	<SelectionBar {selection} bind:downloading ondone={() => (selection = undefined)} />
 {/if}

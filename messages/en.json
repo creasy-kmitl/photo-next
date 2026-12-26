@@ -98,8 +98,8 @@
 	"photos_layout_grid": "Grid",
 	"photos_layout_masonry": "Masonry",
 	"photos_select": "Select",
+	"photos_selecting": "Selecting {count}",
 	"photos_selected": "{count} selected",
 	"photos_downloading": "Downloading {done} of {count}",
-	"photos_cancel": "Cancel",
 	"photos_failed": "More photos could not be loaded"
 }
