@@ -20,7 +20,7 @@
 		photos: AlbumPhotos;
 		/** The photo to start with. */
 		start: number;
-		/** The name of the album, for the app that a photo is shared to. */
+		/** The name of the album, at the top and for the app that a photo is shared to. */
 		album: string;
 		/** The address of a photo, for the link to share. */
 		href: (photo: AlbumPhoto) => string;
@@ -133,11 +133,15 @@
 		style={down ? `opacity: ${1 - Math.min(down / 400, 0.6)}` : undefined}
 	>
 		<div class="flex h-15 shrink-0 items-center justify-between px-3">
-			<Dialog.Title class="px-1 text-sm font-normal tabular-nums">
-				{m.photo_position({ number: index + 1, total: photos.total })}
-			</Dialog.Title>
+			<!-- The name gives way to the buttons, and the number is never cut. -->
+			<div class="flex min-w-0 flex-col px-1">
+				<Dialog.Title class="truncate text-sm leading-6" title={album}>{album}</Dialog.Title>
+				<Dialog.Description class="text-xs whitespace-nowrap tabular-nums">
+					{m.photo_position({ number: index + 1, total: photos.total })}
+				</Dialog.Description>
+			</div>
 			<!-- On phones only the icons show, to fit in one row. -->
-			<div class="flex items-center gap-1">
+			<div class="flex shrink-0 items-center gap-1">
 				<FavoriteButton
 					favorite={Boolean(photo && favorites.has(photo))}
 					disabled={!photo}

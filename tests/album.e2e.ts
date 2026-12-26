@@ -709,3 +709,34 @@ for (const width of [1280, 390]) {
 		await expect(page).toHaveURL(album);
 	});
 }
+
+test('full screen shows the name of the album, cut when it is too long', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto(album);
+	const name = await page.getByRole('heading', { level: 1 }).innerText();
+	await tiles(page).nth(2).click();
+	const title = viewer(page).getByRole('heading', { name });
+	const number = viewer(page).getByText('3 จาก 1204');
+	await expect(title).toBeVisible();
+	const before = (await number.boundingBox())!;
+
+	// No sample album has a name this long.
+	const cut = await viewer(page)
+		.getByRole('heading')
+		.evaluate((element) => {
+			element.textContent = 'พิธีมอบรางวัลที่ปู่ผู้ใหญ่ชื่นชม '.repeat(5);
+			const { textOverflow } = getComputedStyle(element);
+			// Thai marks above and below the letters need their room too.
+			const whole = element.scrollHeight <= element.clientHeight;
+			return { textOverflow, long: element.scrollWidth > element.clientWidth, whole };
+		});
+	expect(cut).toEqual({ textOverflow: 'ellipsis', long: true, whole: true });
+	const { x, y } = (await number.boundingBox())!;
+	expect({ x, y }).toEqual({ x: before.x, y: before.y });
+	expect(await number.evaluate((text) => text.scrollWidth <= text.clientWidth)).toBe(true);
+	const heading = (await viewer(page).getByRole('heading').boundingBox())!;
+	const heart = (await viewer(page).getByRole('button', { name: 'ถูกใจ' }).boundingBox())!;
+	expect(heading.x + heading.width).toBeLessThanOrEqual(heart.x);
+	const close = (await viewer(page).getByRole('button', { name: 'ปิด' }).boundingBox())!;
+	expect(close.x + close.width).toBeLessThanOrEqual(360);
+});
