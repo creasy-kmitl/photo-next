@@ -2,7 +2,7 @@
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
 	import unplugged from '#lib/assets/unplugged.svg';
@@ -50,16 +50,31 @@
 	}
 
 	// A link already carries what is in the box, so it replaces a search that is about to start.
-	beforeNavigate(({ type }) => {
-		if (type !== 'goto') stopWaiting();
-	});
+	// This runs at the click, because SvelteKit starts to change the page only a moment later.
+	let queryAtClick: string | undefined;
+	function followLink(event: MouseEvent) {
+		if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+		if (!(event.target instanceof Element && event.target.closest('a[href]'))) return;
+		stopWaiting();
+		queryAtClick = query;
+	}
 
 	// While someone types, the box is ahead of the page. After any other navigation, follow the page.
 	afterNavigate(({ type }) => {
-		if (type === 'goto' || timer !== undefined) return;
+		if (type === 'goto') return;
+		const typedSince = type === 'link' && queryAtClick !== undefined && query !== queryAtClick;
+		queryAtClick = undefined;
+		if (typedSince) {
+			// Search for it on the new page, unless that is about to happen.
+			if (timer === undefined) show();
+			return;
+		}
+		stopWaiting();
 		query = data.q;
 	});
 </script>
+
+<svelte:window onclickcapture={followLink} />
 
 <svelte:head>
 	<title>CreasyPhoto NEXT</title>

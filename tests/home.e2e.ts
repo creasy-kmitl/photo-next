@@ -94,6 +94,34 @@ test('keeps every choice made while the page is still loading', async ({ page })
 	await expect(search(page)).toHaveValue('music');
 });
 
+test('keeps what is typed right after a click, before the page starts to change', async ({
+	page
+}) => {
+	await page.goto('/');
+	const type = (text: string) =>
+		search(page).evaluate((box: HTMLInputElement, value) => {
+			// In one go, because SvelteKit waits a moment between a click and the change of page.
+			document.querySelector<HTMLAnchorElement>('nav a[href*="category=concert"]')!.click();
+			box.value = value;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+		}, text);
+
+	await type('music');
+	await expect(page).toHaveURL('/?q=music&category=concert');
+	await expect(search(page)).toHaveValue('music');
+
+	// A search that was about to start does not come back after a link that clears it.
+	await search(page).evaluate((box: HTMLInputElement) => {
+		box.value = 'sport';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		document.querySelector<HTMLAnchorElement>('header a[href="/"]')!.click();
+	});
+	await expect(page).toHaveURL('/');
+	await page.waitForTimeout(400);
+	await expect(page).toHaveURL('/');
+	await expect(search(page)).toHaveValue('');
+});
+
 test('goes to the last page when the address is past it', async ({ page }) => {
 	await page.goto('/?sort=oldest&page=99');
 	await expect(page).toHaveURL('/?sort=oldest&page=2');
