@@ -144,7 +144,12 @@ test('serves each version, our internal routes and the login routes as documents
 		return (await response.json<{ paths: Record<string, Record<string, Operation>> }>()).paths;
 	};
 
-	expect(Object.keys(await read('/api/openapi/internal.json'))).toEqual(['/api/internal/health']);
+	expect(Object.keys(await read('/api/openapi/internal.json'))).toEqual([
+		'/api/internal/health',
+		'/api/internal/profile/username',
+		'/api/internal/profile',
+		'/api/internal/profile/picture'
+	]);
 	expect(Object.keys(await read('/api/openapi/v1.json'))).toEqual([
 		'/api/v1/albums',
 		'/api/v1/album-years',

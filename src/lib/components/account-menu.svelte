@@ -45,7 +45,7 @@
 			</div>
 		</div>
 		<DropdownMenu.Separator />
-		<DropdownMenu.Item onSelect={() => goto(resolve('/account'))}>
+		<DropdownMenu.Item onSelect={() => goto(resolve('/account/[[section]]', {}))}>
 			<UserRoundIcon />
 			{m.account_title()}
 		</DropdownMenu.Item>

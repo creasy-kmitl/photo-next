@@ -22,7 +22,7 @@
 			<nav aria-label={m.footer_links()} class="flex flex-wrap gap-x-6 gap-y-3">
 				<a href={resolve('/')} class={link}>{m.albums_title()}</a>
 				{#if user}
-					<a href={resolve('/account')} class={link}>{m.account_title()}</a>
+					<a href={resolve('/account/[[section]]', {})} class={link}>{m.account_title()}</a>
 				{:else}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- loginPath() starts at the root -->
 					<a href={loginPath(page.url)} class={link}>{m.login_title()}</a>

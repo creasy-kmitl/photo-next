@@ -36,7 +36,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 | Creasy | Developer Dashboard ของ creasy.club, แยกจากแอปเดิม | `http://localhost:5173/api/auth/callback/creasy` | `CREASY_CLIENT_ID`, `CREASY_CLIENT_SECRET` |
 
 - `SUPER_ADMIN_EMAIL`: คนที่ login ด้วยอีเมลนี้และยืนยันอีเมลแล้วจะเป็น super admin ใช้ได้เฉพาะตอนที่ยังไม่มี super admin
-- Passkey เพิ่มได้ที่ `/account` หลัง login ด้วยวิธีอื่นแล้ว และผูกกับโดเมน ถ้าเปลี่ยนโดเมนต้องเพิ่มใหม่
+- Passkey เพิ่มได้ที่ `/account/sign-in` หลัง login ด้วยวิธีอื่นแล้ว และผูกกับโดเมน ถ้าเปลี่ยนโดเมนต้องเพิ่มใหม่
 - ก่อน login ต้องติ๊กรับทราบนโยบายความเป็นส่วนตัวและข้อกำหนด ระบบจำไว้ในเครื่องนั้น 1 ปี ด้วยคุกกี้ `accepted_terms`
 - ถ้าเปิดจากในแอป เช่น Facebook หรือ LINE หน้า login จะให้เปิดในเบราว์เซอร์แทน รายชื่อแอปอยู่ใน `src/lib/in-app-browser.ts`
 - หน้าที่ต้อง login ให้เรียก `requireUser(event)` ใน `load` แล้วจะพากลับหน้านั้นเอง
@@ -52,6 +52,9 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/lib/server/albums.ts`: ดึงและค้นหาอัลบั้มสำหรับหน้ารวม ซึ่งมีเฉพาะอัลบั้มที่ publish
 - `src/lib/server/album.ts`: อัลบั้มเดียว ช่วงงาน และรูปในอัลบั้ม
 - `src/lib/server/storage/`: ที่เก็บไฟล์รูป ตอนนี้มีแค่ตัวอย่างในเครื่อง ที่เก็บจริงให้เพิ่มที่นี่
+- `src/routes/account/[[section]]/`: หน้าบัญชี หัวข้อในเมนูอยู่ใน `src/lib/components/account/sections.ts`
+- `src/lib/username.ts`: กฎชื่อผู้ใช้ และชื่อที่สงวนไว้
+- `src/lib/server/public-files.ts`: ไฟล์ใน R2 ที่ใครก็เปิดได้ที่ `/files/...` มีเฉพาะที่อยู่ใต้ `public/` ตอนนี้คือรูปโปรไฟล์
 - `src/routes/album/[album]/`: หน้าอัลบั้ม ส่วนประกอบอยู่ใน `src/lib/components/album/`
 - `samples/`: อัลบั้มและภาพวาดตัวอย่างสำหรับรันในเครื่องเท่านั้น ไม่อยู่ใน build รูปใน `samples/pictures` วาดครั้งแรกครั้งเดียว ราว 60 MB และไม่เข้า git
 - `src/lib/components/logo.svelte`: โลโก้บนหน้าเว็บ ส่วน `brand/` เป็นไฟล์โลโก้สำหรับใช้นอกเว็บ

@@ -82,6 +82,9 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Log in, log out | `log-in`, `log-out`               |
 | My account      | `user-round`                      |
 | Add, delete     | `plus`, `trash`                   |
+| Edit            | `pencil`                          |
+| Save, cancel    | `check`, `x`                      |
+| Upload a photo  | `image-up`                        |
 | Passkey         | `key-round`                       |
 | Copy            | `copy`                            |
 | Open in browser | `external-link`                   |
@@ -114,6 +117,8 @@ Two or more action buttons next to each other have the same width: put them in `
 ## Login and access
 
 - Someone who is not logged in still sees the buttons that need it. Pressing one opens a dialog that says so, with a picture and a login button, and a page that needs it can be an empty page like that. Do not send people straight to the login page.
+- The account page has a menu of sections at the side, which is a page of its own on phones. A new section goes in `account/sections.ts`, and only once it works. Each thing in a section is a row (`account-row.svelte`) that shows what it is now, and is changed and saved on its own.
+- What people chose in their profile stays when they log in again. Names, usernames and pictures change only through `/api/internal/profile`.
 - Login itself is its own page, not a dialog. Link to it with `loginPath(page.url)`, so that people come back to where they were. A page about the account itself, which has nothing to show without one, calls `requireUser(event)`.
 - Pass every return address through `safeReturnTo()`, so that it cannot lead to another website.
 - Nobody logs in, by any method, before ticking that they have read the privacy policy and the terms.

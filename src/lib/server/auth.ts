@@ -41,9 +41,13 @@ export function createAuth(env: Env, { creasy = false, event }: Options = {}) {
 			additionalFields: {
 				// `input: false` stops people from setting these on themselves.
 				role: { type: [...schema.roles], required: true, defaultValue: 'user', input: false },
-				suspendedAt: { type: 'date', required: false, input: false }
+				suspendedAt: { type: 'date', required: false, input: false },
+				username: { type: 'string', required: false, input: false }
 			}
 		},
+		// Names and pictures are changed through /api/internal/profile, which checks them. This one
+		// would take any address as a picture.
+		disabledPaths: ['/update-user'],
 		// Leave `session.cookieCache` off: role and suspension must come from D1 on every request.
 		account: {
 			encryptOAuthTokens: true

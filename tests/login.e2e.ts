@@ -6,6 +6,12 @@ const albumA = '/album/color-sports-2026?section=football';
 const accountButton = (page: Page, name = 'พลอย') =>
 	page.getByRole('banner').getByRole('button', { name: `บัญชีของฉัน ${name}` });
 
+async function logOut(page: Page, name: string) {
+	await accountButton(page, name).click();
+	await page.getByRole('menuitem', { name: 'ออกจากระบบ' }).click();
+	await expect(page.getByRole('banner').getByRole('link', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+}
+
 async function openLoginFromAlbumA(page: Page) {
 	await page.goto(albumA);
 	await page.getByRole('banner').getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
@@ -104,7 +110,7 @@ test('a page that needs login comes back after it', async ({ page }) => {
 	await logInWithCreasy(page, 'ploy');
 
 	await expect(page).toHaveURL('/account');
-	await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
+	await logOut(page, 'พลอย');
 	await page.goto('/account');
 	await expect(page).toHaveURL('/login?returnTo=%2Faccount');
 });
@@ -135,13 +141,12 @@ test('a passkey added on the account page logs in and returns to page A', async 
 		}
 	});
 
-	await page.goto('/login?returnTo=/account');
+	await page.goto('/login?returnTo=/account/sign-in');
 	await logInWithCreasy(page, 'unverified');
 	await expect(page.getByText('ยังไม่มีอีเมลที่ยืนยันแล้ว')).toBeVisible();
 	await page.getByRole('button', { name: 'เพิ่ม passkey' }).click();
 	await expect(page.getByText('เพิ่มเมื่อ')).toBeVisible();
-	await page.getByRole('button', { name: 'ออกจากระบบ' }).click();
-	await expect(page).toHaveURL('/');
+	await logOut(page, 'EasyDonate');
 
 	await openLoginFromAlbumA(page);
 	await page.getByRole('checkbox', { name: 'รับทราบ' }).check();
