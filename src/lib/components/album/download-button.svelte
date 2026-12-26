@@ -31,7 +31,7 @@
 		else onfail();
 		return Boolean(ids);
 	}
-	async function download() {
+	export async function download() {
 		if (selection.size > mostPhotosInZip) return void (severalFiles = true);
 		busy = true;
 		const saved = await save(selection.places);

@@ -13,6 +13,8 @@
 		/** People are choosing photos, so a press chooses this one and does not open it. */
 		selecting: boolean;
 		selected: boolean;
+		/** The menu of a right click is open for this photo alone. */
+		aimed: boolean;
 		favorite: boolean;
 		/** Shows the heart all the time, and not only on a favorite or under the mouse. */
 		showHeart: boolean;
@@ -29,6 +31,7 @@
 		href,
 		selecting,
 		selected,
+		aimed,
 		favorite,
 		showHeart,
 		onpress,
@@ -84,7 +87,8 @@
 		<label
 			class={[
 				'absolute inset-0 cursor-pointer scroll-mt-32 scroll-mb-4 overflow-hidden rounded-[inherit] bg-muted has-focus-visible:ring-3 has-focus-visible:ring-foreground',
-				selected && 'outline-2 outline-offset-2 outline-primary sm:outline-3'
+				selected && 'outline-2 outline-offset-2 outline-primary sm:outline-3',
+				aimed && 'outline-2 outline-offset-2 outline-foreground'
 			]}
 			data-photo={photo.id}
 		>

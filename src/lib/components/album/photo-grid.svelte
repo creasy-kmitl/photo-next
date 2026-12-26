@@ -1,7 +1,9 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
 	import type { Favorites } from '#lib/favorites.svelte.js';
+	import PhotoMenu from '#lib/components/photo-menu.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { masonry, type PhotoLayout } from '#lib/photo-layout.js';
@@ -24,6 +26,8 @@
 		/** Shows the heart on every photo. */
 		showHearts: boolean;
 		onfavorite: (photo: AlbumPhoto) => void;
+		/** What a right click offers for the photos at these places, while people are choosing. */
+		menu: Snippet<[number[]]>;
 	};
 	let {
 		photos,
@@ -35,7 +39,8 @@
 		onstop,
 		favorites,
 		showHearts,
-		onfavorite
+		onfavorite,
+		menu
 	}: Props = $props();
 
 	/** Very long panoramas and screenshots would be too thin or too high in a column. */
@@ -70,6 +75,8 @@
 
 	let list: HTMLElement;
 	let showingShortcuts = $state(false);
+	let menuOpen = $state(false);
+	let menuPlaces = $state.raw<number[]>([]);
 
 	const picker = new PhotoPicker({
 		list: () => list,
@@ -88,36 +95,47 @@
 
 <svelte:window onkeydown={picker.onkeydown} />
 
-<!-- With Shift, a click would also mark the texts from the last one to here. -->
-<div
-	bind:this={list}
-	class="@container"
-	role="presentation"
-	onmousedown={(event) => event.shiftKey && event.preventDefault()}
->
-	<div
-		class={placed ? 'columns' : 'squares'}
-		style:--narrow-height={height('narrow')}
-		style:--wide-height={height('wide')}
-	>
-		{#each photos.shown as photo, index (photo.id)}
-			<PhotoTile
-				{photo}
-				{index}
-				href={href(photo)}
-				style={style(photo, index)}
-				class="tile rounded-album"
-				selecting={Boolean(selection)}
-				selected={selection?.has(index) ?? false}
-				favorite={favorites.has(photo)}
-				showHeart={showHearts}
-				onfavorite={() => onfavorite(photo)}
-				onpress={(event: MouseEvent) => picker.press(index, event)}
-				ontoggle={() => picker.toggle(index)}
-			/>
-		{/each}
-	</div>
-</div>
+<!-- While nobody is choosing, a right click is the browser's, to save or open the picture. -->
+<PhotoMenu {picker} bind:open={menuOpen} bind:places={menuPlaces} disabled={!selection}>
+	{#snippet items()}{@render menu(menuPlaces)}{/snippet}
+	{#snippet children(trigger)}
+		<!-- With Shift, a click would also mark the texts from the last one to here. -->
+		<div
+			{...trigger}
+			{@attach (element: HTMLElement) => void (list = element)}
+			class="@container"
+			role="presentation"
+			onmousedown={(event) => event.shiftKey && event.preventDefault()}
+		>
+			<div
+				class={placed ? 'columns' : 'squares'}
+				style:--narrow-height={height('narrow')}
+				style:--wide-height={height('wide')}
+			>
+				{#each photos.shown as photo, index (photo.id)}
+					<PhotoTile
+						{photo}
+						{index}
+						href={href(photo)}
+						style={style(photo, index)}
+						class="tile rounded-album"
+						selecting={Boolean(selection)}
+						selected={selection?.has(index) ?? false}
+						aimed={menuOpen &&
+							menuPlaces.length === 1 &&
+							menuPlaces[0] === index &&
+							!selection?.has(index)}
+						favorite={favorites.has(photo)}
+						showHeart={showHearts}
+						onfavorite={() => onfavorite(photo)}
+						onpress={(event: MouseEvent) => picker.press(index, event)}
+						ontoggle={() => picker.toggle(index)}
+					/>
+				{/each}
+			</div>
+		</div>
+	{/snippet}
+</PhotoMenu>
 {#if photos.shown.length < photos.total}
 	{#if photos.failed}
 		<div class="mt-6 flex flex-col items-center gap-3" role="alert">

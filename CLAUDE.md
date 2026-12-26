@@ -99,6 +99,8 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Time per photo  | `timer`                           |
 | Show the badge  | `panel-bottom`                    |
 | Favorite        | `heart`                           |
+| Remove favorite | `heart-off`                       |
+| Full screen     | `maximize`                        |
 | Choose photos   | `list-checks`                     |
 | Photo layout    | `layout-grid`, `layout-dashboard` |
 | Open a map      | `map-pin`                         |

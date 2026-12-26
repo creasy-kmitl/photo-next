@@ -3,6 +3,7 @@
 	import ShareIcon from '@lucide/svelte/icons/share-2';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { share } from '#lib/share.js';
 
 	type Props = {
 		/** What is shared, for the app that it is shared to. */
@@ -23,21 +24,10 @@
 	const copied = $derived(copiedHref !== undefined && copiedHref === href);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
-	/** Phones and tablets show their own list of apps to share to. Elsewhere the link is copied. */
-	async function share() {
+	async function press() {
 		if (!href) return;
 		const from = href;
-		const url = new URL(from, location.origin).href;
-		if ('share' in navigator && matchMedia('(pointer: coarse)').matches) {
-			try {
-				return await navigator.share({ title, url });
-			} catch (error) {
-				// Closed without sharing, or pressed again while the list is still open.
-				const { name } = error as DOMException;
-				if (name === 'AbortError' || name === 'InvalidStateError') return;
-			}
-		}
-		await navigator.clipboard.writeText(url);
+		if (!(await share(title, from))) return;
 		copiedHref = from;
 		clearTimeout(timer);
 		timer = setTimeout(() => (copiedHref = undefined), 2000);
@@ -45,7 +35,7 @@
 </script>
 
 <div class="relative">
-	<Button {variant} class={className} onclick={share}>
+	<Button {variant} class={className} onclick={press}>
 		{#if copied}
 			<CheckIcon data-icon={iconPlace} />
 		{:else}

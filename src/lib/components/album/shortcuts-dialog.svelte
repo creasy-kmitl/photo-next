@@ -22,6 +22,7 @@
 		studio
 			? { text: m.shortcut_delete(), ways: [['Delete']] }
 			: { text: m.shortcut_open(), ways: [['Enter']] },
+		{ text: m.shortcut_menu(), ways: [[m.shortcut_right_click()]] },
 		{ text: m.shortcut_stop(), ways: [['Esc']] },
 		{ text: m.shortcut_list(), ways: [['?']] }
 	]);

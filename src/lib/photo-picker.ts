@@ -53,6 +53,26 @@ export class PhotoPicker {
 		return tile;
 	}
 
+	/** After something that lay on top has closed. */
+	focusLast() {
+		if (this.#last !== undefined) this.focus(this.#last);
+	}
+
+	/**
+	 * The photos that a right click is about: all chosen ones when it is on one of them, or else only
+	 * this photo, and the choice stays as it is. Undefined when it is not on a photo.
+	 */
+	aim(event: MouseEvent) {
+		// Some browsers send this after a long press too.
+		const { pointerType } = event as PointerEvent;
+		if (pointerType === 'touch' || !matchMedia('(any-hover: hover)').matches) return;
+		const place = this.placeOf(event.target as Element);
+		if (place === undefined) return;
+		this.#last = place;
+		const selection = this.#options.selection();
+		return selection?.has(place) ? selection.places : [place];
+	}
+
 	toggle(place: number) {
 		this.#selection().toggle(place);
 		this.#last = place;

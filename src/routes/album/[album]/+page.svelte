@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
+	import DownloadIcon from '@lucide/svelte/icons/download';
 	import HeartIcon from '@lucide/svelte/icons/heart';
+	import HeartOffIcon from '@lucide/svelte/icons/heart-off';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
+	import MaximizeIcon from '@lucide/svelte/icons/maximize';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlayIcon from '@lucide/svelte/icons/play';
+	import ShareIcon from '@lucide/svelte/icons/share-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -27,7 +31,9 @@
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
+	import { downloadPhotos } from '#lib/download-photos.js';
 	import { Favorites } from '#lib/favorites.svelte.js';
 	import { localized } from '#lib/localized.js';
 	import { loginPath } from '#lib/login-path.js';
@@ -35,6 +41,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { photoLayoutCookie, type PhotoLayout } from '#lib/photo-layout.js';
 	import { PhotoSelection } from '#lib/photo-selection.js';
+	import { share } from '#lib/share.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
 
@@ -67,33 +74,38 @@
 	const shareAddress = (photo: AlbumPhoto) => address({ photo: photo.id, favorites: false });
 
 	const favorites = $derived(new Favorites(album.favorites));
-	let problem = $state('');
-	let problemTimer: ReturnType<typeof setTimeout> | undefined;
-	function say(text: string) {
-		problem = text;
-		clearTimeout(problemTimer);
-		problemTimer = setTimeout(() => (problem = ''), 5000);
+	let message = $state.raw<{ text: string; failed: boolean }>();
+	let messageTimer: ReturnType<typeof setTimeout> | undefined;
+	function say(text: string, failed = true) {
+		clearTimeout(messageTimer);
+		message = { text, failed };
+		messageTimer = setTimeout(() => (message = undefined), failed ? 5000 : 2500);
 	}
 	let askingToLogIn = $state(false);
 	let loginReturn = $state('');
-	async function toggleFavorite(photo: AlbumPhoto) {
+	/** Returns whether it was saved. */
+	async function changeFavorites(returnTo: string, change: () => Promise<number | undefined>) {
 		const askToLogIn = () => {
-			loginReturn = photoAddress(photo);
+			loginReturn = returnTo;
 			askingToLogIn = true;
+			return false;
 		};
 		if (!data.user) return askToLogIn();
-		problem = '';
+		message = undefined;
 		// Pages are counted from the start, so the rest has to be here before one drops out.
 		if (data.favorites) await photos.needUpTo(photos.total - 1);
 		const before = data.album;
-		const status = await favorites.toggle(photo);
+		const status = await change();
 		if (status === 401) return askToLogIn();
 		if (status !== undefined) {
 			say(status === 403 ? m.account_suspended() : m.photo_favorite_failed());
 		}
 		// Another section was opened meanwhile, perhaps before this was saved.
 		else if (data.album !== before) await invalidateAll();
+		return status === undefined;
 	}
+	const toggleFavorite = (photo: AlbumPhoto) =>
+		void changeFavorites(photoAddress(photo), () => favorites.toggle(photo));
 
 	// The address decides which photo is open. Before any press, that is the one the server found.
 	const open = $derived(page.state.photo === undefined ? data.opened : page.state.photo);
@@ -189,6 +201,34 @@
 		void keepFocus();
 		selection = undefined;
 	}
+
+	// What a right click offers. `places` are the chosen photos, or one that is not chosen.
+	let downloadButton = $state<{ download: () => Promise<void> }>();
+	const areChosen = (places: number[]) => places.every((place) => selection?.has(place));
+	const areFavorites = (places: number[]) =>
+		places.every((place) => {
+			const photo = photos.at(place);
+			return photo && favorites.has(photo);
+		});
+	function download(places: number[]) {
+		if (areChosen(places)) void downloadButton?.download();
+		else downloadPhotos(album.slug, [photos.at(places[0])!.id]);
+	}
+	async function setFavorites(places: number[], wanted: boolean) {
+		const chosen = areChosen(places);
+		const saved = await changeFavorites(address({}), async () => {
+			if (!(await photos.ids(places))) return 0;
+			return favorites.set(
+				places.map((place) => photos.at(place)!),
+				wanted
+			);
+		});
+		if (saved && chosen) stopChoosing();
+	}
+	async function shareOne(place: number) {
+		if (await share(name, shareAddress(photos.at(place)!))) say(m.photo_link_copied(), false);
+	}
+
 	let results = $state<HTMLElement>();
 	let choices: HTMLElement | undefined;
 	/** On phones the row is wider than the screen. Not scrollIntoView(), which can move the page. */
@@ -268,6 +308,37 @@
 	>
 		<HeartIcon class="size-4.5" />
 	</span>
+{/snippet}
+
+{#snippet photoMenu(places: number[])}
+	{const several = $derived(places.length !== 1)}
+	{const liked = $derived(areFavorites(places))}
+	<ContextMenu.Label>
+		{m.album_photos({ count: places.length, text: number.format(places.length) })}
+	</ContextMenu.Label>
+	<ContextMenu.Item disabled={several} onSelect={() => openPhoto(places[0])}>
+		<MaximizeIcon />
+		{m.shortcut_open()}
+		<ContextMenu.Shortcut>Enter</ContextMenu.Shortcut>
+	</ContextMenu.Item>
+	<ContextMenu.Item onSelect={() => download(places)}>
+		<DownloadIcon />
+		{m.photo_download()}
+	</ContextMenu.Item>
+	<ContextMenu.Item onSelect={() => void setFavorites(places, !liked)}>
+		{#if liked}<HeartOffIcon />{:else}<HeartIcon />{/if}
+		{liked ? m.photo_unfavorite() : m.photo_favorite()}
+	</ContextMenu.Item>
+	<ContextMenu.Item disabled={several} onSelect={() => void shareOne(places[0])}>
+		<ShareIcon />
+		{m.photo_share()}
+	</ContextMenu.Item>
+	<ContextMenu.Separator />
+	<ContextMenu.Item onSelect={stopChoosing}>
+		<XIcon />
+		{m.photos_select_stop()}
+		<ContextMenu.Shortcut>Esc</ContextMenu.Shortcut>
+	</ContextMenu.Item>
 {/snippet}
 
 <!-- Without scroll anchoring: changeLayout() already keeps the place. -->
@@ -367,6 +438,7 @@
 				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
 				{#if selection}
 					<DownloadButton
+						bind:this={downloadButton}
 						album={album.slug}
 						{photos}
 						{selection}
@@ -400,6 +472,7 @@
 						href={photoAddress}
 						onopen={openPhoto}
 						onfavorite={toggleFavorite}
+						menu={photoMenu}
 					/>
 				{:else if data.favorites}
 					<Empty.Root class="flex-none rounded-2xl border">
@@ -478,12 +551,15 @@
 {#if askingToLogIn}
 	<LoginDialog bind:open={askingToLogIn} returnTo={loginReturn} />
 {/if}
-{#if problem}
+{#if message}
 	<!-- Above the photo in full screen too. -->
 	<p
-		role="alert"
-		class="fixed inset-x-3 top-16 z-60 mx-auto w-fit rounded-md bg-destructive px-4 py-2 text-sm text-white shadow-lg"
+		role={message.failed ? 'alert' : 'status'}
+		class={[
+			'fixed inset-x-3 top-16 z-60 mx-auto w-fit rounded-md px-4 py-2 text-sm shadow-lg',
+			message.failed ? 'bg-destructive text-white' : 'bg-foreground text-background'
+		]}
 	>
-		{problem}
+		{message.text}
 	</p>
 {/if}

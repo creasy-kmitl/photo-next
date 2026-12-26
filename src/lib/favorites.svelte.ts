@@ -44,6 +44,19 @@ export class Favorites {
 			this.#saving.delete(photo.id);
 		}
 	}
+
+	/** Makes all of these favorites, or none of them. Returns the same as `toggle`. */
+	async set(photos: AlbumPhoto[], wanted: boolean) {
+		const waiting = photos.filter((photo) => this.has(photo) !== wanted);
+		let problem: number | undefined;
+		// Each is a request of its own, so only a few at a time.
+		const work = async () => {
+			while (problem === undefined && waiting.length)
+				problem ??= await this.toggle(waiting.shift()!);
+		};
+		await Promise.all(Array.from({ length: 6 }, work));
+		return problem;
+	}
 }
 
 async function save(photo: string, wanted: boolean) {

@@ -774,6 +774,78 @@ test('the heart leads to login, then keeps photos for that person only', async (
 	await other.context().close();
 });
 
+test('a right click while choosing is about the chosen photos', async ({ page, context }) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.goto(`/login?returnTo=${encodeURIComponent('/album/winter-market-2026')}`);
+	await logInWithCreasy(page, 'mali');
+	await expect(page).toHaveURL('/album/winter-market-2026');
+	const menu = page.getByRole('menu');
+	const item = (name: string) => menu.getByRole('menuitem', { name });
+	const choosing = (count: number) =>
+		page.getByRole('button', { name: `กำลังเลือก ${count}`, exact: true });
+
+	// The browser keeps its own menu until people choose.
+	const browserMenu = () =>
+		tiles(page)
+			.first()
+			.evaluate((tile) =>
+				tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+			);
+	expect(await browserMenu()).toBe(true);
+	await expect(menu).toBeHidden();
+
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await tiles(page).nth(0).click();
+	await tiles(page).nth(1).click();
+	await tiles(page).nth(1).click({ button: 'right' });
+	await expect(menu).toContainText('2 รูป');
+	await expect(item('ดูเต็มจอ')).toBeDisabled();
+	await expect(item('แชร์')).toBeDisabled();
+	await item('ถูกใจ').click();
+	await expect(favorites(page)).toContainText('2 รูป');
+	for (const index of [0, 1])
+		await expect(heart(page, index)).toHaveAttribute('aria-pressed', 'true');
+
+	// Another photo leaves the choice alone.
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await tiles(page).nth(0).click();
+	await tiles(page).nth(1).click();
+	await tiles(page).nth(2).click({ button: 'right' });
+	await expect(menu).toContainText('1 รูป');
+	const one = page.waitForEvent('download');
+	await item('ดาวน์โหลด').click();
+	expect((await one).suggestedFilename()).toMatch(/0003\.jpg$/);
+	await expect(choosing(2)).toBeVisible();
+	await tiles(page).nth(2).click({ button: 'right' });
+	await item('แชร์').click();
+	await expect(page.getByText('คัดลอกลิงก์แล้ว')).toBeVisible();
+	const shared = await page.evaluate(() => navigator.clipboard.readText());
+	expect(shared).toContain(`photo=${await tiles(page).nth(2).getAttribute('data-photo')}`);
+
+	const both = page.waitForEvent('download');
+	await tiles(page).nth(0).click({ button: 'right' });
+	await item('ดาวน์โหลด').click();
+	expect((await both).suggestedFilename()).toMatch(/\.zip$/);
+	await expect(choosing(2)).toBeHidden();
+
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await tiles(page).nth(0).click();
+	await tiles(page).nth(1).click();
+	await tiles(page).nth(0).click({ button: 'right' });
+	await item('เลิกถูกใจ').click();
+	await expect(favorites(page)).toContainText('0 รูป');
+
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await tiles(page).nth(3).click({ button: 'right' });
+	await item('ดูเต็มจอ').click();
+	await expect(viewer(page).getByText(/^4 จาก/)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toBeHidden();
+	await tiles(page).nth(3).click({ button: 'right' });
+	await item('เลิกเลือกรูป').click();
+	await expect(page.getByRole('button', { name: 'เลือกรูป' })).toBeVisible();
+});
+
 test('a heart that cannot be saved goes back and says so', async ({ page }) => {
 	await page.goto(`/login?returnTo=${encodeURIComponent('/album/winter-market-2026')}`);
 	await logInWithCreasy(page, 'ploy');

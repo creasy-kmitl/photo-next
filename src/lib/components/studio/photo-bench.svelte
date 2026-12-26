@@ -1,8 +1,6 @@
 <script lang="ts">
-	import ImageIcon from '@lucide/svelte/icons/image';
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
-	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import Settings2Icon from '@lucide/svelte/icons/settings-2';
 	import TrashIcon from '@lucide/svelte/icons/trash';
@@ -14,8 +12,10 @@
 	import shootingStill from '#lib/assets/shooting-still.svg';
 	import ShortcutsDialog from '#lib/components/album/shortcuts-dialog.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import PhotoMenu from '#lib/components/photo-menu.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { localized } from '#lib/localized.js';
@@ -23,6 +23,7 @@
 	import { nearEnd, PhotoPicker } from '#lib/photo-picker.js';
 	import { PhotoSelection } from '#lib/photo-selection.js';
 	import { mostAtOnce, uploads, type SentPhoto } from '#lib/uploads.svelte.js';
+	import ArrangeItems from './arrange-items.svelte';
 	import BenchTile from './bench-tile.svelte';
 	import { scrollWhileDragging, type Dragging } from './dragging.svelte';
 	import { showNumber } from './format';
@@ -69,8 +70,16 @@
 	let deleting = $state(false);
 	let showingShortcuts = $state(false);
 	let busy = $state(false);
+	/** Of a right click. */
+	let menuOpen = $state(false);
+	let menuPlaces = $state.raw<number[]>([]);
+	/** What the open dialog is about: the chosen photos, or one that is not chosen. */
+	let subject = $state.raw<number[]>([]);
 
-	// New photos would move the chosen ones to other places, so they wait.
+	/** Something is about photos at certain places. New photos would move them, so those wait. */
+	const holding = $derived(
+		Boolean(selection) || menuOpen || naming || deleting || dragging.what === 'photos'
+	);
 	let held: SentPhoto[] = [];
 	let isOld = false;
 	function catchUp() {
@@ -87,9 +96,12 @@
 			if (finished.photo) held.push(finished.photo);
 			// A photo that the album had already may be new in this section.
 			else if (finished.section) isOld = true;
-			if (!selection) catchUp();
+			if (!holding) catchUp();
 		})
 	);
+	$effect(() => {
+		if (!holding) untrack(catchUp);
+	});
 
 	function start() {
 		selection = new PhotoSelection();
@@ -99,7 +111,6 @@
 		// Its buttons and their menu go away.
 		const hadFocus = document.activeElement?.closest('[data-choosing], [role=menu]');
 		selection = undefined;
-		catchUp();
 		await tick();
 		if (hadFocus) startButton?.focus({ preventScroll: true });
 	}
@@ -136,7 +147,7 @@
 		);
 		if ((event.key === 'Delete' || event.key === 'Backspace') && inPage && selection?.size) {
 			event.preventDefault();
-			deleting = true;
+			askToDelete(selection.places);
 		}
 	}
 
@@ -163,19 +174,25 @@
 		return done;
 	}
 
-	const chosen = $derived(selection?.places.flatMap((place) => photos.shown[place] ?? []) ?? []);
-	const allIn = (slug: string) =>
-		chosen.length > 0 &&
-		chosen.length === selection?.size &&
-		chosen.every(({ sections }) => sections.includes(slug));
+	const allIn = (slug: string, places: number[]) =>
+		places.length > 0 && places.every((place) => photos.shown[place]?.sections.includes(slug));
+	const areChosen = (places: number[]) => places.every((place) => selection?.has(place));
+	function askForName(places: number[]) {
+		subject = places;
+		naming = true;
+	}
+	function askToDelete(places: number[]) {
+		subject = places;
+		deleting = true;
+	}
 
 	async function put(slug: string, places: number[], into: boolean) {
 		const { name, nameEn } = album.sections.find((section) => section.slug === slug) ?? {
 			name: slug,
 			nameEn: null
 		};
-		// One that was dragged by itself leaves the choice alone.
-		const wereChosen = places.every((place) => selection?.has(place));
+		// One that was dragged or right-clicked by itself leaves the choice alone.
+		const wereChosen = areChosen(places);
 		const done = await change(places, (ids) =>
 			inParts(ids, (part) =>
 				route()
@@ -191,9 +208,9 @@
 		const text = { count: showNumber(done.length), section: localized(name, nameEn) };
 		say(into ? m.photos_dropped(text) : m.photos_taken_out(text));
 	}
-	/** Makes a section for the chosen photos. */
+	/** Makes a section for them. */
 	async function putInNew(name: string) {
-		const places = selection?.places ?? [];
+		const places = subject;
 		const { data } = await route()
 			.sections.post({ name })
 			.catch(() => ({ data: null }));
@@ -204,20 +221,21 @@
 	}
 	async function remove() {
 		deleting = false;
-		const done = await change(selection?.places ?? [], (ids) =>
+		const done = await change(subject, (ids) =>
 			inParts(ids, (part) => route().photos.delete({ photos: part }))
 		);
 		if (!done.length) return;
 		photos.remove(done);
 		void stop();
 	}
-	async function useAsCover() {
-		const [photo] = chosen;
+	async function useAsCover(place: number) {
+		const wasChosen = areChosen([place]);
+		const photo = photos.shown[place];
 		const { error } = await route()
 			.patch({ cover: photo.id })
 			.catch((error: unknown) => ({ error }));
 		if (error) return say(m.photos_change_failed(), true);
-		void stop();
+		if (wasChosen) void stop();
 		await onchange();
 	}
 
@@ -261,6 +279,17 @@
 	</Button>
 {/snippet}
 
+{#snippet arrange(places: number[])}
+	<ArrangeItems
+		sections={album.sections}
+		allIn={(slug: string) => allIn(slug, places)}
+		onput={(slug: string, into: boolean) => void put(slug, places, into)}
+		onnew={() => askForName(places)}
+		oncover={isAdmin ? () => void useAsCover(places[0]) : undefined}
+		single={places.length === 1}
+	/>
+{/snippet}
+
 <div class="flex min-h-0 flex-1 flex-col">
 	{#if album.photos || album.sections.length}
 		<div class="flex items-center gap-3 px-4 pb-3">
@@ -287,38 +316,13 @@
 							{/snippet}
 						</DropdownMenu.Trigger>
 						<DropdownMenu.Content align="end" class="min-w-52 bg-popover">
-							<DropdownMenu.Group>
-								<DropdownMenu.Label>{m.album_sections()}</DropdownMenu.Label>
-								{#each album.sections as { slug, name, nameEn } (slug)}
-									<DropdownMenu.CheckboxItem
-										closeOnSelect
-										checked={allIn(slug)}
-										onCheckedChange={(into: boolean) => void put(slug, selection!.places, into)}
-									>
-										{localized(name, nameEn)}
-									</DropdownMenu.CheckboxItem>
-								{/each}
-								<DropdownMenu.Item onSelect={() => (naming = true)}>
-									<PlusIcon />
-									{m.sections_new()}
-								</DropdownMenu.Item>
-							</DropdownMenu.Group>
-							{#if isAdmin}
-								<DropdownMenu.Separator />
-								<DropdownMenu.Item
-									disabled={chosen.length !== 1}
-									onSelect={() => void useAsCover()}
-								>
-									<ImageIcon />
-									{m.photos_as_cover()}
-								</DropdownMenu.Item>
-							{/if}
+							{@render arrange(selection.places)}
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>
 					<Button
 						variant="destructive"
 						disabled={!selection.size || busy}
-						onclick={() => (deleting = true)}
+						onclick={() => askToDelete(selection!.places)}
 					>
 						<TrashIcon data-icon="inline-start" />
 						{m.photos_delete()}
@@ -372,22 +376,54 @@
 				</p>
 			{/if}
 			{#if photos.total}
-				<ul
-					bind:this={list}
-					class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 select-none"
-				>
-					{#each photos.shown as photo, index (photo.id)}
-						<BenchTile
-							{photo}
-							{index}
-							selecting={Boolean(selection)}
-							selected={selection?.has(index) ?? false}
-							onpress={(event: MouseEvent) => picker.press(index, event)}
-							ontoggle={() => picker.toggle(index)}
-							ondragstart={(event: DragEvent) => drag(event, index)}
-						/>
-					{/each}
-				</ul>
+				<PhotoMenu {picker} bind:open={menuOpen} bind:places={menuPlaces}>
+					{#snippet items()}
+						<ContextMenu.Label>
+							{m.album_photos({ count: menuPlaces.length, text: showNumber(menuPlaces.length) })}
+						</ContextMenu.Label>
+						<ContextMenu.Separator />
+						{@render arrange(menuPlaces)}
+						<ContextMenu.Separator />
+						<ContextMenu.Item variant="destructive" onSelect={() => askToDelete(menuPlaces)}>
+							<TrashIcon />
+							{m.photos_delete()}
+							<ContextMenu.Shortcut>Delete</ContextMenu.Shortcut>
+						</ContextMenu.Item>
+						{#if selection}
+							<ContextMenu.Item onSelect={() => void stop()}>
+								<XIcon />
+								{m.photos_select_stop()}
+								<ContextMenu.Shortcut>Esc</ContextMenu.Shortcut>
+							</ContextMenu.Item>
+						{/if}
+					{/snippet}
+					{#snippet children(trigger)}
+						<ul
+							{...trigger}
+							{@attach (element: HTMLElement) => {
+								list = element;
+								return () => (list = undefined);
+							}}
+							class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 select-none"
+						>
+							{#each photos.shown as photo, index (photo.id)}
+								<BenchTile
+									{photo}
+									{index}
+									selecting={Boolean(selection)}
+									selected={selection?.has(index) ?? false}
+									aimed={menuOpen &&
+										menuPlaces.length === 1 &&
+										menuPlaces[0] === index &&
+										!selection?.has(index)}
+									onpress={(event: MouseEvent) => picker.press(index, event)}
+									ontoggle={() => picker.toggle(index)}
+									ondragstart={(event: DragEvent) => drag(event, index)}
+								/>
+							{/each}
+						</ul>
+					{/snippet}
+				</PhotoMenu>
 				{#if photos.shown.length < photos.total}
 					<div class="flex h-24 items-center justify-center">
 						{#if photos.failed}
@@ -451,13 +487,13 @@
 	{onchange}
 	ondeleted={() => void invalidate('studio:photos')}
 />
-<NewSection bind:open={naming} count={selection?.size ?? 0} oncreate={putInNew} />
+<NewSection bind:open={naming} count={subject.length} oncreate={putInNew} />
 {#if showingShortcuts}<ShortcutsDialog bind:open={showingShortcuts} studio />{/if}
 <AlertDialog.Root bind:open={deleting}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				{m.photos_delete_title({ count: showNumber(selection?.size ?? 0) })}
+				{m.photos_delete_title({ count: showNumber(subject.length) })}
 			</AlertDialog.Title>
 			<AlertDialog.Description>{m.photos_delete_what()}</AlertDialog.Description>
 		</AlertDialog.Header>

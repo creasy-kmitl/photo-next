@@ -8,12 +8,15 @@
 		index: number;
 		selecting: boolean;
 		selected: boolean;
+		/** The menu of a right click is open for this photo alone. */
+		aimed: boolean;
 		onpress: (event: MouseEvent) => void;
 		/** Its checkbox was changed with the keyboard. */
 		ontoggle: () => void;
 		ondragstart: (event: DragEvent) => void;
 	};
-	let { photo, index, selecting, selected, onpress, ontoggle, ondragstart }: Props = $props();
+	let { photo, index, selecting, selected, aimed, onpress, ontoggle, ondragstart }: Props =
+		$props();
 </script>
 
 <li role="presentation" onclickcapture={onpress}>
@@ -24,7 +27,8 @@
 		title={photo.name}
 		class={[
 			'group relative block aspect-square cursor-pointer scroll-m-3 overflow-hidden rounded-lg bg-muted has-focus-visible:ring-3 has-focus-visible:ring-foreground',
-			selected && 'outline-2 outline-offset-2 outline-primary'
+			selected && 'outline-2 outline-offset-2 outline-primary',
+			aimed && 'outline-2 outline-offset-2 outline-foreground'
 		]}
 	>
 		{#if photo.thumbUrl}

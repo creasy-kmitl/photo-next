@@ -166,10 +166,44 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await dragPhoto(photos.first(), concert);
 	await expect(concert).toContainText('3');
 
+	// A right click on a chosen photo is about all of them.
+	const menu = page.getByRole('menu');
+	await photos.first().click();
+	await photos.nth(1).click();
+	await photos.nth(1).click({ button: 'right' });
+	await expect(menu).toContainText('2 รูป');
+	await expect(menu.getByRole('menuitem', { name: 'ใช้เป็นภาพปก' })).toBeDisabled();
+	await menu.getByRole('menuitemcheckbox', { name: 'Concert', checked: true }).click();
+	await expect(concert).toContainText('1');
+	await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+
+	// On any other photo it is about that one, and the chosen ones stay.
+	await photos.first().click();
+	await photos.nth(2).click({ button: 'right' });
+	await expect(menu).toContainText('1 รูป');
+	await menu.getByRole('menuitem', { name: 'ช่วงงานใหม่' }).click();
+	await page.getByRole('textbox', { name: 'ชื่อช่วงงาน' }).fill('Encore');
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'กำลังเลือก 1' })).toBeVisible();
+	await photos.first().click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'เลิกเลือกรูป' }).click();
+	await expect(sections.getByRole('link', { name: 'Encore' })).toContainText('1');
+
+	// It works without choosing first. Leaving it goes back to the photo.
+	await photos.first().click({ button: 'right' });
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+	await expect(photos.first().getByRole('checkbox')).toBeFocused();
+	await photos.first().click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'ลบ' }).click();
+	await expect(page.getByRole('alertdialog')).toContainText('ลบ 1 รูปถาวร');
+	await page.getByRole('button', { name: 'ลบรูป' }).click();
+	await expect(photos).toHaveCount(2);
+
 	await photos.first().click();
 	await page.keyboard.press('Delete');
 	await page.getByRole('button', { name: 'ลบรูป' }).click();
-	await expect(photos).toHaveCount(2);
+	await expect(photos).toHaveCount(1);
 
 	await page.goto('/album/bench-night');
 	await page.getByRole('link', { name: 'แก้ไขในสตูดิโอ' }).click();
