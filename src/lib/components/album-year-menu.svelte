@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
+	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -16,13 +17,14 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<!-- On phones the text shows only once a year is picked, to leave room for the search box. -->
 			<Button {...props} variant="outline" size="lg" class="h-11 bg-transparent">
 				<CalendarDaysIcon />
 				<span class="sr-only">{m.albums_year()}</span>
-				<span class={{ 'max-sm:sr-only': !year }}>
-					{year ? yearName(year) : m.albums_year_all()}
-				</span>
+				<SteadyLabel
+					options={[m.albums_year_all(), ...years.map(yearName)]}
+					current={year ? yearName(year) : m.albums_year_all()}
+					class="tabular-nums"
+				/>
 			</Button>
 		{/snippet}
 	</DropdownMenu.Trigger>

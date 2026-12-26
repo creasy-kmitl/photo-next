@@ -285,7 +285,7 @@ for (const [width, columns] of [
 	test(`shows the photos as equal squares at first, ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto(album);
-		await expect(layoutMenu(page)).toContainText('Grid');
+		await expect(layoutMenu(page)).toHaveAccessibleName(/Grid$/);
 		expect(await edges(page)).toHaveLength(columns);
 		const sizes = await tiles(page).evaluateAll((all) =>
 			all.map((tile) => {
@@ -352,7 +352,7 @@ test('remembers the layout, and opens in it before any script runs', async ({ pa
 	await expect(page).toHaveURL(`${album}?section=football`);
 	expect(await edges(page)).toHaveLength(3);
 	await page.goto('/album/winter-market-2026');
-	await expect(layoutMenu(page)).toContainText('Masonry');
+	await expect(layoutMenu(page)).toHaveAccessibleName(/Masonry$/);
 
 	const context = await browser.newContext({
 		javaScriptEnabled: false,
@@ -365,7 +365,7 @@ test('remembers the layout, and opens in it before any script runs', async ({ pa
 
 	await chooseLayout(page, 'Grid');
 	await page.reload();
-	await expect(layoutMenu(page)).toContainText('Grid');
+	await expect(layoutMenu(page)).toHaveAccessibleName(/Grid$/);
 });
 
 test('another layout keeps the place, the section and the chosen photos', async ({ page }) => {
@@ -544,4 +544,13 @@ test('a heart that cannot be saved goes back and says so', async ({ page }) => {
 	await expect(page.getByRole('alert')).toHaveText('บันทึกไม่สำเร็จ ลองกดอีกครั้ง');
 	await expect(heart(page, 0)).toHaveAttribute('aria-pressed', 'false');
 	await expect(favorites(page)).toContainText('0 รูป');
+});
+
+test('the layout button keeps its size', async ({ page }) => {
+	await page.goto(album);
+	const box = () => layoutMenu(page).boundingBox();
+	const before = await box();
+	await chooseLayout(page, 'Masonry');
+	await expect(layoutMenu(page)).toHaveAccessibleName(/Masonry$/);
+	expect(await box()).toEqual(before);
 });

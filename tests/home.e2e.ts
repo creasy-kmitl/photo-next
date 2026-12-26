@@ -317,3 +317,30 @@ test('refuses broken queries', async ({ request }) => {
 		expect((await request.get(`/api/v1/albums?${query}`)).status(), query).toBe(422);
 	}
 });
+
+for (const width of [1280, 390]) {
+	test(`the year and sort buttons keep their size, ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto('/');
+		const year = page.getByRole('button', { name: 'ปีที่ลงอัลบั้ม' });
+		const sort = page.getByRole('button', { name: 'เรียงตาม' });
+		const boxes = async () => [
+			await search(page).boundingBox(),
+			await year.boundingBox(),
+			await sort.boundingBox()
+		];
+		const before = await boxes();
+		for (const [menu, option] of [
+			[year, '2569'],
+			[sort, 'เก่าสุด'],
+			[sort, 'รูปเยอะสุด'],
+			[year, 'ทุกปี']
+		] as const) {
+			await menu.click();
+			await page.getByRole('menuitemradio', { name: option }).click();
+			await expect(page.getByRole('menu')).toHaveCount(0);
+			await expect(menu).toHaveAccessibleName(new RegExp(`${option}$`));
+			expect(await boxes()).toEqual(before);
+		}
+	});
+}

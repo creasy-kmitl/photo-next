@@ -35,6 +35,7 @@ Use the same words on the page, in code and in the database:
 - Give form controls their invalid state: `data-invalid` on the field, `aria-invalid` on the control and a `Field.Error` that says what to do. Do not use the browser's own message. The checkbox in `src/routes/login/+page.svelte` is the example.
 - When one rounded box sits inside another, the inner radius is the outer radius less the gap, and the gap is the same on each side. The logo in `album-card.svelte` is the example.
 - Things in a row have the same size and their edges line up, however long their text is.
+- A button that shows the chosen option of its menu has the same width for every option: `steady-label.svelte`.
 - Album cards are in one column on phones.
 - The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high, with rounded rectangles and not pills. They have the same corners as the photos: `rounded-album`. While people choose photos, the button that stops it takes the place of the sections, and the download button is at the right. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Long lists have numbered pages, with `pagination.svelte`. Do not use "show more" or endless scrolling. The one exception is the photos inside an album, which keep loading as people scroll.

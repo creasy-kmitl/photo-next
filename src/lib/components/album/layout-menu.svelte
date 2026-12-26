@@ -1,6 +1,7 @@
 <script lang="ts">
 	import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
 	import LayoutGridIcon from '@lucide/svelte/icons/layout-grid';
+	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -13,6 +14,7 @@
 		grid: { name: m.photos_layout_grid(), Icon: LayoutGridIcon },
 		masonry: { name: m.photos_layout_masonry(), Icon: LayoutDashboardIcon }
 	} satisfies Record<PhotoLayout, unknown>;
+	const names = photoLayouts.map((value) => looks[value].name);
 	const { name, Icon: Current } = $derived(looks[layout]);
 </script>
 
@@ -23,7 +25,7 @@
 			<Button {...props} variant="outline" class="h-11 rounded-album bg-transparent">
 				<Current />
 				<span class="sr-only">{m.photos_layout()}</span>
-				<span class="max-sm:sr-only">{name}</span>
+				<SteadyLabel options={names} current={name} class="max-sm:sr-only" />
 			</Button>
 		{/snippet}
 	</DropdownMenu.Trigger>
