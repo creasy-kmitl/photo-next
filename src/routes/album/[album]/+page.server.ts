@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { photosPerPage, type PhotoFilter } from '#lib/album-photos.svelte.js';
 import { createApi } from '#lib/api.js';
+import { canSeeHidden } from '#lib/server/access.js';
 import { photoLayoutCookie, readPhotoLayout } from '#lib/photo-layout.js';
 import type { PageServerLoad } from './$types';
 
@@ -48,6 +49,8 @@ export const load: PageServerLoad = async ({ cookies, fetch, locals, params, url
 		section: section ?? '',
 		favorites,
 		locked,
+		/** Opens in the studio. */
+		studioId: canSeeHidden(locals.user) ? album.data.id : null,
 		layout: readPhotoLayout(cookies.get(photoLayoutCookie)),
 		first: first.data,
 		opened:

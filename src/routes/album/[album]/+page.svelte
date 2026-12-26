@@ -3,9 +3,11 @@
 	import HeartIcon from '@lucide/svelte/icons/heart';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
+	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { AlbumPhotos, type AlbumPhoto } from '#lib/album-photos.svelte.js';
 	import keepsake from '#lib/assets/keepsake.svg';
@@ -277,6 +279,16 @@
 			{#snippet buttons()}
 				<!-- The same width. Alone, the share button keeps its own. -->
 				<div class="grid shrink-0 auto-cols-fr grid-flow-col gap-3 self-start">
+					{#if data.studioId}
+						<Button
+							href={resolve('/studio/albums/[[album]]', { album: data.studioId })}
+							variant="outline"
+							class="bg-transparent"
+						>
+							<PencilIcon data-icon="inline-start" />
+							{m.studio_edit()}
+						</Button>
+					{/if}
 					{#if album.photos}
 						<Button
 							bind:ref={slideshowButton}

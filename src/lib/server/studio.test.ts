@@ -119,7 +119,17 @@ const upload = (album: string, content: string, more: Record<string, string> = {
 const sendCopies = (
 	album: string,
 	photo: unknown,
-	{ thumb = jpeg(800, 600), preview = jpeg(2048, 1536), as = 'staff', ...more } = {}
+	{
+		thumb = jpeg(800, 600),
+		preview = jpeg(2048, 1536),
+		as = 'staff',
+		...more
+	}: {
+		thumb?: ReturnType<typeof jpeg>;
+		preview?: ReturnType<typeof jpeg>;
+		as?: NonNullable<Parameters<typeof ask>[2]>['as'];
+		[detail: string]: unknown;
+	} = {}
 ) => {
 	const body = new FormData();
 	body.set('thumb', new File([thumb], 'thumb.jpg', { type: 'image/jpeg' }));
@@ -559,7 +569,7 @@ test('shows a photo once it has its small copies', async () => {
 	expect((await sendCopies(id, body.id, { preview: png(20, 20) })).body.code).toBe('copy-unusable');
 	expect(files.size).toBe(1);
 
-	const sent = await sendCopies(id, body.id, { takenAt, exif } as object);
+	const sent = await sendCopies(id, body.id, { takenAt, exif });
 	expect(sent).toMatchObject({ status: 200, body: { id: body.id, takenAt } });
 	const again = await sendCopies(id, body.id);
 	expect(again.body).toEqual(sent.body);

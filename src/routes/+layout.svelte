@@ -6,6 +6,7 @@
 	import LoadingScene from '#lib/components/loading-scene.svelte';
 	import { preloadLoadingPicture } from '#lib/loading-picture.js';
 	import { slowNavigation } from '#lib/slow-navigation.svelte.js';
+	import { uploads } from '#lib/uploads.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -22,6 +23,13 @@
 </svelte:head>
 
 {@render children()}
+
+<!-- Here, so that photos go on uploading while people look at other pages. -->
+{#if uploads.items.length || uploads.tight}
+	{#await import('#lib/components/studio/upload-panel.svelte') then { default: UploadPanel }}
+		<UploadPanel />
+	{/await}
+{/if}
 
 <!-- Always here, because screen readers only announce what changes inside it. -->
 <div role="status">

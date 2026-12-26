@@ -3,11 +3,12 @@
 	import * as Kbd from '#lib/components/ui/kbd/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	let { open = $bindable() }: { open: boolean } = $props();
+	/** `studio`: photos are not opened there, but they can be deleted. */
+	let { open = $bindable(), studio = false }: { open: boolean; studio?: boolean } = $props();
 
 	// Only opened by a key, so never on the server.
 	const command = /Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl';
-	const shortcuts = [
+	const shortcuts = $derived([
 		{ text: m.shortcut_all(), ways: [[command, 'A']] },
 		{ text: m.shortcut_one(), ways: [[command, m.shortcut_click()], ['Space']] },
 		{
@@ -18,10 +19,12 @@
 			]
 		},
 		{ text: m.shortcut_move(), ways: [['← ↑ ↓ →']] },
-		{ text: m.shortcut_open(), ways: [['Enter']] },
+		studio
+			? { text: m.shortcut_delete(), ways: [['Delete']] }
+			: { text: m.shortcut_open(), ways: [['Enter']] },
 		{ text: m.shortcut_stop(), ways: [['Esc']] },
 		{ text: m.shortcut_list(), ways: [['?']] }
-	];
+	]);
 </script>
 
 <Dialog.Root bind:open>

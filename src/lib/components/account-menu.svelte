@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ImagesIcon from '@lucide/svelte/icons/images';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import UserRoundIcon from '@lucide/svelte/icons/user-round';
 	import { goto } from '$app/navigation';
@@ -45,6 +46,12 @@
 			</div>
 		</div>
 		<DropdownMenu.Separator />
+		{#if role}
+			<DropdownMenu.Item onSelect={() => goto(resolve('/studio/albums/[[album]]', {}))}>
+				<ImagesIcon />
+				{m.studio()}
+			</DropdownMenu.Item>
+		{/if}
 		<DropdownMenu.Item onSelect={() => goto(resolve('/account/[[section]]', {}))}>
 			<UserRoundIcon />
 			{m.account_title()}

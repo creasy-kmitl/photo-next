@@ -1,6 +1,6 @@
 # CreasyPhoto@NEXT
 
-ตอนนี้มีหน้าแรกที่รวมอัลบั้ม หน้าอัลบั้ม และระบบ login ยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
+ตอนนี้มีหน้าแรกที่รวมอัลบั้ม หน้าอัลบั้ม ระบบ login และสตูดิโอของทีมงาน ยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
 
 ## เริ่มใช้งาน
 
@@ -45,7 +45,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 
 ## อะไรอยู่ที่ไหน
 
-- `alchemy.run.ts`: D1, R2 และ Worker ทั้งหมด
+- `alchemy.run.ts`: D1, R2, Cloudflare Images และ Worker ทั้งหมด
 - `src/lib/server/api/`: Elysia ที่ `/api` เรียกแบบมี type ผ่าน `createApi()` ใน `src/lib/api.ts`
 - `src/lib/server/api/v1/`: API เวอร์ชัน 1 ที่ `/api/v1` วิธีเพิ่มเวอร์ชันอยู่ในหัวข้อ API versions ของ `CLAUDE.md`
 - `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด แยกตามเวอร์ชัน เปิดได้เฉพาะตอน `bun run dev`
@@ -57,6 +57,9 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/routes/account/[[section]]/`: หน้าบัญชี หัวข้อในเมนูอยู่ใน `src/lib/components/account/sections.ts`
 - `src/lib/username.ts`: กฎชื่อผู้ใช้ และชื่อที่สงวนไว้
 - `src/lib/server/public-files.ts`: ไฟล์ใน R2 ที่ใครก็เปิดได้ที่ `/files/...` มีเฉพาะที่อยู่ใต้ `public/` ตอนนี้คือรูปโปรไฟล์
+- `src/routes/studio/albums/`: สตูดิโอ สำหรับ staff ขึ้นไป ส่วนประกอบอยู่ใน `src/lib/components/studio/`
+- `src/lib/uploads.svelte.ts`: คิวส่งรูปในเบราว์เซอร์ รูปย่อทำใน `src/lib/prepare-photo.ts`
+- `src/lib/server/convert.ts`: แปลง HEIC ที่เบราว์เซอร์เปิดไม่ได้ ด้วย Cloudflare Images ถ้าจะเปลี่ยนเจ้าแก้ที่ไฟล์นี้ไฟล์เดียว
 - `src/routes/album/[album]/`: หน้าอัลบั้ม ส่วนประกอบอยู่ใน `src/lib/components/album/`
 - `samples/`: อัลบั้มและภาพวาดตัวอย่างสำหรับรันในเครื่องเท่านั้น ไม่อยู่ใน build รูปใน `samples/pictures` วาดครั้งแรกครั้งเดียว ราว 60 MB และไม่เข้า git
 - `src/lib/components/logo.svelte`: โลโก้บนหน้าเว็บ ส่วน `brand/` เป็นไฟล์โลโก้สำหรับใช้นอกเว็บ

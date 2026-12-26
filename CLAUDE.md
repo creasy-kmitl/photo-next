@@ -103,6 +103,13 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Photo layout    | `layout-grid`, `layout-dashboard` |
 | Open a map      | `map-pin`                         |
 | Zoom a map      | `plus`, `minus`                   |
+| Studio          | `images`                          |
+| Who can see it  | `eye-off`, `link`, `globe`        |
+| View a page     | `eye`                             |
+| Arrange photos  | `layers`                          |
+| Shuffle         | `shuffle`                         |
+| Move up, down   | `arrow-up`, `arrow-down`          |
+| Add English     | `languages`                       |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 
