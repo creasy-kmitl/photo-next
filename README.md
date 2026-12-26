@@ -54,6 +54,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/lib/components/logo.svelte`: โลโก้บนหน้าเว็บ ส่วน `brand/` เป็นไฟล์โลโก้สำหรับใช้นอกเว็บ
 - `messages/`: ข้อความไทยและอังกฤษ ภาษาหลักคือไทย
 - `src/routes/+error.svelte`: หน้า 404 และหน้า error ที่ผู้ใช้เห็น โดยดูจาก status เท่านั้น ไม่แสดงข้อความของ error
+- `src/lib/components/loading-scene.svelte`: ภาพระหว่างรอ ขึ้นเมื่อเปลี่ยนหน้านานเกินครึ่งวินาที
 - `src/error.html`: หน้าสำรองเมื่อสร้างหน้าปกติไม่ได้ เช่น ฐานข้อมูลล่ม จึงมีทั้งสองภาษาและไม่ใช้ไฟล์อื่น
 - `src/routes/fonts.css`: สลับหน้าที่ของสองฟอนต์ได้ที่นี่
 - `src/routes/layout.css`: ธีมจาก shadcn-svelte preset `b38BnVzik`

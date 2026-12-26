@@ -314,7 +314,8 @@ const TORSO = [
 ];
 const shadow = (w) => F(E(0, 0, w, w * 0.13, 14), '#15131c', 0.18);
 
-export function eventPhotographer({ spoiled = false } = {}) {
+/** `shooting`: the camera and the hands are in a group that moves. */
+export function eventPhotographer({ spoiled = false, shooting = false } = {}) {
 	const hair = C.hairB;
 	const back = P(
 		[
@@ -371,6 +372,7 @@ export function eventPhotographer({ spoiled = false } = {}) {
 			C.lime,
 			{ s: 12 }
 		);
+	const holding = (body) => (shooting ? T(0, 0, 1, body, 0, 'lift') : body);
 	return (
 		shadow(70) +
 		legs(C.sand, C.coral) +
@@ -403,15 +405,17 @@ export function eventPhotographer({ spoiled = false } = {}) {
 		) +
 		F(RR(-37, -88, 18, 17, 2), [0.35, 0.07, 262]) +
 		F(RR(19, -88, 18, 17, 2), [0.35, 0.07, 262]) +
-		T(0, -206, 1, head, -3) +
+		T(0, -206, 1, head, -3, shooting ? 'nod' : '') +
 		S('M-22 -149L-30 -124M22 -149L30 -124', C.lime, 5) +
-		T(0, -108, 0.98, camera(1, true)) +
-		P(limb(-53, -100, -36, -96, 13, 11), C.coral) +
-		(spoiled
-			? P(limb(74, -116, 88, -142, 13, 11), C.coral) + T(98, -192, 1.1, photo(1, 8, 3))
-			: P(limb(53, -100, 36, -96, 13, 11), C.coral)) +
-		hand(-34, -99, C.skin3) +
-		(spoiled ? hand(90, -154, C.skin3) : hand(34, -99, C.skin3))
+		holding(
+			T(0, -108, 0.98, camera(1, true)) +
+				P(limb(-53, -100, -36, -96, 13, 11), C.coral) +
+				(spoiled
+					? P(limb(74, -116, 88, -142, 13, 11), C.coral) + T(98, -192, 1.1, photo(1, 8, 3))
+					: P(limb(53, -100, 36, -96, 13, 11), C.coral)) +
+				hand(-34, -99, C.skin3) +
+				(spoiled ? hand(90, -154, C.skin3) : hand(34, -99, C.skin3))
+		)
 	);
 }
 
@@ -549,7 +553,8 @@ export function networkKeeper({ unplugged = false } = {}) {
 	);
 }
 
-export function webCoder({ alarmed = false } = {}) {
+/** `typing`: the head and the arms are in groups that move, and the hands are above a keyboard. */
+export function webCoder({ alarmed = false, typing = false } = {}) {
 	const hair = P(
 		[
 			[-62, 8],
@@ -584,7 +589,11 @@ export function webCoder({ alarmed = false } = {}) {
 		P(RR(-79, -14, 23, 42, 7), C.lime, { s: 14 }) +
 		P(RR(56, -14, 23, 42, 7), C.lime, { s: 14 });
 	const head =
-		face(C.skin, eye(-22, 6) + eye(22, 6), alarmed ? gasp(33) : grin(28)) +
+		face(
+			C.skin,
+			typing ? T(0, 6, 1, eye(-22, 0) + eye(22, 0), 0, 'blink') : eye(-22, 6) + eye(22, 6),
+			alarmed ? gasp(33) : typing ? smile(26) : grin(28)
+		) +
 		hair +
 		(alarmed ? worriedBrows(22, -14, C.hairB) : '') +
 		cans;
@@ -616,7 +625,7 @@ export function webCoder({ alarmed = false } = {}) {
 			{ s: 24 }
 		) +
 		S('M-13 -50L-14 -28M13 -50L14 -28', C.white, 4) +
-		T(0, -118, 1, head) +
+		T(0, -118, 1, head, 0, typing ? 'nod' : '') +
 		(alarmed
 			? P(limb(-50, -42, -88, -40, 16, 13), hood) +
 				P(limb(50, -42, 88, -40, 16, 13), hood) +
@@ -624,7 +633,23 @@ export function webCoder({ alarmed = false } = {}) {
 				P(limb(88, -40, 72, -76, 13, 11), hood) +
 				hand(-60, -88, C.skin, 12) +
 				hand(60, -88, C.skin, 12)
-			: P(limb(-55, -36, -68, -6, 16, 13), hood) + P(limb(55, -36, 68, -6, 16, 13), hood))
+			: typing
+				? [-1, 1]
+						.map(
+							(side) =>
+								P(limb(side * 50, -42, side * 78, -16, 16, 13), hood) +
+								// Drawn from the elbow, so that the arm turns around it.
+								T(
+									side * 78,
+									-16,
+									1,
+									P(limb(0, 0, side * -34, -8, 13, 11), hood) + hand(side * -46, -9, C.skin, 12),
+									0,
+									side < 0 ? 'tap-left' : 'tap-right'
+								)
+						)
+						.join('')
+				: P(limb(-55, -36, -68, -6, 16, 13), hood) + P(limb(55, -36, 68, -6, 16, 13), hood))
 	);
 }
 export const laptop = (s = 1, broken = false) =>
@@ -695,16 +720,41 @@ export const cup = (s = 1) =>
 			S('M3 -43L9 -66', C.lime, 5)
 	);
 
-function wheel(x, y, r) {
+/** The coder's hot drink. */
+export const mug = () =>
+	S('M14 -30L25 -28L25 -14L13 -10', C.lime, 6) +
+	P(
+		[
+			[-16, -40],
+			[16, -40],
+			[14, 0],
+			[-14, 0]
+		],
+		C.lime,
+		{ s: 13 }
+	) +
+	F(
+		[
+			[-16, -40],
+			[16, -40],
+			[15, -34],
+			[-15, -34]
+		],
+		[0.4, 0.05, 50]
+	);
+
+function wheel(x, y, r, spin) {
 	const spokes = Array.from({ length: 5 }, (_, i) => {
 		const a = i * 1.2566 + 0.3;
-		return S(`M${x} ${y}L${x + Math.cos(a) * r * 0.66} ${y + Math.sin(a) * r * 0.66}`, C.lime, 6);
+		const [X, Y] = [Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.66];
+		// Drawn from the middle of the wheel, so that the spokes turn around it.
+		return spin ? S(`M0 0L${X} ${Y}`, C.lime, 6) : S(`M${x} ${y}L${x + X} ${y + Y}`, C.lime, 6);
 	}).join('');
 	return (
 		P(E(x, y, r, r, 16), C.dark, { s: 17, k: 0.3 }) +
 		F(E(x, y, r * 0.7, r * 0.7, 14), [0.52, 0.015, 270]) +
 		F(E(x, y, r * 0.6, r * 0.6, 14), [0.24, 0.02, 280]) +
-		spokes +
+		(spin ? T(x, y, 1, spokes, 0, 'spin') : spokes) +
 		`<path d="${
 			'M' +
 			E(x, y, r * 0.38, r * 0.38, 12)
@@ -715,14 +765,15 @@ function wheel(x, y, r) {
 		P(E(x, y, 9, 9, 8), C.grey, { s: 9 })
 	);
 }
-export function bigBikeRider({ lost = false } = {}) {
+/** `riding`: the spokes are in groups that turn. */
+export function bigBikeRider({ lost = false, riding = false } = {}) {
 	const red = [0.62, 0.19, 28],
 		jac = [0.36, 0.025, 270];
 	const bikeBack =
 		S('M118 -58L84 -150', C.grey, 11) +
 		S('M-108 -58L-34 -78', [0.5, 0.015, 270], 13) +
-		wheel(-108, -56, 56) +
-		wheel(120, -56, 56) +
+		wheel(-108, -56, 56, riding) +
+		wheel(120, -56, 56, riding) +
 		S('M122 -58L88 -152', [0.82, 0.01, 265], 9);
 	const engine =
 		P(

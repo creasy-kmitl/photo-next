@@ -1,7 +1,16 @@
 // @ts-nocheck
 // The pictures on the site. Name the characters by what they do, never by a person's name.
 import { P, E, F, S, R, RR, T, reseed } from './poly.mjs';
-import { C, bigBikeRider, eventPhotographer, networkKeeper, webCoder, laptop } from './cast.mjs';
+import {
+	C,
+	bigBikeRider,
+	eventPhotographer,
+	networkKeeper,
+	webCoder,
+	laptop,
+	mug,
+	photo
+} from './cast.mjs';
 const lab = ([l, c, h]) => [
 	l,
 	c * Math.cos((h * Math.PI) / 180),
@@ -125,6 +134,244 @@ export function brokenLaptop() {
 export function spoiledPrint() {
 	reseed(19);
 	return wrap(300, 330, T(126, 316, 1, eventPhotographer({ spoiled: true })));
+}
+
+/**
+ * A page is on its way: the web coder types, and a small web page fills up next to them. It holds
+ * still at its last frame, with the page complete, unless `moving`.
+ */
+export function building({ moving = false } = {}) {
+	reseed(64);
+	const wood = [0.55, 0.08, 52];
+	// Each part of the page appears at its own moment, then all of them leave together.
+	const parts = [];
+	const part = (x, y, body) => {
+		parts.push(body);
+		return T(x, y, 1, body, 0, `part-${parts.length - 1}`);
+	};
+	const line = (x, y, w, c) => part(x, y, F(RR(0, 0, w, 7, 2), c));
+	const picture = (x, y, kind) =>
+		part(
+			x,
+			y,
+			F(
+				RR(0, 0, 44, 32, 4),
+				[
+					[0.88, 0.08, 220],
+					[0.5, 0.13, 350],
+					[0.9, 0.07, 80]
+				][kind]
+			) +
+				[
+					F(E(33, 9, 4, 4, 8), C.butter) +
+						F(
+							[
+								[4, 32],
+								[16, 12],
+								[30, 32]
+							],
+							C.limeD
+						) +
+						F(
+							[
+								[22, 32],
+								[32, 19],
+								[42, 32]
+							],
+							C.lime
+						),
+					F(
+						[
+							[8, 0],
+							[15, 0],
+							[26, 32],
+							[10, 32]
+						],
+						C.butter,
+						0.7
+					) +
+						F(
+							[
+								[28, 0],
+								[35, 0],
+								[32, 32],
+								[16, 32]
+							],
+							C.coral,
+							0.8
+						),
+					F(E(16, 15, 6, 6, 9), C.skin2) +
+						F(E(29, 16, 6, 6, 9), C.skin) +
+						F(
+							[
+								[6, 32],
+								[10, 22],
+								[22, 22],
+								[24, 32]
+							],
+							C.teal
+						) +
+						F(
+							[
+								[21, 32],
+								[24, 23],
+								[35, 23],
+								[39, 32]
+							],
+							C.coral
+						)
+				][kind]
+		);
+	const site =
+		P(RR(0, 0, 164, 132, 8), C.white, { s: 40, z: 0.1, k: 0.1, j: 0.006 }) +
+		F(RR(0, 0, 164, 18, 6), C.ink) +
+		F(E(12, 9, 3, 3, 7), C.coral) +
+		F(E(22, 9, 3, 3, 7), C.butter) +
+		F(E(32, 9, 3, 3, 7), C.lime) +
+		line(12, 28, 52, C.limeD) +
+		line(12, 41, 100, C.grey) +
+		picture(12, 56, 0) +
+		picture(60, 56, 1) +
+		picture(108, 56, 2) +
+		line(12, 98, 38, C.ink) +
+		line(12, 111, 124, C.grey);
+	const cycle = 5;
+	const css = `
+.nod{animation:nod 1.2s ease-in-out infinite}
+@keyframes nod{50%{transform:translateY(3px) rotate(1.5deg)}}
+.blink{animation:blink 3.7s linear infinite}
+@keyframes blink{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}
+.tap-left,.tap-right{animation:tap .34s ease-in-out infinite}
+.tap-right{animation-name:tap-back;animation-duration:.42s}
+@keyframes tap{50%{transform:rotate(9deg)}}
+@keyframes tap-back{50%{transform:rotate(-9deg)}}
+.float{animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px)}}
+.steam{animation:steam 2.4s ease-in-out infinite}
+@keyframes steam{0%{opacity:0;transform:translateY(5px)}50%{opacity:1}100%{opacity:0;transform:translateY(-7px)}}
+${parts
+	.map((_, i) => {
+		const start = 4 + i * 9;
+		return `.part-${i}{animation:part-${i} ${cycle}s linear infinite}
+@keyframes part-${i}{0%,${start}%{transform:scaleX(0);opacity:1}${start + 7}%,94%{transform:none;opacity:1}99%,100%{transform:none;opacity:0}}`;
+	})
+	.join('\n')}`;
+	return wrap(
+		460,
+		330,
+		(moving ? `<style>${css}</style>` : '') +
+			F(E(200, 316, 180, 10, 16), '#15131c', 0.18) +
+			T(270, 34, 1, site, 0, 'float') +
+			T(172, 238, 1, webCoder({ typing: true })) +
+			P(R(46, 246, 12, 70), wood, { s: 12 }) +
+			P(R(342, 246, 12, 70), wood, { s: 12 }) +
+			P(RR(20, 236, 360, 14, 3), [0.68, 0.09, 60], { s: 26 }) +
+			// The keyboard lies on the desk, in front of the coder.
+			P(
+				[
+					[112, 226],
+					[232, 226],
+					[242, 238],
+					[102, 238]
+				],
+				[0.82, 0.012, 265],
+				{ s: 24, z: 0.2 }
+			) +
+			S('M120 230L224 230M116 234L228 234', C.grey, 2, 'stroke-dasharray="6 5"') +
+			T(
+				300,
+				237,
+				0.86,
+				mug() + S('M-6 -50L-2 -58L-7 -66M7 -50L11 -58L6 -66', C.grey, 3, 'class="steam"')
+			)
+	);
+}
+
+/** Another wait: the event photographer takes pictures, and the prints appear on a line above. */
+export function shooting({ moving = false } = {}) {
+	reseed(82);
+	const cycle = 6;
+	const css = `
+.nod{animation:nod ${cycle / 3}s ease-in-out infinite}
+@keyframes nod{0%,30%,100%{transform:none}12%{transform:translateY(3px) rotate(3deg)}}
+.lift{animation:lift ${cycle / 3}s ease-in-out infinite}
+@keyframes lift{0%,30%,100%{transform:none}12%{transform:translateY(-9px)}}
+.flash{opacity:0;animation:flash ${cycle / 3}s linear infinite}
+@keyframes flash{0%,11%{opacity:0;transform:scale(.2)}14%{opacity:1;transform:scale(1)}24%,100%{opacity:0;transform:scale(1.35)}}
+${[0, 1, 2]
+	.map((i) => {
+		const start = Math.round((i * 100) / 3 + 5);
+		return `.print-${i}{animation:print-${i} ${cycle}s ease-out infinite}
+@keyframes print-${i}{0%,${start}%{opacity:0;transform:translateY(46px) scale(.3) rotate(0)}${start + 5}%{opacity:1;transform:scale(1.08) rotate(9deg)}${start + 10}%{transform:rotate(-6deg)}${start + 15}%{transform:rotate(3deg)}${start + 20}%,95%{opacity:1;transform:none}100%{opacity:0;transform:none}}`;
+	})
+	.join('\n')}`;
+	const star = Array.from({ length: 16 }, (_, i) => {
+		const a = (i * Math.PI) / 8,
+			r = i % 2 ? 17 : i % 4 ? 38 : 56;
+		return [Math.cos(a) * r, Math.sin(a) * r];
+	});
+	const print = (x, y, i, r) =>
+		T(
+			x,
+			y,
+			1,
+			T(0, 38, 1.05, photo(1, 0, i)) + P(RR(-5, -8, 10, 20, 2), C.lime, { s: 8 }),
+			r,
+			`print-${i}`
+		);
+	return wrap(
+		460,
+		400,
+		(moving ? `<style>${css}</style>` : '') +
+			S('M14 14L110 34L230 42L350 34L446 14', [0.55, 0.08, 52], 3) +
+			print(96, 32, 0, -4) +
+			print(230, 42, 1, 2) +
+			print(364, 32, 2, 4) +
+			T(230, 392, 0.86, eventPhotographer({ shooting: true })) +
+			(moving ? T(230, 266, 1, F(star, C.butter) + T(0, 0, 0.6, F(star, '#fff')), 0, 'flash') : '')
+	);
+}
+
+/** Another wait: the big-bike rider is on the way, with prints flying out of the bag. */
+export function riding({ moving = false } = {}) {
+	reseed(28);
+	const W = 520;
+	const css = `
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bob{animation:bob .45s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.trees{animation:pass 5s linear infinite}
+.road{animation:pass 1.6s linear infinite}
+@keyframes pass{to{transform:translateX(-${W}px)}}
+.fly-0,.fly-1{animation:fly 2.4s linear infinite}
+.fly-1{animation-delay:-1.2s}
+@keyframes fly{0%{opacity:0;transform:translate(90px,34px) scale(.3) rotate(60deg)}20%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(-60px,-26px) rotate(-50deg)}}`;
+	// Drawn twice, one width apart, so that the second takes over where the first ends.
+	const twice = (body, cls) => T(0, 0, 1, body + T(W, 0, 1, body), 0, cls);
+	const fade =
+		'<linearGradient id="g"><stop stop-color="#000"/><stop offset=".16" stop-color="#fff"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="520" height="370"><path fill="url(#g)" d="M0 0H520V370H0Z"/></mask>';
+	const dashes = [0, 130, 260, 390].map((x) => F(RR(x + 20, 351, 70, 6, 2), '#fff')).join('');
+	return wrap(
+		W,
+		370,
+		(moving ? `<style>${css}</style>` : '') +
+			`<defs>${fade}</defs><g mask="url(#m)">` +
+			twice(
+				pine(60, 336, 1.5) +
+					pine(150, 336, 1.05, [0.62, 0.13, 140]) +
+					pine(290, 336, 1.7) +
+					pine(385, 336, 1.15, [0.62, 0.13, 140]) +
+					pine(470, 336, 1.35),
+				'trees'
+			) +
+			F(R(0, 334, W, 36), [0.52, 0.015, 270]) +
+			twice(dashes, 'road') +
+			'</g>' +
+			T(52, 128, 0.72, photo(1, -14, 2), 0, 'fly-0') +
+			T(98, 82, 0.72, photo(1, 10, 0), 0, 'fly-1') +
+			T(278, 350, 0.92, bigBikeRider({ riding: true }), 0, 'bob')
+	);
 }
 
 /**
