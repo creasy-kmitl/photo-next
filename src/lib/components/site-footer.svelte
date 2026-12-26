@@ -41,7 +41,7 @@
 			<a href={resolve('/privacy')} class={link}>{m.privacy_title()}</a>
 			<a href={resolve('/terms')} class={link}>{m.terms_title()}</a>
 			{#if !compact}
-				<div class="-mx-3 text-foreground"><LanguageSwitcher /></div>
+				<div class="-mx-3 text-foreground"><LanguageSwitcher small /></div>
 			{/if}
 		</div>
 	</div>

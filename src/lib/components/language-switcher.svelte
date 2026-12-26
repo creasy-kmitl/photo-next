@@ -6,6 +6,9 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, locales, setLocale, type Locale } from '#lib/paraglide/runtime.js';
 
+	/** `small` is for the footer. */
+	let { small = false }: { small?: boolean } = $props();
+
 	const names: Record<Locale, string> = { th: 'ไทย', en: 'English' };
 	const current = getLocale();
 </script>
@@ -13,7 +16,7 @@
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
-			<Button {...props} variant="ghost" size="sm" class="gap-1.5">
+			<Button {...props} variant="ghost" size={small ? 'sm' : 'default'} class="gap-1.5">
 				<Flag locale={current} />
 				<span class="sr-only">{m.language()}</span>
 				{names[current]}

@@ -188,13 +188,13 @@ for (const viewport of [
 		const listTop = () => cards(page).first().boundingBox();
 		await categories.getByRole('link', { name: 'ประเพณี' }).click();
 		await expect(page).toHaveURL('/?category=culture');
-		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(124);
+		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(120);
 
 		const inBar = header.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
 		await inBar.pressSequentially('ลอย', { delay: 60 });
 		await expect(page).toHaveURL(/q=.*&category=culture/);
 		await expect(cards(page)).toHaveCount(1);
-		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(124);
+		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(120);
 		await expect(inBar).toBeFocused();
 
 		// Typing carries on in the page's own box when it comes back.

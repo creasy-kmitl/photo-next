@@ -41,7 +41,7 @@
 	{#if filter.sort !== albumSorts[0]}
 		<input type="hidden" name="sort" value={filter.sort} />
 	{/if}
-	<InputGroup.Root class={small ? 'h-8' : 'h-11'}>
+	<InputGroup.Root class={small ? 'h-9' : 'h-11'}>
 		<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
 		<!-- 16px text also when small: Safari on phones zooms in on anything smaller. -->
 		<InputGroup.Input

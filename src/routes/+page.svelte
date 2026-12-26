@@ -79,8 +79,8 @@
 			}
 			boxGone = !isIntersecting;
 		};
-		// The bar covers the top 64px.
-		const observer = new IntersectionObserver(seen, { rootMargin: '-64px 0px 0px' });
+		// The bar covers the top 60px.
+		const observer = new IntersectionObserver(seen, { rootMargin: '-60px 0px 0px' });
 		observer.observe(box);
 		return () => observer.disconnect();
 	}
@@ -90,7 +90,7 @@
 		if (!chosenInBar || !boxGone) return;
 		await tick();
 		if (!results) return;
-		const top = results.getBoundingClientRect().top - 124;
+		const top = results.getBoundingClientRect().top - 120;
 		if (top < 0) scrollBy({ top, behavior: 'instant' });
 	}
 
@@ -136,7 +136,6 @@
 	<Button
 		href={address({ category: slug })}
 		variant="outline"
-		size="lg"
 		class="bg-transparent aria-[current]:bg-foreground aria-[current]:text-background"
 		aria-current={slug === data.category ? 'true' : undefined}
 		data-sveltekit-reset={false}
@@ -163,7 +162,7 @@
 
 	<!-- After a choice in the bar, a short list still leaves room to scroll it up to the bar. -->
 	<main
-		class={['flex flex-1 flex-col gap-5 pt-2 pb-16', chosenInBar && 'min-h-[calc(100dvh+8rem)]']}
+		class={['flex flex-1 flex-col gap-6 pt-3 pb-16', chosenInBar && 'min-h-[calc(100dvh+8rem)]']}
 	>
 		<h1 class="sr-only">{m.albums_title()}</h1>
 		{#if !noAlbums}
@@ -187,19 +186,20 @@
 				<AlbumSortMenu sort={data.sort} onselect={(sort: AlbumSort) => show({ sort })} />
 			</div>
 
-			<!-- Stops below the bar, tucked 8px into its empty edge, and then moves along with it. -->
+			<!-- Stops below the bar and then moves along with it, with 12px around each row. The margin
+			     takes back the space below, so that the albums are as far away as before. -->
 			<div
 				bind:this={categoryRow}
 				data-top-bar
 				class={[
-					'sticky top-14 z-40 transition-[translate] duration-200 ease-out full-width-background motion-reduce:transition-none',
+					'sticky top-15 z-40 -mb-3 pb-3 transition-[translate] duration-200 ease-out full-width-background motion-reduce:transition-none',
 					boxGone && 'full-width-line',
-					topBar.away && '-translate-y-26 motion-reduce:translate-y-0'
+					topBar.away && '-translate-y-27 motion-reduce:translate-y-0'
 				]}
 			>
 				<nav
 					aria-label={m.albums_category()}
-					class="-mx-4 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:-mx-0.5 sm:px-0.5"
+					class="-mx-4 -my-1 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:-mx-0.5 sm:px-0.5"
 				>
 					{@render categoryLink('', m.albums_all())}
 					{#each data.categories as { slug, name, nameEn } (slug)}

@@ -18,13 +18,13 @@
 
 <!-- Leaves on the way down the page and comes back on the way up. It keeps its place in the page,
      so nothing below it moves. -->
-<header class="pointer-events-none sticky top-0 z-40 h-16 shrink-0">
+<header class="pointer-events-none sticky top-0 z-40 h-15 shrink-0">
 	<div
 		data-top-bar
 		class={[
-			'pointer-events-auto relative flex h-full items-center gap-3 transition-[translate] duration-200 ease-out full-width-background motion-reduce:transition-none sm:gap-4',
+			'pointer-events-auto relative flex h-full items-center gap-3 transition-[translate] duration-200 ease-out full-width-background motion-reduce:transition-none',
 			topBar.scrolled && !search && 'full-width-line',
-			topBar.away && '-translate-y-26 motion-reduce:translate-y-0'
+			topBar.away && '-translate-y-27 motion-reduce:translate-y-0'
 		]}
 	>
 		<a
@@ -36,7 +36,7 @@
 		<div class="min-w-0 flex-1">
 			{#if search}
 				<div
-					class="mx-auto max-w-md animate-in duration-200 fade-in slide-in-from-bottom-2 motion-reduce:animate-none"
+					class="animate-in duration-200 fade-in slide-in-from-bottom-2 motion-reduce:animate-none"
 				>
 					{@render search()}
 				</div>
@@ -44,7 +44,7 @@
 		</div>
 		<div class="flex shrink-0 items-center gap-3">
 			<!-- On phones the search box takes its place. The footer has the languages too. -->
-			<div class={[search && 'max-sm:hidden']}><LanguageSwitcher /></div>
+			<div class={['flex', search && 'max-sm:hidden']}><LanguageSwitcher /></div>
 			{#if page.route.id !== '/login'}
 				<AccountLink {user} />
 			{/if}

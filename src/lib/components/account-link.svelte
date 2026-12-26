@@ -10,12 +10,12 @@
 </script>
 
 {#if user}
-	<Button href="/account" variant="outline" size="sm">
+	<Button href="/account" variant="outline">
 		<UserRoundIcon data-icon="inline-start" />
 		<span class="max-w-40 truncate">{user.name || m.account_title()}</span>
 	</Button>
 {:else}
-	<Button href={loginPath(page.url)} size="sm">
+	<Button href={loginPath(page.url)}>
 		<LogInIcon data-icon="inline-start" />
 		{m.login_title()}
 	</Button>
