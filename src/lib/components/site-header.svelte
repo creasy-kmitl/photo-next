@@ -10,8 +10,10 @@
 	/**
 	 * `search`: a search box for the bar, for as long as the one on the page is out of sight. The page
 	 * then has its own row below the bar, which draws the line under both.
+	 * `row`: the page has such a row without a search box.
 	 */
-	let { user, search }: { user: { name: string } | null; search?: Snippet } = $props();
+	type Props = { user: { name: string } | null; search?: Snippet; row?: boolean };
+	let { user, search, row = false }: Props = $props();
 </script>
 
 <svelte:window onscroll={topBar.follow} onfocusin={topBar.showForKeyboard} />
@@ -23,7 +25,7 @@
 		data-top-bar
 		class={[
 			'pointer-events-auto relative flex h-full items-center gap-3 transition-[translate] duration-200 ease-out full-width-background motion-reduce:transition-none',
-			topBar.scrolled && !search && 'full-width-line',
+			topBar.scrolled && !search && !row && 'full-width-line',
 			topBar.away && '-translate-y-27 motion-reduce:translate-y-0'
 		]}
 	>

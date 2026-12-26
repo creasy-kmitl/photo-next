@@ -1,0 +1,164 @@
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { openLocalD1 } from '../../../scripts/local-d1';
+import { canSeeHidden } from './access';
+import { getAlbum, getOriginal, getPhoto, listPhotos } from './album';
+import { createDb } from './db';
+import * as schema from './db/schema';
+import { attachment } from './download';
+
+let d1: Awaited<ReturnType<typeof openLocalD1>>;
+let db: ReturnType<typeof createDb>;
+
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 5, 9, minute));
+
+beforeAll(async () => {
+	d1 = await openLocalD1();
+	db = createDb(d1.DB);
+	await db.insert(schema.user).values([
+		{ id: 'owner', name: 'Owner', email: 'owner@example.com', username: 'owner' },
+		{ id: 'shy', name: 'Shy', email: 'shy@example.com', showCredit: false }
+	]);
+	await db
+		.insert(schema.storageConnection)
+		.values({ id: 'storage', userId: 'owner', provider: 'sample', accountId: 'test' });
+	const album = (id: string, visibility: 'hide' | 'unlist' | 'publish', slug = `${id}-slug`) => ({
+		id,
+		slug,
+		visibility,
+		name: id,
+		storageConnectionId: 'storage',
+		createdBy: 'owner'
+	});
+	await db
+		.insert(schema.album)
+		.values([
+			album('open', 'publish'),
+			album('link', 'unlist'),
+			album('secret', 'hide'),
+			album('other', 'publish', 'open')
+		]);
+	const photo = (id: string, minute: number, values = {}) => ({
+		id,
+		storageConnectionId: 'storage',
+		uploadedBy: 'owner',
+		status: 'ready' as const,
+		storageRef: `/samples/${id}`,
+		fileName: `${id}.jpg`,
+		mimeType: 'image/jpeg',
+		size: 1,
+		checksum: id,
+		takenAt: at(minute),
+		...values
+	});
+	const photos = [
+		photo('c', 2, { uploadedBy: 'shy' }),
+		photo('b', 1),
+		photo('a', 1, { exif: { camera: 'Test', latitude: 0, longitude: 100 } }),
+		photo('d', 3),
+		photo('broken', 0, { status: 'missing' }),
+		photo('hidden', 0)
+	];
+	await db.insert(schema.photo).values(photos);
+	await db.insert(schema.albumPhoto).values(
+		[
+			...['a', 'b', 'c', 'd', 'broken'].map((id) => ['open', id]),
+			['secret', 'hidden'],
+			['secret', 'a']
+		].map(([albumId, photoId]) => ({
+			albumId,
+			photoId,
+			checksum: photoId,
+			takenAt: photos.find(({ id }) => id === photoId)!.takenAt,
+			addedBy: 'owner'
+		}))
+	);
+	await db.insert(schema.section).values([
+		{ id: 'late', albumId: 'open', slug: 'late', name: 'Late', position: 2 },
+		{ id: 'early', albumId: 'open', slug: 'early', name: 'Early', position: 1 },
+		{ id: 'empty', albumId: 'open', slug: 'empty', name: 'Empty' }
+	]);
+	await db.insert(schema.photoSection).values([
+		{ albumId: 'open', sectionId: 'early', photoId: 'a' },
+		{ albumId: 'open', sectionId: 'late', photoId: 'c' },
+		{ albumId: 'open', sectionId: 'late', photoId: 'a' },
+		{ albumId: 'open', sectionId: 'empty', photoId: 'broken' }
+	]);
+});
+afterAll(() => d1.close());
+
+test('finds an album by slug or ID, and a slug wins', async () => {
+	expect((await getAlbum(db, 'open-slug', false))?.id).toBe('open');
+	expect((await getAlbum(db, 'link', false))?.slug).toBe('link-slug');
+	expect((await getAlbum(db, 'open', false))?.id).toBe('other');
+	expect(await getAlbum(db, 'nothing', true)).toBeUndefined();
+});
+
+test('counts only photos that are ready, and leaves out empty sections', async () => {
+	const album = await getAlbum(db, 'open-slug', false);
+	expect(album?.photos).toBe(4);
+	expect(album?.sections.map(({ slug, photos }) => [slug, photos])).toEqual([
+		['early', 1],
+		['late', 2]
+	]);
+});
+
+test('hides a hidden album and what is only in it, except from staff', async () => {
+	for (const name of ['secret', 'secret-slug']) {
+		expect(await getAlbum(db, name, false)).toBeUndefined();
+		expect(await listPhotos(db, name, false, {})).toBeUndefined();
+		expect((await getAlbum(db, name, true))?.id).toBe('secret');
+	}
+	expect(await getPhoto(db, 'hidden', false)).toBeUndefined();
+	expect(await getOriginal(db, 'hidden', false)).toBeUndefined();
+	expect((await getPhoto(db, 'hidden', true))?.id).toBe('hidden');
+	// This one is in an open album too.
+	expect((await getOriginal(db, 'a', false))?.fileName).toBe('a.jpg');
+	expect(await getPhoto(db, 'broken', true)).toBeUndefined();
+});
+
+test('lets only staff who are not suspended see hidden albums', () => {
+	expect(canSeeHidden(null)).toBe(false);
+	expect(canSeeHidden({ role: 'user', suspendedAt: null })).toBe(false);
+	expect(canSeeHidden({ role: 'staff', suspendedAt: null })).toBe(true);
+	expect(canSeeHidden({ role: 'admin', suspendedAt: new Date() })).toBe(false);
+});
+
+test('lists photos by time, in pages, and finds the page of one photo', async () => {
+	const ids = async (filter: Parameters<typeof listPhotos>[3]) => {
+		const list = await listPhotos(db, 'open-slug', false, filter);
+		return list && [list.page, list.pages, ...list.photos.map(({ id }) => id)];
+	};
+	expect(await ids({})).toEqual([1, 1, 'a', 'b', 'c', 'd']);
+	expect(await ids({ limit: 3, page: 2 })).toEqual([2, 2, 'd']);
+	expect(await ids({ section: 'late' })).toEqual([1, 1, 'a', 'c']);
+	expect(await ids({ section: 'nothing' })).toEqual([1, 0]);
+	// a and b were taken at the same time.
+	expect(await ids({ limit: 1, photo: 'a' })).toEqual([1, 4, 'a']);
+	expect(await ids({ limit: 1, photo: 'b' })).toEqual([2, 4, 'b']);
+	expect(await ids({ limit: 1, photo: 'c', section: 'late' })).toEqual([2, 2, 'c']);
+	expect(await ids({ photo: 'd', section: 'late' })).toBeUndefined();
+	expect(await ids({ photo: 'hidden' })).toBeUndefined();
+});
+
+test('shows the place and the uploader, unless that person does not want to be named', async () => {
+	const photo = await getPhoto(db, 'a', false);
+	expect(photo?.location).toEqual({ latitude: 0, longitude: 100 });
+	expect(photo?.camera).toEqual({ camera: 'Test' });
+	expect(photo?.uploader).toEqual({ name: 'Owner', username: 'owner', avatarUrl: null });
+	expect((await getPhoto(db, 'c', false))?.uploader).toBeNull();
+});
+
+test('keeps a section and its photos inside one album', async () => {
+	await expect(
+		db
+			.insert(schema.photoSection)
+			.values({ albumId: 'secret', sectionId: 'early', photoId: 'hidden' })
+	).rejects.toThrow();
+});
+
+test('names a download safely, in any language', () => {
+	expect(attachment('งาน "1".jpg')).toBe(
+		`attachment; filename="___ _1_.jpg"; filename*=UTF-8''%E0%B8%87%E0%B8%B2%E0%B8%99%20%221%22.jpg`
+	);
+	expect(attachment('a\r\nb.jpg')).not.toMatch(/[\r\n]/);
+});

@@ -1,4 +1,6 @@
-// @ts-nocheck -- a drawing, checked by looking at it
+/* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- a drawing, checked by looking at it
+// @ts-nocheck
 /**
  * Draws one sample picture on a canvas. It runs inside the browser, so it can only use what is in it.
  * The same input always gives the same picture. Shot 0 shows the whole place, the others a part of it.

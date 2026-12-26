@@ -86,8 +86,8 @@ async function drawNext(sets: [string, string][]) {
 				const [width, height] = shapes[index % shapes.length];
 				const input: Parameters<typeof drawPicture>[0] = [scene, seed, index, width, height, 600];
 				const [full, thumb] = await page.evaluate(drawPicture, input);
-				writeFileSync(`${unfinished}/${index}.jpg`, Buffer.from(full, 'base64'));
-				writeFileSync(`${unfinished}/${index}.webp`, Buffer.from(thumb, 'base64'));
+				writeFileSync(`${unfinished}/${index}.jpg`, full, 'base64');
+				writeFileSync(`${unfinished}/${index}.webp`, thumb, 'base64');
 			}
 			renameSync(unfinished, `${folder}/${set}`);
 		}

@@ -1,0 +1,46 @@
+import { error, redirect } from '@sveltejs/kit';
+import { photosPerPage } from '#lib/album-photos.svelte.js';
+import { createApi } from '#lib/api.js';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ fetch, params, url }) => {
+	const read = (name: string) => url.searchParams.get(name)?.slice(0, 100) || undefined;
+	const [section, photo] = [read('section'), read('photo')];
+	const api = createApi(url.origin, fetch).v1.albums({ album: params.album });
+	const list = (query: { photo?: string }) =>
+		api.photos.get({ query: { section, limit: photosPerPage, ...query } });
+
+	const [album, first, opened] = await Promise.all([
+		api.get(),
+		list({}),
+		photo ? list({ photo }) : undefined
+	]);
+	// The same answer for a hidden album as for one that does not exist.
+	if (album.error) error(album.error.status === 500 ? 500 : 404, 'There is no such album.');
+	if (first.error) error(500, 'The photos could not be loaded.');
+
+	/** This album's address without the parts of the old one that lead nowhere. */
+	const goTo = (without: string[]) => {
+		const query = new URLSearchParams(url.searchParams);
+		for (const name of without) query.delete(name);
+		const path = `/album/${encodeURIComponent(album.data.slug)}`;
+		redirect(307, query.size ? `${path}?${query}` : path);
+	};
+	if (section && !album.data.sections.some(({ slug }) => slug === section)) goTo(['section']);
+	if (opened?.error) goTo(['photo']);
+	// An ID leads to the address people know.
+	if (params.album !== album.data.slug) goTo([]);
+
+	const place = opened?.data?.photos.findIndex(({ id }) => id === photo) ?? -1;
+	return {
+		album: album.data,
+		section: section ?? '',
+		first: first.data,
+		opened:
+			opened?.data && place >= 0
+				? { page: opened.data, index: (opened.data.page - 1) * photosPerPage + place }
+				: null,
+		// Only while the three looks are compared.
+		look: read('look') ?? '1'
+	};
+};

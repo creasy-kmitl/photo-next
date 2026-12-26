@@ -227,11 +227,11 @@ function samplePhotos(slug: string, date: string, total: number) {
 							exposure: [1 / 500, 1 / 125, 1 / 60][index % 3],
 							...(index % 2 ? { latitude: 13.7299, longitude: 100.7782 } : {})
 						},
-			// Every tenth is in no section, and every twelfth is in the next one too.
+			// Every tenth is in no section, and every eleventh is in the next one too.
 			sections: groups
 				.filter(
 					(_, place) =>
-						(place === group && index % 10 !== 4) || (place === group + 1 && index % 12 === 0)
+						(place === group && index % 10 !== 4) || (place === group + 1 && index % 11 === 0)
 				)
 				.map(([section]) => `${sampleId(slug)}-${section}`)
 		};
