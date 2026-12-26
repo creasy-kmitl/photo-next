@@ -154,7 +154,7 @@
 		{/if}
 
 		{#if albums.length}
-			<div class="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-4">
+			<div class="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
 				{#each albums as album, index (album.slug)}
 					<AlbumCard {album} large={index === 0 && !data.filtered} />
 				{/each}

@@ -30,14 +30,15 @@
 <a
 	href="/album/{album.slug}"
 	class={cn(
-		'group flex min-w-0 flex-col gap-3 rounded-(--cover-radius) outline-none [--cover-radius:var(--radius-xl)] focus-visible:ring-3 focus-visible:ring-ring/50 sm:[--cover-radius:var(--radius-2xl)]',
-		large && 'col-span-2 lg:row-span-2'
+		'group flex min-w-0 flex-col gap-3 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+		large && 'sm:col-span-2 lg:row-span-2'
 	)}
 >
 	<div
 		class={cn(
-			'relative flex items-center justify-center overflow-hidden rounded-(--cover-radius) bg-muted',
-			large ? 'aspect-3/2 lg:aspect-auto lg:min-h-0 lg:flex-1' : 'aspect-4/3'
+			'relative flex items-center justify-center overflow-hidden rounded-2xl bg-muted',
+			'aspect-3/2',
+			large ? 'lg:aspect-auto lg:min-h-0 lg:flex-1' : 'sm:aspect-4/3'
 		)}
 	>
 		{#if album.coverUrl}
@@ -59,14 +60,19 @@
 				alt=""
 				loading={large ? 'eager' : 'lazy'}
 				class={cn(
-					'absolute bottom-2 left-2 max-w-3/5 rounded-[calc(var(--cover-radius)-0.5rem)] bg-white object-contain shadow-sm',
-					large ? 'h-13 p-1.5 sm:h-16 sm:p-2' : 'h-9 p-1 sm:h-11 sm:p-1.5'
+					'absolute bottom-2 left-2 h-13 max-w-3/5 rounded-[calc(var(--radius-2xl)-0.5rem)] bg-white object-contain p-1.5 shadow-sm',
+					large ? 'sm:h-16 sm:p-2' : 'sm:h-11'
 				)}
 			/>
 		{/if}
 	</div>
 	<div class="flex flex-col gap-1 px-1">
-		<h2 class={cn('line-clamp-2 leading-snug font-medium', large && 'text-xl font-semibold')}>
+		<h2
+			class={cn(
+				'line-clamp-2 text-lg leading-snug font-medium',
+				large ? 'sm:text-xl sm:font-semibold' : 'sm:text-base'
+			)}
+		>
 			{album.name}
 		</h2>
 		{#if album.description}
