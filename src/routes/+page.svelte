@@ -4,12 +4,16 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { createApi } from '#lib/api.js';
+	import { albumAddress } from '#lib/album-address.js';
 	import unplugged from '#lib/assets/unplugged.svg';
+	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
 	import AccountLink from '#lib/components/account-link.svelte';
 	import AlbumCard from '#lib/components/album-card.svelte';
+	import AlbumSortMenu from '#lib/components/album-sort-menu.svelte';
 	import LanguageSwitcher from '#lib/components/language-switcher.svelte';
 	import Logo from '#lib/components/logo.svelte';
+	import Pagination from '#lib/components/pagination.svelte';
+	import SiteFooter from '#lib/components/site-footer.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
@@ -18,56 +22,29 @@
 
 	let { data }: PageProps = $props();
 
-	// These start over whenever the page loads new data.
-	let albums = $derived(data.albums);
-	let next = $derived(data.next);
-	let loading = $state(false);
-	let failed = $state(false);
-
 	let query = $state(page.url.searchParams.get('q') ?? '');
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
-	const noAlbums = $derived(!data.filtered && !albums.length);
+	const noAlbums = $derived(!data.filtered && !data.albums.length);
 
-	/** The address of a search for what is in the box now, within one category. */
-	function address(category: string) {
-		const filter = Object.entries({ q: query.trim(), category }).filter(([, value]) => value);
-		return filter.length ? `/?${new URLSearchParams(filter)}` : '/';
-	}
+	/** The address of a search for what is in the box now. Any change starts again at page 1. */
+	const address = (change: Partial<Parameters<typeof albumAddress>[0]> = {}) =>
+		albumAddress({ q: query.trim(), category: data.category, sort: data.sort, ...change });
 
-	function search(delay = 0) {
+	function show(change: Parameters<typeof address>[0] = {}, delay = 0) {
 		clearTimeout(timer);
 		timer = setTimeout(() => {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
-			void goto(address(data.category), { replace: true, reset: false });
+			void goto(address(change), { replace: true, reset: false });
 		}, delay);
 	}
 
 	// While someone types, the box is ahead of the page. After any other navigation, follow the page.
 	afterNavigate(({ type }) => {
-		failed = false;
 		if (type === 'goto') return;
 		clearTimeout(timer);
 		query = data.q;
 	});
-
-	async function showOlder() {
-		const from = data;
-		loading = true;
-		failed = false;
-		const result = await createApi(page.url.origin)
-			.v1.albums.get({ query: { q: from.q, category: from.category, after: next ?? undefined } })
-			.catch(() => null);
-		loading = false;
-		// The search changed while this was loading.
-		if (from !== data) return;
-		if (!result?.data) {
-			failed = true;
-			return;
-		}
-		albums = [...albums, ...result.data.albums];
-		next = result.data.next;
-	}
 </script>
 
 <svelte:head>
@@ -76,7 +53,7 @@
 
 {#snippet categoryLink(slug: string, name: string)}
 	<Button
-		href={address(slug)}
+		href={address({ category: slug })}
 		variant="outline"
 		size="lg"
 		class="bg-transparent aria-[current]:bg-foreground aria-[current]:text-background"
@@ -104,17 +81,20 @@
 				action="/"
 				onsubmit={(event) => {
 					event.preventDefault();
-					search();
+					show();
 				}}
 			>
 				{#if data.category}
 					<input type="hidden" name="category" value={data.category} />
 				{/if}
+				{#if data.sort !== albumSorts[0]}
+					<input type="hidden" name="sort" value={data.sort} />
+				{/if}
 				<InputGroup.Root class="h-11">
 					<InputGroup.Addon><SearchIcon /></InputGroup.Addon>
 					<InputGroup.Input
 						bind:value={query}
-						oninput={() => search(250)}
+						oninput={() => show({}, 250)}
 						name="q"
 						maxlength={100}
 						autocomplete="off"
@@ -130,7 +110,7 @@
 								aria-label={m.albums_search_clear()}
 								onclick={() => {
 									query = '';
-									search();
+									show();
 								}}
 							>
 								<XIcon />
@@ -141,21 +121,24 @@
 			</form>
 		{/if}
 
-		{#if data.categories.length}
-			<nav
-				aria-label={m.albums_category()}
-				class="-mx-4 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:-mx-0.5 sm:px-0.5"
-			>
-				{@render categoryLink('', m.albums_all())}
-				{#each data.categories as { slug, name } (slug)}
-					{@render categoryLink(slug, name)}
-				{/each}
-			</nav>
+		{#if !noAlbums}
+			<div class="flex items-center gap-2 sm:gap-4">
+				<nav
+					aria-label={m.albums_category()}
+					class="-ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
+				>
+					{@render categoryLink('', m.albums_all())}
+					{#each data.categories as { slug, name } (slug)}
+						{@render categoryLink(slug, name)}
+					{/each}
+				</nav>
+				<AlbumSortMenu sort={data.sort} onselect={(sort: AlbumSort) => show({ sort })} />
+			</div>
 		{/if}
 
-		{#if albums.length}
+		{#if data.albums.length}
 			<div class="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-				{#each albums as album, index (album.slug)}
+				{#each data.albums as album, index (album.slug)}
 					<AlbumCard {album} first={index === 0} />
 				{/each}
 			</div>
@@ -179,17 +162,16 @@
 			</Empty.Root>
 		{/if}
 
-		{#if next}
-			<div class="mt-4 flex flex-col items-center gap-3">
-				{#if failed}
-					<p role="alert" class="text-sm text-destructive">{m.albums_older_failed()}</p>
-				{/if}
-				<Button variant="outline" size="lg" disabled={loading} onclick={showOlder}>
-					{m.albums_older()}
-				</Button>
+		{#if data.pages > 1}
+			<div class="mt-6">
+				<Pagination
+					page={data.page}
+					pages={data.pages}
+					address={(page: number) => address({ page })}
+				/>
 			</div>
 		{/if}
 	</main>
 
-	<footer class="border-t py-6 text-sm text-muted-foreground">{m.footer()}</footer>
+	<SiteFooter user={data.user} />
 </div>

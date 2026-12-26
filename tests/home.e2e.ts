@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The preview server starts with the sample albums in samples/albums.ts.
 const cards = (page: Page) => page.getByRole('main').locator('a[href^="/album/"]');
+const pages = (page: Page) => page.getByRole('navigation', { name: 'หน้า', exact: true });
 const search = (page: Page) => page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
 
-test('shows published albums, newest first, and loads older ones', async ({ page }) => {
+test('shows published albums, newest first, in pages', async ({ page }) => {
 	await page.goto('/');
 	await expect(cards(page)).toHaveCount(12);
 	await expect(cards(page).first()).toContainText('Winter Market 2026');
@@ -19,12 +20,20 @@ test('shows published albums, newest first, and loads older ones', async ({ page
 	await expect.poll(widths).toEqual([960, 200]);
 	await expect(cards(page).filter({ hasText: 'ลอยกระทง' }).locator('img')).toHaveCount(1);
 
-	const older = page.getByRole('button', { name: 'ดูอัลบั้มเก่ากว่านี้' });
-	await older.click();
-	await expect(cards(page)).toHaveCount(22);
-	await expect(older).toBeHidden();
+	await pages(page).getByRole('link', { name: 'หน้า 2', exact: true }).click();
+	await expect(page).toHaveURL('/?page=2');
+	await expect(cards(page)).toHaveCount(10);
+	await expect(cards(page).first()).toContainText('Acoustic Afternoon');
+	await expect(page.getByRole('link', { name: 'หน้า 2', exact: true })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 	await expect(page.getByText('Photo Walk')).toBeHidden();
 	await expect(page.getByText('Valentine Market')).toBeHidden();
+
+	await page.goBack();
+	await expect(cards(page).first()).toContainText('Winter Market 2026');
 });
 
 test('gives every cover the same size, whatever text is below it', async ({ page }) => {
@@ -39,17 +48,30 @@ test('gives every cover the same size, whatever text is below it', async ({ page
 	expect(new Set(sizes).size).toBe(1);
 });
 
-test('says so when older albums fail to load, and can try again', async ({ page }) => {
-	await page.goto('/');
-	await page.route('**/api/v1/albums?*', (route) => route.abort());
-	const older = page.getByRole('button', { name: 'ดูอัลบั้มเก่ากว่านี้' });
-	await older.click();
-	await expect(page.getByRole('alert')).toBeVisible();
+test('sorts, keeps the order while searching, and starts again at page 1', async ({ page }) => {
+	await page.goto('/?page=2');
+	await page.getByRole('button', { name: 'เรียงตาม' }).click();
+	await page.getByRole('menuitemradio', { name: 'รูปเยอะสุด' }).click();
+	await expect(page).toHaveURL('/?sort=photos');
+	await expect(cards(page).first()).toContainText('พิธีรับปริญญา 2569');
 
-	await page.unroute('**/api/v1/albums?*');
-	await older.click();
-	await expect(cards(page)).toHaveCount(22);
-	await expect(page.getByRole('alert')).toBeHidden();
+	await page.getByRole('link', { name: 'คอนเสิร์ต', exact: true }).click();
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+	await expect(cards(page).first()).toContainText('Freshy Night 2026');
+	// Everything fits on one page.
+	await expect(pages(page)).toBeHidden();
+
+	await page.goto('/?sort=oldest');
+	await expect(cards(page).first()).toContainText('วันถ่ายภาพหมู่บัณฑิต');
+});
+
+test('goes to the last page when the address is past it', async ({ page }) => {
+	await page.goto('/?sort=oldest&page=99');
+	await expect(page).toHaveURL('/?sort=oldest&page=2');
+	await expect(cards(page).last()).toContainText('Winter Market 2026');
+
+	await page.goto('/?page=nonsense&sort=nonsense');
+	await expect(cards(page).first()).toContainText('Winter Market 2026');
 });
 
 test('searches while typing, together with a category', async ({ page }) => {
@@ -89,16 +111,27 @@ test('offers the way back when nothing matches, and never finds hidden albums', 
 test('searches without JavaScript', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const page = await context.newPage();
-	await page.goto('/?category=concert');
+	await page.goto('/?category=concert&sort=oldest');
 	await search(page).fill('Rooftop');
 	await search(page).press('Enter');
 	await expect(cards(page)).toHaveCount(1);
-	await expect(page).toHaveURL('/?category=concert&q=Rooftop');
+	await expect(page).toHaveURL('/?category=concert&sort=oldest&q=Rooftop');
+
+	await page.goto('/');
+	await pages(page).getByRole('link', { name: 'หน้าถัดไป' }).click();
+	await expect(cards(page)).toHaveCount(10);
 	await context.close();
 });
 
 test('refuses broken queries', async ({ request }) => {
-	for (const query of ['limit=0', 'limit=51', 'after=nonsense', `q=${'a'.repeat(101)}`]) {
+	for (const query of [
+		'limit=0',
+		'limit=51',
+		'page=0',
+		'page=x',
+		'sort=name',
+		`q=${'a'.repeat(101)}`
+	]) {
 		expect((await request.get(`/api/v1/albums?${query}`)).status(), query).toBe(422);
 	}
 });

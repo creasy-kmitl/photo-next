@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { albumSorts } from '../../album-sort';
 import { listAlbums, listCategories } from '../albums';
 import { createAuth } from '../auth';
 import { createDb } from '../db';
@@ -38,7 +39,7 @@ export const app = new Elysia({ prefix: '/api' })
 			detail: {
 				summary: 'List published albums',
 				description:
-					'Newest first, by the date of the event. Hidden and unlisted albums are never included, whoever asks. To get the next page, send `next` back as `after`.',
+					'One page at a time, newest first unless `sort` says otherwise. Hidden and unlisted albums are never included, whoever asks.',
 				tags: ['Albums']
 			},
 			query: t.Object({
@@ -46,17 +47,23 @@ export const app = new Elysia({ prefix: '/api' })
 					t.String({
 						maxLength: 100,
 						description:
-							'Words to look for in the name, slug, category and tags. An album must match all of them.'
+							'Words to look for in the name, slug, description, category and tags. An album must match all of them.'
 					})
 				),
 				category: t.Optional(
 					t.String({ maxLength: 100, description: 'Slug of the category to show' })
 				),
-				after: t.Optional(
-					t.String({
-						maxLength: 100,
-						pattern: '^\\d{4}-\\d{2}-\\d{2}_.+$',
-						description: 'The `next` value of the page before this one'
+				sort: t.Optional(
+					t.UnionEnum(albumSorts, {
+						description:
+							'`newest` or `oldest` by the date of the event, or `photos` for the most photos first. `newest` if left out.'
+					})
+				),
+				page: t.Optional(
+					t.Integer({
+						minimum: 1,
+						maximum: 10_000,
+						description: 'Page to show, starting at 1, which is also used if left out'
 					})
 				),
 				limit: t.Optional(
@@ -86,11 +93,13 @@ export const app = new Elysia({ prefix: '/api' })
 							}),
 							{ description: 'The albums on this page' }
 						),
-						next: t.Union([t.String(), t.Null()], {
-							description: 'Send this as `after` to get older albums. Null on the last page.'
-						})
+						total: t.Integer({ description: 'How many albums match, on all pages together' }),
+						pages: t.Integer({ description: 'How many pages there are. 0 when nothing matches.' })
 					},
-					{ description: 'One page of albums. Empty when nothing matches.' }
+					{
+						description:
+							'One page of albums. Empty when nothing matches or `page` is past the last one.'
+					}
 				),
 				422: problem('A query value is too long or has the wrong form'),
 				500: problem('The database cannot be reached')

@@ -117,16 +117,29 @@ test('takes % and _ as plain letters, and long Thai words', async () => {
 	expect(await slugs({ q: 'n '.repeat(50) })).toEqual(['undated', 'same-day', 'freshy']);
 });
 
-test('pages through every album once', async () => {
-	const seen: string[] = [];
-	let after: string | undefined;
-	do {
-		const { albums, next } = await listAlbums(db, { limit: 1, after });
-		seen.push(...albums.map(({ slug }) => slug));
-		after = next ?? undefined;
-	} while (after && seen.length < 10);
+test('sorts by oldest and by most photos', async () => {
+	expect(await slugs({ sort: 'oldest' })).toEqual(['freshy', 'same-day', 'undated', 'sports-day']);
+	expect(await slugs({ sort: 'photos' })).toEqual(['freshy', 'sports-day', 'undated', 'same-day']);
+});
 
-	expect(seen).toEqual(await slugs());
+test.each(['newest', 'oldest', 'photos'] as const)(
+	'pages through every album once, by %s',
+	async (sort) => {
+		const seen: string[] = [];
+		for (const page of [1, 2, 3, 4]) {
+			const result = await listAlbums(db, { sort, page, limit: 1 });
+			expect(result).toMatchObject({ total: 4, pages: 4 });
+			seen.push(...result.albums.map(({ slug }) => slug));
+		}
+		expect(seen).toEqual(await slugs({ sort }));
+		expect(await slugs({ sort, page: 5, limit: 1 })).toEqual([]);
+	}
+);
+
+test('counts the albums that match, not all of them', async () => {
+	const concerts = await listAlbums(db, { category: 'concert', limit: 1 });
+	expect(concerts).toMatchObject({ total: 1, pages: 1 });
+	expect(await listAlbums(db, { q: 'hidden' })).toEqual({ albums: [], total: 0, pages: 0 });
 });
 
 test('counts only photos that are ready', async () => {

@@ -1,11 +1,18 @@
-import { and, asc, desc, eq, exists, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import type { AlbumSort } from '../album-sort';
 import type { createDb } from './db';
 import { album, albumPhoto, albumTag, category, file, photo, tag } from './db/schema';
 
 type Db = ReturnType<typeof createDb>;
 
-type AlbumFilter = { q?: string; category?: string; after?: string; limit?: number };
+type AlbumFilter = {
+	q?: string;
+	category?: string;
+	sort?: AlbumSort;
+	page?: number;
+	limit?: number;
+};
 
 const cover = alias(file, 'cover');
 const logo = alias(file, 'logo');
@@ -28,54 +35,50 @@ const searchText = sql`lower(concat_ws(' ', ${album.name}, ${album.slug}, ${albu
 	where ${albumTag.albumId} = ${album.id}
 )))`;
 
-/** Published albums, newest first. */
+// The ID settles ties, so that no album shows up on two pages.
+const orders = {
+	newest: [desc(day), desc(album.id)],
+	oldest: [asc(day), asc(album.id)],
+	photos: [desc(photos), desc(day), desc(album.id)]
+} satisfies Record<AlbumSort, unknown>;
+
+/** One page of published albums. */
 export async function listAlbums(db: Db, filter: AlbumFilter) {
-	const { q = '', after, limit = 12 } = filter;
+	const { q = '', sort = 'newest', page = 1, limit = 12 } = filter;
 	const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+	const matches = and(
+		listed,
+		filter.category ? eq(category.slug, filter.category) : undefined,
+		// Not LIKE: D1 limits its pattern to 50 bytes, which is only 16 Thai letters.
+		...words.map((word) => sql`instr(${searchText}, ${word}) > 0`)
+	);
 
-	const rows = await db
-		.select({
-			id: album.id,
-			day,
-			slug: album.slug,
-			name: album.name,
-			description: album.description,
-			date: album.eventDate,
-			photos,
-			coverUrl: cover.url,
-			logoUrl: logo.url
-		})
-		.from(album)
-		.leftJoin(category, eq(category.id, album.categoryId))
-		.leftJoin(cover, eq(cover.id, album.thumbnailFileId))
-		.leftJoin(logo, eq(logo.id, album.logoFileId))
-		.where(
-			and(
-				listed,
-				filter.category ? eq(category.slug, filter.category) : undefined,
-				// Not LIKE: D1 limits its pattern to 50 bytes, which is only 16 Thai letters.
-				...words.map((word) => sql`instr(${searchText}, ${word}) > 0`),
-				after ? sql`(${day}, ${album.id}) < (${after.slice(0, 10)}, ${after.slice(11)})` : undefined
-			)
-		)
-		.orderBy(desc(day), desc(album.id))
-		// One more than asked for, to know whether there is a next page.
-		.limit(limit + 1);
-
-	const page = rows.slice(0, limit);
-	const last = page.at(-1);
-	return {
-		albums: page.map(({ slug, name, description, date, photos, coverUrl, logoUrl }) => ({
-			slug,
-			name,
-			description,
-			date,
-			photos,
-			coverUrl,
-			logoUrl
-		})),
-		next: last && rows.length > limit ? `${last.day}_${last.id}` : null
-	};
+	const [albums, [{ total }]] = await Promise.all([
+		db
+			.select({
+				slug: album.slug,
+				name: album.name,
+				description: album.description,
+				date: album.eventDate,
+				photos,
+				coverUrl: cover.url,
+				logoUrl: logo.url
+			})
+			.from(album)
+			.leftJoin(category, eq(category.id, album.categoryId))
+			.leftJoin(cover, eq(cover.id, album.thumbnailFileId))
+			.leftJoin(logo, eq(logo.id, album.logoFileId))
+			.where(matches)
+			.orderBy(...orders[sort])
+			.limit(limit)
+			.offset((page - 1) * limit),
+		db
+			.select({ total: count() })
+			.from(album)
+			.leftJoin(category, eq(category.id, album.categoryId))
+			.where(matches)
+	]);
+	return { albums, total, pages: Math.ceil(total / limit) };
 }
 
 /** Categories with a published album. The others would lead to an empty page. */
