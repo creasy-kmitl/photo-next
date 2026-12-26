@@ -90,7 +90,8 @@
 		ownPlace = element;
 		lookAtRow();
 	};
-	const rowAtTop = $derived(rowPlace < (topBar.away ? 0 : 48));
+	// From where it touches the bar, 12px before it stops there. The line then moves from the bar to it.
+	const rowAtTop = $derived(rowPlace < (topBar.away ? 1 : 60));
 
 	let layout = $derived(data.layout);
 	async function changeLayout(next: PhotoLayout) {

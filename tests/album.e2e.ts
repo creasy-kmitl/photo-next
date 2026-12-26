@@ -46,6 +46,46 @@ test('shows one section, from its first photo', async ({ page }) => {
 	expect(await tiles(page).first().getAttribute('data-photo')).not.toBe(first);
 });
 
+for (const width of [1280, 390]) {
+	test(`another section leaves one line, below the row of sections, ${width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(album);
+		const lines = () =>
+			page.locator('[data-top-bar]').evaluateAll((rows) =>
+				// The bar, then the row of sections.
+				rows.map((row) => getComputedStyle(row, '::after').content !== 'none')
+			);
+		expect(await lines()).toEqual([false, false]);
+		await page.mouse.move(200, 500);
+		// Far down with the bar away, then a little back up with the bar there.
+		for (const back of [0, -200]) {
+			await page.mouse.wheel(0, 1500);
+			await page.waitForTimeout(300);
+			if (back) await page.mouse.wheel(0, back);
+			await page.waitForTimeout(300);
+			expect(await lines()).toEqual([false, true]);
+			const section = sections(page)
+				.getByRole('link')
+				.nth(back ? 0 : 1);
+			await section.click();
+			await expect(section).toHaveAttribute('aria-current', 'true');
+			await page.waitForTimeout(300);
+			expect(await lines()).toEqual([false, true]);
+			const [bar, row, photo] = await Promise.all(
+				['header [data-top-bar]', 'main [data-top-bar]', 'main [data-photo]'].map((place) =>
+					page
+						.locator(place)
+						.first()
+						.evaluate((element) => element.getBoundingClientRect())
+				)
+			);
+			expect([bar.bottom, row.top, photo.top]).toEqual([60, 48, 128]);
+		}
+	});
+}
+
 test('shows a small picture and the number of photos in the button of every section', async ({
 	page
 }) => {
