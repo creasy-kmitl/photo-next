@@ -1,6 +1,7 @@
 <script lang="ts">
 	import HouseIcon from '@lucide/svelte/icons/house';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
+	import SearchIcon from '@lucide/svelte/icons/search';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import brokenLaptop from '#lib/assets/broken-laptop.svg';
@@ -8,7 +9,7 @@
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
+	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ErrorProps, LayoutData } from './$types';
 
@@ -28,32 +29,60 @@
 
 <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
 	<SiteHeader {user} />
-	<main class="flex flex-1 flex-col pt-2 pb-16">
-		<Empty.Root class="px-0">
-			<Empty.Header>
-				<Empty.Media>
-					<img src={notFound ? wrongTurn : brokenLaptop} alt="" class="h-48 w-auto" />
-				</Empty.Media>
-				<p class="text-muted-foreground">{error.status}</p>
-				<h1><Empty.Title class="text-xl">{title}</Empty.Title></h1>
-				<Empty.Description>
-					{notFound ? m.error_not_found_hint() : m.error_failed_hint()}
-				</Empty.Description>
-			</Empty.Header>
-			<Empty.Content class="flex-row justify-center">
-				{#if !notFound}
-					<!-- A full page load, because the app itself may be what failed. -->
-					<Button href={page.url.pathname + page.url.search} data-sveltekit-reload>
-						<RotateCwIcon data-icon="inline-start" />
-						{m.error_retry()}
-					</Button>
-				{/if}
-				<Button href={resolve('/')} variant="outline">
-					<HouseIcon data-icon="inline-start" />
-					{m.page_home()}
+	<main class="flex flex-1 flex-col items-center justify-center gap-6 pt-4 pb-16 text-center">
+		<div class="relative flex w-full justify-center">
+			<p
+				class="text-[44vw] leading-none font-bold tracking-tighter text-primary select-none sm:text-[20rem]"
+			>
+				{error.status}
+			</p>
+			<img
+				src={notFound ? wrongTurn : brokenLaptop}
+				alt=""
+				class="absolute -bottom-2 h-[62%] w-auto sm:h-[68%]"
+			/>
+		</div>
+		<div class="flex flex-col gap-2">
+			<h1 class="text-3xl font-semibold">{title}</h1>
+			<p class="leading-relaxed text-muted-foreground">
+				{notFound ? m.error_not_found_hint() : m.error_failed_hint()}
+			</p>
+		</div>
+		{#if notFound}
+			<form role="search" action={resolve('/')} class="w-full max-w-md">
+				<InputGroup.Root class="h-11">
+					<InputGroup.Input
+						name="q"
+						maxlength={100}
+						autocomplete="off"
+						enterkeyhint="search"
+						class="pl-4 text-base"
+						placeholder={m.albums_search()}
+						aria-label={m.albums_search()}
+					/>
+					<InputGroup.Addon align="inline-end">
+						<InputGroup.Button type="submit" variant="default" size="sm">
+							<SearchIcon data-icon="inline-start" />
+							{m.search()}
+						</InputGroup.Button>
+					</InputGroup.Addon>
+				</InputGroup.Root>
+			</form>
+		{/if}
+		<!-- Equal columns, so that two buttons are as wide as the longer one. -->
+		<div class="grid auto-cols-fr grid-flow-col gap-3">
+			{#if !notFound}
+				<!-- A full page load, because the app itself may be what failed. -->
+				<Button href={page.url.pathname + page.url.search} size="lg" data-sveltekit-reload>
+					<RotateCwIcon data-icon="inline-start" />
+					{m.error_retry()}
 				</Button>
-			</Empty.Content>
-		</Empty.Root>
+			{/if}
+			<Button href={resolve('/')} variant="outline" size="lg">
+				<HouseIcon data-icon="inline-start" />
+				{m.page_home()}
+			</Button>
+		</div>
 	</main>
 	<SiteFooter {user} />
 </div>

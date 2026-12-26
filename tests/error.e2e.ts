@@ -43,9 +43,25 @@ test('offers to try again when a page fails to load', async ({ page }) => {
 	await page.getByRole('link', { name: 'อัลบั้ม', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('เปิดหน้านี้ไม่ได้');
 	await expect(page.getByText('secret detail')).toBeHidden();
+	const width = async (name: string) =>
+		(await page.getByRole('link', { name }).boundingBox())?.width;
+	expect(await width('ลองใหม่')).toBeCloseTo((await width('กลับหน้าแรก'))!, 0);
 
 	await page.unroute(data);
 	await page.getByRole('link', { name: 'ลองใหม่' }).click();
 	await expect(page).toHaveURL('/');
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('อัลบั้ม');
+});
+
+test('searches albums from the missing page, also without JavaScript', async ({ browser }) => {
+	for (const javaScriptEnabled of [true, false]) {
+		const context = await browser.newContext({ javaScriptEnabled });
+		const page = await context.newPage();
+		await page.goto('/album/nothing-here');
+		await page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' }).fill('winter');
+		await page.getByRole('button', { name: 'ค้นหา', exact: true }).click();
+		await expect(page).toHaveURL('/?q=winter');
+		await expect(page.getByRole('main').locator('a[href^="/album/"]')).toHaveCount(1);
+		await context.close();
+	}
 });

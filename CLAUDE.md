@@ -18,6 +18,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Back to home    | `house`             |
 | Try again       | `rotate-cw`         |
 | Show albums     | `images`            |
+| Search          | `search`            |
 | Log in, log out | `log-in`, `log-out` |
 | My account      | `user-round`        |
 | Add, delete     | `plus`, `trash`     |
@@ -27,6 +28,10 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Sort            | `arrow-up-down`     |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
+
+## Buttons side by side
+
+Two or more action buttons next to each other have the same width: put them in `<div class="grid auto-cols-fr grid-flow-col gap-3">`. This does not apply to choices in a row, such as categories.
 
 ## API routes
 
