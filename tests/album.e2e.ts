@@ -162,9 +162,6 @@ test('shows a photo in full screen, with the keyboard and the back button', asyn
 	await expect(page).not.toHaveURL(third);
 	await page.keyboard.press('ArrowLeft');
 	await expect(page).toHaveURL(third);
-	await viewer(page).getByRole('button', { name: 'รายละเอียด' }).click();
-	await expect(viewer(page).getByText('กล้อง')).toBeVisible();
-
 	await page.keyboard.press('Escape');
 	await expect(viewer(page)).toBeHidden();
 	await expect(page).toHaveURL(album);
@@ -669,5 +666,46 @@ for (const touch of [true, false]) {
 			expect(await shared()).toEqual([]);
 		}
 		await context.close();
+	});
+}
+
+for (const width of [1280, 390]) {
+	test(`the details open in a sheet, and only that closes, ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 740 });
+		await page.goto(album);
+		await tiles(page).nth(2).click();
+		const details = page.getByRole('button', { name: 'รายละเอียด' });
+		const sheet = page.getByRole('dialog', { name: 'รายละเอียด' });
+		const position = page.getByText('3 จาก 1204');
+
+		const ways = [
+			() => page.keyboard.press('Escape'),
+			() => sheet.getByRole('button', { name: 'ปิด' }).click(),
+			() => page.mouse.click(20, 100)
+		];
+		for (const close of ways) {
+			await details.click();
+			await expect(sheet.getByText('กล้อง')).toBeVisible();
+			// On the right where there is room, and at the bottom on phones.
+			await expect
+				.poll(async () => {
+					const box = (await sheet.boundingBox())!;
+					return [Math.round(box.x + box.width), Math.round(box.y + box.height), box.x > 0];
+				})
+				.toEqual([width, 740, width > 640]);
+			await close();
+			await expect(sheet).toBeHidden();
+			await expect(position).toBeVisible();
+		}
+		await expect(details).toBeFocused();
+
+		// The photo in full screen works as before.
+		await page.keyboard.press('ArrowRight');
+		await expect(page.getByText('4 จาก 1204')).toBeVisible();
+		await details.click();
+		await expect(sheet).toBeVisible();
+		await page.goBack();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page).toHaveURL(album);
 	});
 }

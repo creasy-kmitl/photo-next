@@ -4,7 +4,6 @@
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import DownloadIcon from '@lucide/svelte/icons/download';
-	import InfoIcon from '@lucide/svelte/icons/info';
 	import ShareIcon from '@lucide/svelte/icons/share-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
@@ -13,9 +12,9 @@
 	import { downloadAddress } from '#lib/download-photos.js';
 	import type { Favorites } from '#lib/favorites.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import DetailsSheet from './details-sheet.svelte';
 	import FilmStrip from './film-strip.svelte';
 	import FavoriteButton from './favorite-button.svelte';
-	import PhotoDetails from './photo-details.svelte';
 
 	type Props = {
 		photos: AlbumPhotos;
@@ -35,7 +34,6 @@
 
 	// svelte-ignore state_referenced_locally
 	let index = $state(start);
-	let showDetails = $state(false);
 	let copied = $state(false);
 	let settled: ReturnType<typeof setTimeout> | undefined;
 	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -168,16 +166,7 @@
 						{/if}
 					</div>
 				</div>
-				<Button
-					variant="ghost"
-					class="max-sm:w-9 max-sm:px-0"
-					aria-expanded={showDetails}
-					aria-controls="photo-details"
-					onclick={() => (showDetails = !showDetails)}
-				>
-					<InfoIcon />
-					<span class="max-sm:sr-only">{m.photo_details()}</span>
-				</Button>
+				<DetailsSheet {photo} />
 				<Button
 					href={photo && downloadAddress(photo.id)}
 					download
@@ -257,15 +246,6 @@
 					<ChevronRightIcon class="size-5" />
 				</Button>
 			</div>
-			{#if showDetails && photo}
-				<aside
-					id="photo-details"
-					aria-label={m.photo_details()}
-					class="overflow-y-auto overscroll-contain bg-card p-5 max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-3/4 max-sm:rounded-t-2xl sm:w-80 sm:shrink-0"
-				>
-					<PhotoDetails {photo} />
-				</aside>
-			{/if}
 		</div>
 
 		<div class="shrink-0 pb-[env(safe-area-inset-bottom)]">
