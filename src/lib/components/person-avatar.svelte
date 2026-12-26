@@ -9,7 +9,7 @@
 
 <Avatar.Root class={className} aria-hidden="true">
 	{#if person.avatarUrl}
-		<Avatar.Image src={person.avatarUrl} alt="" />
+		<Avatar.Image src={person.avatarUrl} alt="" referrerpolicy="no-referrer" />
 	{/if}
 	<Avatar.Fallback class="text-[length:inherit] font-medium">
 		{initial(person.name)}

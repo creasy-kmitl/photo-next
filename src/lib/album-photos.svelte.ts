@@ -41,10 +41,13 @@ export class AlbumPhotos {
 
 	at = (index: number) => this.#photos[index];
 
-	/** The photos from the first one up to the first hole. */
+	/** How far people have come down the list. More can be here already, for the full screen view or a download. */
+	#wanted = $state(photosPerPage);
+	/** The photos for the list on the page: from the first one, without holes. */
 	readonly shown = $derived.by(() => {
 		const hole = this.#photos.indexOf(undefined);
-		return (hole < 0 ? this.#photos : this.#photos.slice(0, hole)) as AlbumPhoto[];
+		const end = Math.min(hole < 0 ? this.total : hole, this.#wanted);
+		return this.#photos.slice(0, end) as AlbumPhoto[];
 	});
 
 	#add({ photos, page }: PhotoPage) {
@@ -68,10 +71,22 @@ export class AlbumPhotos {
 	/** Everything up to and including this place, so that the list on the page has it. */
 	async needUpTo(index: number) {
 		const pages = Math.floor(index / photosPerPage) + 1;
+		this.#wanted = Math.max(this.#wanted, pages * photosPerPage);
 		await Promise.all(Array.from({ length: pages }, (_, page) => this.need(page * photosPerPage)));
 	}
 
-	more = () => this.need(this.shown.length);
+	more = () => {
+		const { length } = this.shown;
+		this.#wanted = length + photosPerPage;
+		return this.need(length);
+	};
+
+	/** The IDs of the photos at these places. Undefined when some of them could not be loaded. */
+	async ids(places: number[]) {
+		await Promise.all(places.map((place) => this.need(place)));
+		const ids = places.flatMap((place) => this.at(place)?.id ?? []);
+		return ids.length === places.length ? ids : undefined;
+	}
 
 	async #fetch(page: number) {
 		this.failed = false;
