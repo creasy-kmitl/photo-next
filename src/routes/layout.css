@@ -127,4 +127,31 @@
 	html {
 		@apply font-sans;
 	}
+	/* Room for the bar at the top, so that it never covers what the keyboard moves to. Not
+	   scroll-padding on the page: with that, typing in the bar's own search box scrolls the page. */
+	:is(main, footer) :is(a, button, input, [tabindex]):not([data-top-bar] *) {
+		scroll-margin-top: 7.5rem;
+	}
+}
+
+/* Reaches both sides of the window from inside a narrower column. A border image is only painted,
+   so it never makes the page wider. */
+@utility full-width-background {
+	border-image-source: conic-gradient(var(--background) 0 0);
+	border-image-slice: 0 fill;
+	border-image-width: 0;
+	border-image-outset: 0 100vw;
+}
+/* For an element that is positioned. */
+@utility full-width-line {
+	&::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: 1px;
+		border-image-source: conic-gradient(var(--border) 0 0);
+		border-image-slice: 0 fill;
+		border-image-width: 0;
+		border-image-outset: 0 100vw;
+	}
 }

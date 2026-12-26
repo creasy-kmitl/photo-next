@@ -160,6 +160,72 @@ test('keeps what is typed right after a click, before the page starts to change'
 	await expect(search(page)).toHaveValue('');
 });
 
+for (const viewport of [
+	{ width: 1280, height: 800 },
+	{ width: 390, height: 844 }
+]) {
+	test(`hides the bar on the way down and brings it back with the search and categories, ${viewport.width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize(viewport);
+		await page.goto('/');
+		const header = page.getByRole('banner');
+		const categories = page.getByRole('navigation', { name: 'หมวด' });
+		const scrollBy = async (distance: number) => {
+			await page.mouse.move(200, 500);
+			await page.mouse.wheel(0, distance);
+		};
+		await expect(search(page)).toHaveCount(1);
+
+		await scrollBy(1000);
+		await expect(header.getByRole('link').first()).not.toBeInViewport();
+		await expect(categories).not.toBeInViewport();
+		await scrollBy(-100);
+		await expect(header.getByRole('link').first()).toBeInViewport();
+		await expect(categories).toBeInViewport();
+
+		// A choice in the bar shows the start of the new list, right below the bar.
+		const listTop = () => cards(page).first().boundingBox();
+		await categories.getByRole('link', { name: 'ประเพณี' }).click();
+		await expect(page).toHaveURL('/?category=culture');
+		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(124);
+
+		const inBar = header.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
+		await inBar.pressSequentially('ลอย', { delay: 60 });
+		await expect(page).toHaveURL(/q=.*&category=culture/);
+		await expect(cards(page)).toHaveCount(1);
+		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(124);
+		await expect(inBar).toBeFocused();
+
+		// Typing carries on in the page's own box when it comes back.
+		await page.evaluate(() => scrollTo(0, 0));
+		await expect(search(page)).toHaveCount(1);
+		await expect(search(page)).toBeFocused();
+		await page.keyboard.type('ก');
+		await expect(search(page)).toHaveValue('ลอยก');
+	});
+}
+
+test('keeps the bar in sight for the keyboard and for less motion', async ({ page }) => {
+	const logo = page.getByRole('banner').getByRole('link').first();
+	const scrollDown = async () => {
+		await page.mouse.move(200, 500);
+		await page.mouse.wheel(0, 1000);
+		await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500);
+	};
+	await page.goto('/');
+	await scrollDown();
+	await expect(logo).not.toBeInViewport();
+	await page.keyboard.press('Tab');
+	await logo.focus();
+	await expect(logo).toBeInViewport();
+
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/');
+	await scrollDown();
+	await expect(logo).toBeInViewport();
+});
+
 test('goes to the last page when the address is past it', async ({ page }) => {
 	await page.goto('/?sort=oldest&page=99');
 	await expect(page).toHaveURL('/?sort=oldest&page=3');

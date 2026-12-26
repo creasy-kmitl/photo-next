@@ -35,6 +35,7 @@ Use the same words on the page, in code and in the database:
 - When one rounded box sits inside another, the inner radius is the outer radius less the gap, and the gap is the same on each side. The logo in `album-card.svelte` is the example.
 - Things in a row have the same size and their edges line up, however long their text is.
 - Album cards are in one column on phones.
+- The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Long lists have numbered pages, with `pagination.svelte`. Do not use "show more" or endless scrolling.
 - Before adding a button, check that nothing on the page already does the same. The 404 page has no "back to home", because the logo in the header leads there.
 - Keep text short. Leave out explanations that people can do without.
