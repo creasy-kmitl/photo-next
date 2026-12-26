@@ -124,14 +124,21 @@
 	<title>{name} · CreasyPhoto NEXT</title>
 </svelte:head>
 
-{#snippet sectionLink(slug: string, text: string)}
+{#snippet sectionLink(slug: string, text: string, picture: string | null | undefined)}
 	<Button
 		href={address({ section: slug })}
 		variant="outline"
-		class="bg-transparent aria-[current]:bg-foreground aria-[current]:text-background"
+		class={[
+			'bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
+			picture && 'pl-1'
+		]}
 		aria-current={slug === data.section ? 'true' : undefined}
 		data-sveltekit-reset={false}
 	>
+		{#if picture}
+			<!-- 4px from the edge of the button on all sides. -->
+			<img src={picture} alt="" class="size-6.5 rounded-full bg-muted object-cover" />
+		{/if}
 		{text}
 	</Button>
 {/snippet}
@@ -158,9 +165,13 @@
 					class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
 				>
 					{#if album.sections.length}
-						{@render sectionLink('', m.albums_all())}
+						{@render sectionLink('', m.albums_all(), album.coverUrl ?? album.sections[0].thumbUrl)}
 						{#each album.sections as section (section.slug)}
-							{@render sectionLink(section.slug, localized(section.name, section.nameEn))}
+							{@render sectionLink(
+								section.slug,
+								localized(section.name, section.nameEn),
+								section.thumbUrl
+							)}
 						{/each}
 					{/if}
 				</nav>

@@ -42,6 +42,15 @@ async function findId(db: Db, slugOrId: string, seeHidden: boolean) {
 export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean) {
 	const id = await findId(db, slugOrId, seeHidden);
 	if (!id) return;
+	// The small copy of the first photo in a section.
+	const firstThumb = db
+		.select({ url: thumb.url })
+		.from(photoSection)
+		.innerJoin(photo, eq(photo.id, photoSection.photoId))
+		.innerJoin(thumb, eq(thumb.id, photo.thumbFileId))
+		.where(and(eq(photoSection.sectionId, section.id), ready))
+		.orderBy(asc(photo.takenAt), asc(photo.id))
+		.limit(1);
 	const [[found], [{ photos }], tags, sections] = await Promise.all([
 		db
 			.select({
@@ -78,7 +87,8 @@ export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean) {
 				slug: section.slug,
 				name: section.name,
 				nameEn: section.nameEn,
-				photos: count()
+				photos: count(),
+				thumbUrl: sql<string | null>`(${firstThumb})`
 			})
 			.from(section)
 			.innerJoin(photoSection, eq(photoSection.sectionId, section.id))

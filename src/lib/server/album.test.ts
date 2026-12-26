@@ -37,6 +37,17 @@ beforeAll(async () => {
 			album('secret', 'hide'),
 			album('other', 'publish', 'open')
 		]);
+	await db.insert(schema.file).values(
+		['a', 'c', 'broken'].map((id) => ({
+			id: `thumb-${id}`,
+			key: id,
+			url: `/thumb/${id}`,
+			kind: 'photo_thumb' as const,
+			mimeType: 'image/webp',
+			size: 1,
+			uploadedBy: 'owner'
+		}))
+	);
 	const photo = (id: string, minute: number, values = {}) => ({
 		id,
 		storageConnectionId: 'storage',
@@ -51,11 +62,14 @@ beforeAll(async () => {
 		...values
 	});
 	const photos = [
-		photo('c', 2, { uploadedBy: 'shy' }),
+		photo('c', 2, { uploadedBy: 'shy', thumbFileId: 'thumb-c' }),
 		photo('b', 1),
-		photo('a', 1, { exif: { camera: 'Test', latitude: 0, longitude: 100 } }),
+		photo('a', 1, {
+			thumbFileId: 'thumb-a',
+			exif: { camera: 'Test', latitude: 0, longitude: 100 }
+		}),
 		photo('d', 3),
-		photo('broken', 0, { status: 'missing' }),
+		photo('broken', 0, { status: 'missing', thumbFileId: 'thumb-broken' }),
 		photo('hidden', 0)
 	];
 	await db.insert(schema.photo).values(photos);
@@ -75,13 +89,19 @@ beforeAll(async () => {
 	await db.insert(schema.section).values([
 		{ id: 'late', albumId: 'open', slug: 'late', name: 'Late', position: 2 },
 		{ id: 'early', albumId: 'open', slug: 'early', name: 'Early', position: 1 },
-		{ id: 'empty', albumId: 'open', slug: 'empty', name: 'Empty' }
+		{ id: 'empty', albumId: 'open', slug: 'empty', name: 'Empty' },
+		{ id: 'last', albumId: 'open', slug: 'last', name: 'Last', position: 3 },
+		{ id: 'plain', albumId: 'open', slug: 'plain', name: 'Plain', position: 4 }
 	]);
 	await db.insert(schema.photoSection).values([
 		{ albumId: 'open', sectionId: 'early', photoId: 'a' },
 		{ albumId: 'open', sectionId: 'late', photoId: 'c' },
 		{ albumId: 'open', sectionId: 'late', photoId: 'a' },
-		{ albumId: 'open', sectionId: 'empty', photoId: 'broken' }
+		{ albumId: 'open', sectionId: 'empty', photoId: 'broken' },
+		{ albumId: 'open', sectionId: 'last', photoId: 'broken' },
+		{ albumId: 'open', sectionId: 'last', photoId: 'd' },
+		{ albumId: 'open', sectionId: 'last', photoId: 'c' },
+		{ albumId: 'open', sectionId: 'plain', photoId: 'd' }
 	]);
 });
 afterAll(() => d1.close());
@@ -98,7 +118,16 @@ test('counts only photos that are ready, and leaves out empty sections', async (
 	expect(album?.photos).toBe(4);
 	expect(album?.sections.map(({ slug, photos }) => [slug, photos])).toEqual([
 		['early', 1],
-		['late', 2]
+		['late', 2],
+		['last', 2],
+		['plain', 1]
+	]);
+	// The first photo that is ready and has a small copy.
+	expect(album?.sections.map(({ thumbUrl }) => thumbUrl)).toEqual([
+		'/thumb/a',
+		'/thumb/a',
+		'/thumb/c',
+		null
 	]);
 });
 

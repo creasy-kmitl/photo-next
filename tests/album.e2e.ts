@@ -46,6 +46,22 @@ test('shows one section, from its first photo', async ({ page }) => {
 	expect(await tiles(page).first().getAttribute('data-photo')).not.toBe(first);
 });
 
+test('shows a small picture in the button of every section', async ({ page }) => {
+	await page.goto('/album/winter-market-2026');
+	const pictures = sections(page).getByRole('link').locator('img');
+	await expect(sections(page).getByRole('link')).toHaveCount(5);
+	await expect(pictures).toHaveCount(5);
+	await expect
+		.poll(() =>
+			pictures.evaluateAll((all: HTMLImageElement[]) => all.every((image) => image.naturalWidth))
+		)
+		.toBe(true);
+	const sizes = await sections(page)
+		.getByRole('link')
+		.evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
+	expect(new Set(sizes)).toEqual(new Set([36]));
+});
+
 test('an ID leads to the address people know, and wrong parts are dropped', async ({ page }) => {
 	const response = await page.request.get('/api/v1/albums/color-sports-2026');
 	const { id } = (await response.json()) as { id: string };

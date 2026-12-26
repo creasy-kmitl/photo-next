@@ -56,7 +56,7 @@ The site tells its story with cute low-poly characters. The first four are the b
 Use `@lucide/svelte` icons in the shadcn `Button`:
 
 - A text button that does something or goes somewhere has one icon before its text: `<HouseIcon data-icon="inline-start" />`.
-- No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer.
+- No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer. The sections of an album have a small round picture instead.
 - Only a control everyone knows may be an icon alone: close, clear, previous and next. Give it an `aria-label`. The sort and photo layout menus also hide their text on phones, but keep it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
 - Each option in the sort, year and photo layout menus has an icon, so that they look alike.

@@ -253,7 +253,10 @@ export const app = new Elysia({ prefix: '/api' })
 								slug: text("Send this as `section` when listing the album's photos"),
 								name: text('Name of the section'),
 								nameEn: textOrNull('Name in English, or null if it has none'),
-								photos: t.Integer({ description: 'How many photos in it are ready to view' })
+								photos: t.Integer({ description: 'How many photos in it are ready to view' }),
+								thumbUrl: textOrNull(
+									'Address of a small copy of its first photo, or null if there is none'
+								)
 							}),
 							{
 								description:
