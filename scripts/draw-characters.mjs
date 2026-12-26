@@ -4,13 +4,17 @@ import { brokenLaptop, building, crew, lost, spoiledPrint, wrongTurn } from './a
 
 const assets = new URL('../src/lib/assets/', import.meta.url);
 
-writeFileSync(new URL('unplugged.svg', assets), lost());
 writeFileSync(new URL('crew.svg', assets), crew());
-writeFileSync(new URL('wrong-turn.svg', assets), wrongTurn());
 writeFileSync(new URL('broken-laptop.svg', assets), brokenLaptop());
-// The still one is for people who ask their device for less motion.
-writeFileSync(new URL('building.svg', assets), building({ moving: true }));
-writeFileSync(new URL('building-still.svg', assets), building());
+// The still ones are for people who ask their device for less motion.
+for (const [name, draw] of Object.entries({
+	building,
+	unplugged: lost,
+	'wrong-turn': wrongTurn
+})) {
+	writeFileSync(new URL(`${name}.svg`, assets), draw({ moving: true }));
+	writeFileSync(new URL(`${name}-still.svg`, assets), draw());
+}
 
 // The fallback page cannot load files, so it holds its picture itself.
 const fallback = new URL('../src/error.html', import.meta.url);

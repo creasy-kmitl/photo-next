@@ -6,6 +6,8 @@
 	import { page } from '$app/state';
 	import brokenLaptop from '#lib/assets/broken-laptop.svg';
 	import wrongTurn from '#lib/assets/wrong-turn.svg';
+	import wrongTurnStill from '#lib/assets/wrong-turn-still.svg';
+	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -36,9 +38,10 @@
 			>
 				{error.status}
 			</p>
-			<img
-				src={notFound ? wrongTurn : brokenLaptop}
-				alt=""
+			<MovingPicture
+				picture={notFound
+					? { moving: wrongTurn, still: wrongTurnStill }
+					: { moving: brokenLaptop, still: brokenLaptop }}
 				class="absolute -bottom-2 h-[62%] w-auto sm:h-[68%]"
 			/>
 		</div>

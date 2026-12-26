@@ -419,6 +419,7 @@ export function eventPhotographer({ spoiled = false, shooting = false } = {}) {
 	);
 }
 
+/** `unplugged`: a socket in one hand, a plug in the other. The plug and its arm are in a group that moves. */
 export function networkKeeper({ unplugged = false } = {}) {
 	const lens = (x) =>
 		F(RR(x - 17, -13, 34, 31, 8), '#fff', 0.14) +
@@ -449,7 +450,11 @@ export function networkKeeper({ unplugged = false } = {}) {
 	);
 	const mouth = unplugged ? gasp() : grin(30);
 	const head =
-		face(C.skin2, eye(-22, 3) + eye(22, 3), mouth) +
+		face(
+			C.skin2,
+			unplugged ? T(0, 6, 1, eye(-22, 0) + eye(22, 0), 0, 'blink') : eye(-22, 3) + eye(22, 3),
+			mouth
+		) +
 		fringe +
 		brow +
 		lens(-22) +
@@ -479,16 +484,12 @@ export function networkKeeper({ unplugged = false } = {}) {
 	return (
 		shadow(70) +
 		legs(C.navy, C.dark) +
-		S(
-			unplugged
-				? 'M-62 -122C-120 -70 -100 -8 -150 -6'
-				: 'M66 -150C110 -120 60 -60 96 -30C110 -18 130 -14 150 -10',
-			C.lime,
-			7
-		) +
+		(unplugged
+			? S('M-34 -100C-120 -90 -100 -8 -150 -6', C.lime, 7)
+			: S('M66 -150C110 -120 60 -60 96 -30C110 -18 130 -14 150 -10', C.lime, 7)) +
 		P(limb(-37, -134, -58, -108, 15, 13), C.teal) +
 		(unplugged
-			? P(limb(37, -134, 58, -108, 15, 13), C.teal)
+			? P(limb(37, -134, 64, -108, 15, 13), C.teal)
 			: P(limb(37, -132, 63, -138, 15, 12), C.teal)) +
 		P(TORSO, C.teal, { s: 23 }) +
 		F(
@@ -524,12 +525,24 @@ export function networkKeeper({ unplugged = false } = {}) {
 		F(E(-13, -103, 5, 5, 8), C.skin2) +
 		F(R(-20, -94, 14, 3), C.teal) +
 		F(R(-20, -89.5, 9, 2), C.grey) +
-		T(0, -206, 1, head, unplugged ? 4 : 2) +
+		T(0, -206, 1, head, unplugged ? 4 : 2, unplugged ? 'puzzled' : '') +
 		(unplugged
-			? plug(-62, -128, 200) +
-				hand(-62, -108, C.skin2, 12) +
-				plug(62, -128, 160) +
-				hand(62, -108, C.skin2, 12)
+			? P(limb(-58, -106, -44, -98, 13, 11), C.teal) +
+				P(RR(-34, -113, 30, 28, 5), C.dark, { s: 13 }) +
+				F(R(-10, -106, 6, 14), C.butter) +
+				F(E(-24, -106, 3, 3, 7), C.coral) +
+				hand(-38, -97, C.skin2, 12) +
+				T(
+					0,
+					0,
+					1,
+					S('M42 -99C110 -84 64 -20 104 -8C130 0 170 -4 270 -4', C.lime, 7) +
+						P(limb(64, -106, 52, -98, 13, 11), C.teal) +
+						T(30, -99, 1.15, plug(0, 0, -90)) +
+						hand(47, -97, C.skin2, 12),
+					0,
+					'try'
+				)
 			: plug(68, -166, 8) +
 				hand(67, -146, C.skin2, 12) +
 				hand(-60, -102, C.skin2) +
@@ -1045,5 +1058,7 @@ export function bigBikeRider({ lost = false, riding = false } = {}) {
 		P(limb(38, -164, 84, -172, 13, 10), jac, { k: 0.3 }) +
 		P(E(90, -173, 12, 11, 8), C.white, { s: 11 }) +
 		S('M82 -166L104 -178', C.ink, 6);
-	return F(E(5, 0, 165, 12, 16), '#15131c', 0.2) + rider + T(28, -262, 0.86, helm, 4);
+	return (
+		F(E(5, 0, 165, 12, 16), '#15131c', 0.2) + rider + T(28, -262, 0.86, helm, 4, lost ? 'look' : '')
+	);
 }

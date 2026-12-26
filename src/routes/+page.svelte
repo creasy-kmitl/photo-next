@@ -6,10 +6,12 @@
 	import { navigating, page } from '$app/state';
 	import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
 	import unplugged from '#lib/assets/unplugged.svg';
+	import unpluggedStill from '#lib/assets/unplugged-still.svg';
 	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
 	import AlbumCard from '#lib/components/album-card.svelte';
 	import AlbumSortMenu from '#lib/components/album-sort-menu.svelte';
 	import LoadingScene from '#lib/components/loading-scene.svelte';
+	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
@@ -189,7 +191,12 @@
 			{:else}
 				<Empty.Root class="flex-none rounded-2xl border" role="status">
 					<Empty.Header>
-						<Empty.Media><img src={unplugged} alt="" class="h-44 w-auto" /></Empty.Media>
+						<Empty.Media>
+							<MovingPicture
+								picture={{ moving: unplugged, still: unpluggedStill }}
+								class="h-44 w-auto"
+							/>
+						</Empty.Media>
 						<Empty.Title>{m.albums_not_found()}</Empty.Title>
 					</Empty.Header>
 					<Empty.Content>

@@ -67,4 +67,9 @@ test('holds still for people who ask for less motion', async ({ page }) => {
 	await expect(loading(page)).toBeVisible();
 	expect(await picture(page)).toContain('building-still');
 	release();
+
+	await page.goto('/nothing-here');
+	expect(await picture(page)).toContain('wrong-turn-still');
+	await page.goto('/?q=nothing-like-this');
+	expect(await picture(page)).toContain('unplugged-still');
 });

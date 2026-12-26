@@ -63,21 +63,35 @@ const hill = (pts, c, s = 46) => P(pts, c, { s, z: 0.5, k: 0.2 });
 const wrap = (w, h, body) =>
 	`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
 
-/** A search that finds nothing: the network keeper holds a cable that came apart. */
-export function lost() {
+/** A search that finds nothing: the network keeper tries to put a loose cable back in. */
+export function lost({ moving = false } = {}) {
 	reseed(91);
+	const css = `
+.try{animation:try 4.5s ease-in-out infinite}
+@keyframes try{0%,12%,100%{transform:none}20%{transform:translate(-14px,5px)}26%{transform:translate(4px,2px)}34%{transform:translate(-14px,-5px)}40%,46%{transform:translate(5px,0)}54%,66%{transform:translate(-20px,0)}70%{transform:translate(12px,-4px)}78%{transform:none}}
+.puzzled{animation:puzzled 4.5s ease-in-out infinite}
+@keyframes puzzled{0%,12%,100%{transform:none}20%,34%{transform:translateY(3px) rotate(-4deg)}46%{transform:none}54%,66%{transform:translateY(4px) rotate(-6deg)}72%{transform:translateY(-4px) rotate(3deg)}84%{transform:rotate(-2deg)}}
+.blink{animation:blink 4.5s linear infinite}
+@keyframes blink{0%,74%,80%,86%,100%{transform:none}77%,83%{transform:scaleY(.1)}}`;
 	return wrap(
 		420,
 		330,
-		T(210, 316, 1, networkKeeper({ unplugged: true })) +
-			S('M62 310H-10', C.lime, 7) +
-			S('M276 200C330 240 300 310 430 310', C.lime, 7)
+		(moving ? `<style>${css}</style>` : '') +
+			T(210, 316, 1, networkKeeper({ unplugged: true })) +
+			S('M62 310H-10', C.lime, 7)
 	);
 }
 
 /** An address that leads nowhere: the big-bike rider stops at a signpost that points both ways. */
-export function wrongTurn() {
+export function wrongTurn({ moving = false } = {}) {
 	reseed(37);
+	// The head turns by swapping to its mirror image while it is a little narrower.
+	const css = `
+.look{animation:look 5s infinite}
+@keyframes look{0%,34%{transform:none}37%{transform:scaleX(.72);animation-timing-function:step-end}38%{transform:scaleX(-.72)}41%,56%{transform:scaleX(-1) rotate(3deg)}60%,72%{transform:scaleX(-1) rotate(-5deg)}75%{transform:scaleX(-.72);animation-timing-function:step-end}76%{transform:scaleX(.72)}79%{transform:rotate(-5deg)}90%,100%{transform:none}}
+.sign-0,.sign-1{animation:sign 5s ease-in-out infinite}
+.sign-1{animation-delay:-2.5s}
+@keyframes sign{0%,10%,40%,100%{transform:none}16%{transform:rotate(-5deg)}24%{transform:rotate(4deg)}32%{transform:rotate(-2deg)}}`;
 	const board = (y, dir, c) =>
 		P(
 			[
@@ -98,15 +112,17 @@ export function wrongTurn() {
 	return wrap(
 		520,
 		370,
-		T(
-			432,
-			350,
-			1,
-			F(E(0, 0, 40, 6, 12), '#15131c', 0.18) +
-				P(R(-7, -262, 14, 262), [0.55, 0.08, 52], { s: 14 }) +
-				board(-226, 1, C.limeD) +
-				board(-182, -1, C.coral)
-		) + T(176, 350, 1, bigBikeRider({ lost: true }))
+		(moving ? `<style>${css}</style>` : '') +
+			T(
+				432,
+				350,
+				1,
+				F(E(0, 0, 40, 6, 12), '#15131c', 0.18) +
+					P(R(-7, -262, 14, 262), [0.55, 0.08, 52], { s: 14 }) +
+					T(0, -226, 1, board(0, 1, C.limeD), 0, 'sign-0') +
+					T(0, -182, 1, board(0, -1, C.coral), 0, 'sign-1')
+			) +
+			T(176, 350, 1, bigBikeRider({ lost: true }))
 	);
 }
 
