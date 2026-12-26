@@ -1,19 +1,10 @@
 import { error, redirect } from '@sveltejs/kit';
-import { albumAddress } from '#lib/album-address.js';
-import { albumSorts } from '#lib/album-sort.js';
+import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
 import { createApi } from '#lib/api.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ fetch, url }) => {
-	const read = (name: string) => url.searchParams.get(name)?.trim().slice(0, 100) ?? '';
-	const page = Number(read('page'));
-	const filter = {
-		q: read('q'),
-		category: read('category'),
-		sort: albumSorts.find((sort) => sort === read('sort')) ?? albumSorts[0],
-		page: Number.isInteger(page) && page > 0 ? Math.min(page, 10_000) : 1
-	};
-
+	const filter = readAlbumAddress(url);
 	const { v1 } = createApi(url.origin, fetch);
 	const [albums, categories] = await Promise.all([
 		v1.albums.get({ query: filter }),

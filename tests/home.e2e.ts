@@ -65,6 +65,35 @@ test('sorts, keeps the order while searching, and starts again at page 1', async
 	await expect(cards(page).first()).toContainText('วันถ่ายภาพหมู่บัณฑิต');
 });
 
+test('keeps every choice made while the page is still loading', async ({ page }) => {
+	await page.goto('/');
+	const concert = page.getByRole('link', { name: 'คอนเสิร์ต', exact: true });
+	const pickMostPhotos = async () => {
+		await page.getByRole('button', { name: 'เรียงตาม' }).click();
+		await page.getByRole('menuitemradio', { name: 'รูปเยอะสุด' }).click();
+	};
+	// Every new list takes a second, so the next choice always comes before it.
+	await page.route('**/__data.json*', async (route) => {
+		await new Promise((done) => setTimeout(done, 1000));
+		await route.continue().catch(() => {});
+	});
+
+	await concert.click();
+	await pickMostPhotos();
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+
+	await page.goto('/');
+	await pickMostPhotos();
+	await concert.click();
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+
+	await page.goto('/');
+	await concert.click();
+	await search(page).pressSequentially('music');
+	await expect(page).toHaveURL('/?q=music&category=concert');
+	await expect(search(page)).toHaveValue('music');
+});
+
 test('goes to the last page when the address is past it', async ({ page }) => {
 	await page.goto('/?sort=oldest&page=99');
 	await expect(page).toHaveURL('/?sort=oldest&page=2');

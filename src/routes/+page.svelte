@@ -2,9 +2,9 @@
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { afterNavigate, goto } from '$app/navigation';
-	import { page } from '$app/state';
-	import { albumAddress } from '#lib/album-address.js';
+	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { navigating, page } from '$app/state';
+	import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
 	import unplugged from '#lib/assets/unplugged.svg';
 	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
 	import AlbumCard from '#lib/components/album-card.svelte';
@@ -26,22 +26,37 @@
 
 	const noAlbums = $derived(!data.filtered && !data.albums.length);
 
+	// The newest choice, also while its list is still loading. The next choice builds on it.
+	const latest = $derived(
+		navigating.to?.route.id === '/' ? readAlbumAddress(navigating.to.url) : data
+	);
+
 	/** The address of a search for what is in the box now. Any change starts again at page 1. */
 	const address = (change: Partial<Parameters<typeof albumAddress>[0]> = {}) =>
-		albumAddress({ q: query.trim(), category: data.category, sort: data.sort, ...change });
+		albumAddress({ q: query.trim(), category: latest.category, sort: latest.sort, ...change });
 
 	function show(change: Parameters<typeof address>[0] = {}, delay = 0) {
 		clearTimeout(timer);
 		timer = setTimeout(() => {
+			timer = undefined;
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
 			void goto(address(change), { replace: true, reset: false });
 		}, delay);
 	}
 
+	function stopWaiting() {
+		clearTimeout(timer);
+		timer = undefined;
+	}
+
+	// A link already carries what is in the box, so it replaces a search that is about to start.
+	beforeNavigate(({ type }) => {
+		if (type !== 'goto') stopWaiting();
+	});
+
 	// While someone types, the box is ahead of the page. After any other navigation, follow the page.
 	afterNavigate(({ type }) => {
-		if (type === 'goto') return;
-		clearTimeout(timer);
+		if (type === 'goto' || timer !== undefined) return;
 		query = data.q;
 	});
 </script>
