@@ -117,7 +117,7 @@
 				</p>
 				{#if photo?.uploader}
 					<p class="truncate text-neutral-600">
-						{m.slideshow_credit({ name: photo.uploader.name })}
+						{m.photo_credit({ name: photo.uploader.name })}
 					</p>
 				{/if}
 			</div>

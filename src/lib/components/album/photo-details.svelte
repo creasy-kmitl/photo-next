@@ -79,9 +79,15 @@
 					.join(' · ')
 			)}
 			{#if place}
-				<div class="flex flex-col gap-0.5">
+				<div class="flex flex-col gap-1.5">
 					<dt class="text-xs text-muted-foreground">{m.photo_location()}</dt>
-					<dd class="text-sm">
+					<dd class="flex flex-col items-start gap-2 text-sm">
+						<!-- Loaded only here, because it is large and most visits do not need it. -->
+						{#await import('./photo-map.svelte') then { default: PhotoMap }}
+							<div class="w-full"><PhotoMap {...place} /></div>
+						{:catch}
+							<!-- The link below still leads to a map. -->
+						{/await}
 						<a
 							href="https://www.google.com/maps?q={place.latitude},{place.longitude}"
 							target="_blank"

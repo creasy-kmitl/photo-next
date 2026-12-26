@@ -78,6 +78,7 @@
 		"effect": "4.2.2",
 		"elysia": "2.0.0-rc.13",
 		"exact-mirror": "1.2.8",
+		"maplibre-gl": "6.23.0",
 		"openapi-types": "13.1.1",
 		"typebox": "1.4.12",
 		"uqr": "0.1.3"

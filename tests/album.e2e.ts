@@ -998,3 +998,74 @@ test('the slideshow and its buttons fit a phone, after a photo from a link', asy
 		expect(x + width).toBeLessThanOrEqual(360);
 	}
 });
+
+/** An empty map, so that the tests do not depend on another website. */
+const answerMaps = (page: Page, status = 200) =>
+	page.route('https://tiles.openfreemap.org/**', (route) =>
+		route.fulfill({ status, json: { version: 8, sources: {}, layers: [] } })
+	);
+const openDetails = async (page: Page, index: number) => {
+	await tiles(page).nth(index).click();
+	await viewer(page).getByRole('button', { name: 'รายละเอียด' }).click();
+	return page.getByRole('dialog', { name: 'รายละเอียด' });
+};
+const mapName = 'แผนที่ที่ถ่ายรูป';
+
+for (const width of [360, 1280])
+	test(`the details show where a photo was taken on a map at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 740 });
+		await answerMaps(page);
+		const asked: string[] = [];
+		page.on('request', (request) => asked.push(request.url()));
+		await page.goto(album);
+		await expect(tiles(page).first()).toBeVisible();
+		// The map is large, so it comes only when it is needed, and all of it from our own site.
+		expect(asked.filter((url) => /openfreemap|maplibre/.test(url))).toEqual([]);
+
+		const details = await openDetails(page, 1);
+		const map = details.getByRole('group', { name: mapName });
+		await expect(map.locator('canvas')).toBeVisible();
+		await expect(map.locator('.maplibregl-marker svg')).toBeVisible();
+		await map.getByRole('button', { name: 'ซูมเข้า' }).click();
+		await expect(details.getByRole('link', { name: 'เปิดแผนที่' })).toBeVisible();
+		const { x, width: size } = (await map.boundingBox())!;
+		expect(x).toBeGreaterThanOrEqual(0);
+		expect(x + size).toBeLessThanOrEqual(width);
+		const hosts = new Set(asked.map((url) => new URL(url).host).filter(Boolean));
+		hosts.delete(new URL(page.url()).host);
+		expect([...hosts]).toEqual(['tiles.openfreemap.org']);
+	});
+
+test('without a place there is no map, and without the map there is still a link', async ({
+	page
+}) => {
+	await answerMaps(page, 500);
+	await page.goto(album);
+	const details = await openDetails(page, 0);
+	await expect(details).toContainText('IMG_0001.jpg');
+	await expect(details).not.toContainText('สถานที่');
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await expect(viewer(page)).toHaveCount(0);
+
+	const answered = page.waitForResponse('https://tiles.openfreemap.org/**');
+	await openDetails(page, 1);
+	await answered;
+	await expect(details.getByRole('link', { name: 'เปิดแผนที่' })).toBeVisible();
+	await expect(details.getByRole('group', { name: mapName })).toHaveCount(0);
+});
+
+for (const layout of ['grid', 'masonry'])
+	test(`the mouse over a photo shows who took it in ${layout}`, async ({ page, context }) => {
+		await context.addCookies([
+			{ name: 'photo_layout', value: layout, url: test.info().project.use.baseURL! }
+		]);
+		await page.goto(album);
+		// Every photographer took nine in a row. The third one does not want to be named.
+		const credit = tiles(page).nth(0).getByText('ภาพโดย ช่างภาพตัวอย่าง');
+		await expect(credit).toHaveCSS('opacity', '0');
+		await tiles(page).nth(0).hover();
+		await expect(credit).toHaveCSS('opacity', '1');
+		await expect(tiles(page).nth(18)).toBeAttached();
+		await expect(tiles(page).nth(18)).not.toContainText('ภาพโดย');
+	});

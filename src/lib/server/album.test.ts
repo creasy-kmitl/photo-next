@@ -169,6 +169,12 @@ test('lists photos by time, in pages, and finds the page of one photo', async ()
 	expect(await ids({ photo: 'hidden' })).toBeUndefined();
 });
 
+test('names the uploader in the list, unless that person does not want to be named', async () => {
+	const list = await listPhotos(db, 'open-slug', false, {});
+	const names = Object.fromEntries(list!.photos.map((photo) => [photo.id, photo.uploaderName]));
+	expect(names).toMatchObject({ a: 'Owner', c: null });
+});
+
 test('shows the place and the uploader, unless that person does not want to be named', async () => {
 	const photo = await getPhoto(db, 'a', false);
 	expect(photo?.location).toEqual({ latitude: 0, longitude: 100 });

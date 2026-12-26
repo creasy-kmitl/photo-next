@@ -57,6 +57,14 @@
 			selecting ? selected && 'scale-110' : 'group-hover:brightness-90'
 		]}
 	/>
+	{#if photo.uploaderName}
+		<!-- Touch screens have no hover. The name is in the details there. -->
+		<span
+			class="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-linear-to-t from-black/70 to-transparent pt-10 pr-11 pb-3 pl-3 text-sm text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-has-focus-visible:opacity-100 motion-reduce:transition-none [@media(hover:none)]:hidden"
+		>
+			{m.photo_credit({ name: photo.uploaderName })}
+		</span>
+	{/if}
 {/snippet}
 
 <div class={['group relative focus-within:z-10', className]} {style}>

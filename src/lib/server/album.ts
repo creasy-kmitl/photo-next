@@ -187,10 +187,12 @@ export async function listPhotos(
 				height: photo.height,
 				thumbUrl: thumb.url,
 				previewUrl: preview.url,
+				uploaderName: sql<string | null>`case when ${user.showCredit} then ${user.name} end`,
 				favorite: isFavorite(db, viewerId).mapWith(Boolean)
 			})
 			.from(albumPhoto)
 			.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
+			.innerJoin(user, eq(user.id, photo.uploadedBy))
 			.leftJoin(thumb, eq(thumb.id, photo.thumbFileId))
 			.leftJoin(preview, eq(preview.id, photo.previewFileId))
 			.where(matches)
