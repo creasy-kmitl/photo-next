@@ -1,40 +1,61 @@
 <script lang="ts">
 	import DownloadIcon from '@lucide/svelte/icons/download';
-	import type { SvelteSet } from 'svelte/reactivity';
+	import type { AlbumPhotos } from '#lib/album-photos.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { downloadPhotos, mostPhotosInZip } from '#lib/download-photos.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import type { PhotoSelection } from '#lib/photo-selection.js';
+	import DownloadDialog from './download-dialog.svelte';
 
-	/** `ondone`: the browser has the download now, and shows how far it is. */
-	type Props = { album: string; selection: SvelteSet<string>; ondone: () => void };
-	let { album, selection, ondone }: Props = $props();
+	type Props = {
+		album: string;
+		photos: AlbumPhotos;
+		selection: PhotoSelection;
+		/** The browser has every download now, and shows how far they are. */
+		ondone: () => void;
+		onfail: () => void;
+	};
+	let { album, photos, selection, ondone, onfail }: Props = $props();
 
-	const tooMany = $derived(selection.size > mostPhotosInZip);
+	const count = $derived(
+		new Intl.NumberFormat(getLocale() === 'th' ? 'th-TH' : 'en-GB').format(selection.size)
+	);
+	let busy = $state(false);
+	let severalFiles = $state(false);
 
-	function download() {
-		downloadPhotos(album, [...selection]);
-		ondone();
+	/** Whether the browser has the download now. */
+	async function save(places: number[]) {
+		const ids = await photos.ids(places);
+		if (ids) downloadPhotos(album, ids);
+		else onfail();
+		return Boolean(ids);
+	}
+	async function download() {
+		if (selection.size > mostPhotosInZip) return void (severalFiles = true);
+		busy = true;
+		const saved = await save(selection.places);
+		busy = false;
+		if (saved) ondone();
 	}
 </script>
 
 <!-- The buttons show the number. This is for people who cannot see it change. -->
-<p class="sr-only" role="status">
-	{m.photos_selected({ count: selection.size })}
-	{#if tooMany}{m.photos_too_many({ max: mostPhotosInZip })}{/if}
-</p>
+<p class="sr-only" role="status">{m.photos_selected({ count })}</p>
 <Button
 	class="h-11 rounded-album tabular-nums"
 	onclick={download}
-	disabled={!selection.size || tooMany}
+	disabled={!selection.size || busy}
 >
 	<DownloadIcon data-icon="inline-start" />
-	{#if tooMany}
-		{m.photos_too_many({ max: mostPhotosInZip })}
-	{:else if selection.size}
+	{#if selection.size}
 		<!-- Small phones have no room for the last word. -->
-		<span class="max-[389px]:hidden">{m.photos_download({ count: selection.size })}</span>
-		<span class="min-[390px]:hidden">{m.photo_download()} {selection.size}</span>
+		<span class="max-[389px]:hidden">{m.photos_download({ count })}</span>
+		<span class="min-[390px]:hidden">{m.photo_download()} {count}</span>
 	{:else}
 		{m.photo_download()}
 	{/if}
 </Button>
+{#if severalFiles}
+	<DownloadDialog bind:open={severalFiles} places={selection.places} {save} {ondone} />
+{/if}
