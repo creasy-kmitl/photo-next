@@ -7,7 +7,7 @@ import type { RequestHandler } from './$types';
 // The docs hold every route of `app`, plus the docs page.
 const api = dev ? (await import('#lib/server/api/docs.js')).docs : app;
 
-export const fallback: RequestHandler = ({ request, platform }) => {
+export const fallback: RequestHandler = ({ request, platform, locals }) => {
 	if (!platform) error(503, 'Cloudflare bindings are missing. Start the app with `bun run dev`.');
-	return withEnv(platform.env, () => api.handle(request));
+	return withEnv(platform.env, () => api.handle(request), locals.user);
 };
