@@ -806,7 +806,7 @@ test('the slideshow remembers its time, hides its buttons and closes', async ({ 
 	await page.getByRole('menuitemradio', { name: '10 วินาที' }).click();
 	await expect(viewer(page).locator('[data-countdown]')).toHaveText('10');
 	expect(await page.evaluate(() => localStorage.getItem('slideshow'))).toBe(
-		JSON.stringify({ seconds: 10, badge: false })
+		JSON.stringify({ seconds: 10, badge: false, badgeSize: 0.35 })
 	);
 
 	const shown = () =>
@@ -837,6 +837,8 @@ const showBadge = async (page: Page) => {
 	await page.getByRole('button', { name: 'สไลด์โชว์' }).click();
 	await viewer(page).getByRole('button', { name: 'ตั้งค่า' }).click();
 	await page.getByRole('menuitemcheckbox', { name: 'แสดงป้าย' }).click();
+	// It covers the badge on a phone until it is gone.
+	await expect(page.getByRole('menu')).toHaveCount(0);
 	return viewer(page).locator('[data-badge]');
 };
 const name = 'กีฬาสีสัมพันธ์ 2569';
@@ -872,7 +874,7 @@ for (const width of [360, 1280])
 				viewer(page).getByRole('button', { name: 'รูปถัดไป' })
 			].map(async (part) => (await part.boundingBox())!)
 		);
-		expect(code.width).toBeGreaterThanOrEqual(88);
+		expect(code.width).toBeGreaterThanOrEqual(96);
 		expect(code.x + code.width).toBeLessThanOrEqual(width);
 		// Neither the photo nor the buttons are under it.
 		expect(image.y + image.height).toBeLessThanOrEqual(strip.y + 1);
@@ -882,6 +884,73 @@ for (const width of [360, 1280])
 		await page.reload();
 		await page.getByRole('button', { name: 'สไลด์โชว์' }).click();
 		await expect(badge).toBeVisible();
+	});
+
+for (const [width, height] of [
+	[360, 740],
+	[1280, 720]
+])
+	test(`the height of the badge can be dragged, within limits, at ${width} px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height });
+		await answerDetails(page, {
+			camera: { camera: 'Test One', lens: 'Lens 35', focalLength: 35, aperture: 2, iso: 400 },
+			uploader: { name: 'คนถ่าย', username: null, avatarUrl: null }
+		});
+		await page.goto(album);
+		const badge = await showBadge(page);
+		await expect(badge).toContainText('Test One');
+		const handle = badge.getByRole('slider', { name: 'ความสูงของป้าย' });
+		const qr = badge.getByRole('img', { name: qrName });
+		const tall = async () => (await badge.boundingBox())!.height;
+		const drag = async (by: number) => {
+			const { y } = (await badge.boundingBox())!;
+			await page.mouse.move(width / 2, y + 5);
+			await page.mouse.down();
+			await page.mouse.move(width / 2, y + 5 + by / 2);
+			await page.mouse.move(width / 2, y + 5 + by);
+			await page.mouse.up();
+		};
+
+		// Only the code grows. The logo and the texts stay as they are.
+		const fixed = () =>
+			badge.evaluate((strip) =>
+				[...strip.querySelectorAll('img, p')].map((part) => [
+					part.tagName === 'IMG' ? part.clientHeight : 0,
+					getComputedStyle(part).fontSize
+				])
+			);
+		const parts = await fixed();
+		const start = await tall();
+		await drag(-20);
+		await expect.poll(tall).toBeCloseTo(start + 20, 0);
+		// The mouse leaves the keys to the slideshow.
+		await expect(handle).not.toBeFocused();
+
+		await drag(-600);
+		await expect(handle).toHaveAttribute('aria-valuenow', '100');
+		const tallest = await tall();
+		expect(tallest).toBeLessThan(height * 0.4);
+		expect(await fixed()).toEqual(parts);
+		const { x, width: code } = (await qr.boundingBox())!;
+		expect(x + code).toBeLessThanOrEqual(width);
+
+		await drag(600);
+		await expect(handle).toHaveAttribute('aria-valuenow', '0');
+		expect(await tall()).toBeLessThan(start);
+		expect(await fixed()).toEqual(parts);
+		expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(96);
+
+		await handle.focus();
+		await page.keyboard.press('End');
+		await expect.poll(tall).toBeCloseTo(tallest, 0);
+		await page.keyboard.press('ArrowDown');
+		await expect(handle).toHaveAttribute('aria-valuenow', '90');
+
+		await page.reload();
+		await page.getByRole('button', { name: 'สไลด์โชว์' }).click();
+		await expect(handle).toHaveAttribute('aria-valuenow', '90');
 	});
 
 test('the badge leaves out what is not known, and a hidden album has no code', async ({ page }) => {

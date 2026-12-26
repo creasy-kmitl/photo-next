@@ -5,7 +5,11 @@ export type SlideshowSettings = {
 	seconds: number;
 	/** Shows a strip below the photo, with the album, the camera and a QR code. */
 	badge: boolean;
+	/** How tall the strip is: 0 for the lowest and 1 for the tallest that suits the screen. */
+	badgeSize: number;
 };
+
+export const defaultBadgeSize = 0.35;
 
 const key = 'slideshow';
 
@@ -18,7 +22,12 @@ export function readSlideshowSettings(): SlideshowSettings {
 		// The browser keeps nothing for this site, or something else wrote there.
 	}
 	const seconds = slideshowTimes.find((time) => time === saved?.seconds) ?? 5;
-	return { seconds, badge: saved?.badge === true };
+	const size = saved?.badgeSize;
+	return {
+		seconds,
+		badge: saved?.badge === true,
+		badgeSize: typeof size === 'number' && size >= 0 && size <= 1 ? size : defaultBadgeSize
+	};
 }
 
 export function saveSlideshowSettings(settings: SlideshowSettings) {

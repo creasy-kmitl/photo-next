@@ -339,6 +339,9 @@
 				logoUrl={album.logoUrl}
 				{url}
 				photo={slide && details.get(slide.id)}
+				size={settings.badgeSize}
+				onresize={(badgeSize: number) => changeSettings({ ...settings, badgeSize })}
+				resting={buttonsHidden}
 			/>
 		{/if}
 	</Dialog.Content>

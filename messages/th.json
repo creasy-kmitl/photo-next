@@ -86,6 +86,7 @@
 	"slideshow_seconds": "{seconds} วินาที",
 	"slideshow_settings": "ตั้งค่า",
 	"slideshow_badge": "แสดงป้าย",
+	"slideshow_badge_height": "ความสูงของป้าย",
 	"slideshow_credit": "ภาพโดย {name}",
 	"slideshow_qr": "QR สำหรับเปิดอัลบั้มนี้",
 	"photo_taken": "ถ่ายเมื่อ",
