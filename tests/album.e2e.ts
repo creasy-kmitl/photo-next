@@ -1146,6 +1146,13 @@ for (const width of [360, 1280])
 		await expect(button).toHaveCount(0);
 		await scroll(-100);
 		await expect(button).toBeVisible();
+		// The first time it has its text, which then goes. The arrow stays where it is.
+		const arrow = async () => (await button.locator('svg').boundingBox())!.x;
+		const wide = async () => (await button.boundingBox())!.width;
+		const arrowAt = await arrow();
+		expect(await wide()).toBeGreaterThan(100);
+		await expect.poll(wide).toBe(44);
+		expect(await arrow()).toBeCloseTo(arrowAt, 0);
 		const { x, y, width: size, height } = (await button.boundingBox())!;
 		expect(x + size).toBeGreaterThan(width - 40);
 		expect(x + size).toBeLessThan(width);
@@ -1154,6 +1161,7 @@ for (const width of [360, 1280])
 		await scroll(100);
 		await expect(button).toHaveCount(0);
 		await scroll(-100);
+		expect(await wide()).toBe(44);
 
 		// Everything at the top is back in its own place, as on a page that was just opened.
 		await button.click();
