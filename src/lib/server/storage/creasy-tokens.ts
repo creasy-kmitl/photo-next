@@ -77,10 +77,23 @@ export function toCredentials(answer: TokenAnswer) {
 	} satisfies Tokens);
 }
 
+/** They cannot be read any more once the secret of this site has changed. Then people connect again. */
+async function readTokens(id: string, credentials: string) {
+	try {
+		return await decrypt<Tokens>(credentials);
+	} catch {
+		await createDb(getEnv().DB)
+			.update(storageConnection)
+			.set({ credentials: null, status: 'reconnect', refreshLockUntil: null })
+			.where(and(eq(storageConnection.id, id), eq(storageConnection.credentials, credentials)));
+		throw new StorageDisconnected('The saved tokens cannot be read');
+	}
+}
+
 /** A token for Creasy File that works for at least this long. */
 export async function accessToken({ id, credentials }: StorageAccount, atLeast = minute) {
 	if (!credentials) throw new StorageDisconnected('Creasy File is not connected');
-	const { access, expiresAt } = await decrypt<Tokens>(credentials);
+	const { access, expiresAt } = await readTokens(id, credentials);
 	return expiresAt - Date.now() > atLeast ? access : finish(renew(id, atLeast));
 }
 
@@ -98,7 +111,7 @@ async function renew(id: string, atLeast: number) {
 			.from(storageConnection)
 			.where(eq(storageConnection.id, id));
 		if (!row?.old) throw new StorageDisconnected('Creasy File is not connected');
-		const { access, refresh, expiresAt } = await decrypt<Tokens>(row.old);
+		const { access, refresh, expiresAt } = await readTokens(id, row.old);
 		if (expiresAt - Date.now() > atLeast) return access;
 
 		// Someone may connect the account again in the meantime. Their tokens stay.

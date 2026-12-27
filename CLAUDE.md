@@ -122,6 +122,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | History         | `history`                         |
 | Devices         | `monitor`, `smartphone`           |
 | Back to a list  | `arrow-left`                      |
+| Photo storage   | `hard-drive`                      |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

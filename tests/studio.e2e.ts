@@ -10,7 +10,9 @@ test('stores a large photo while it comes in, and deletes it with its album', as
 	await expect(page.getByRole('button', { name: 'บอส' })).toBeVisible();
 	const { request } = page;
 
-	const made = await request.post('/api/v1/albums', { data: { name: 'Upload Test' } });
+	const made = await request.post('/api/v1/albums', {
+		data: { name: 'Upload Test', storage: 'local' }
+	});
 	expect(made.status()).toBe(201);
 	const { id, slug } = (await made.json()) as { id: string; slug: string };
 	expect(slug).toBe('upload-test');
@@ -31,7 +33,9 @@ test('stores a large photo while it comes in, and deletes it with its album', as
 	expect((await upload({ name: 'c.jpg', checksum: '0'.repeat(64) })).status()).toBe(422);
 	expect(await storage()).toMatchObject({ photos: photo.length, used: photo.length });
 
-	const other = await request.post('/api/v1/albums', { data: { name: 'Upload Test' } });
+	const other = await request.post('/api/v1/albums', {
+		data: { name: 'Upload Test', storage: 'local' }
+	});
 	const { id: otherId } = (await other.json()) as { id: string };
 	const gone = await request.delete(`/api/internal/albums/${id}`, {
 		data: { name: 'Upload Test' }
@@ -92,6 +96,67 @@ test('asks visitors to log in, and hides the studio from everyone below staff', 
 	await expect(page.getByRole('menuitem', { name: 'สตูดิโอ' })).toBeHidden();
 });
 
+test('people choose where the photos of an album go, and connect it on the way', async ({
+	page
+}) => {
+	await page.goto('/login');
+	await logInWithCreasy(page, 'boss');
+	await page.getByRole('button', { name: 'บอส' }).click();
+	await page.getByRole('menuitem', { name: 'บัญชีของฉัน' }).click();
+	await page.getByRole('link', { name: 'ที่เก็บรูป' }).click();
+	const main = page.getByRole('main');
+
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'cancel' }).click();
+	await expect(page.getByRole('alert')).toContainText('ยังไม่ได้เชื่อมต่อ');
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'mali' }).click();
+	await expect(page.getByRole('alert')).toContainText('คนละบัญชี');
+
+	await page.goto('/studio');
+	await page.getByRole('button', { name: 'สร้าง' }).click();
+	await expect(page).toHaveURL('/studio/albums/new');
+	const creasyFile = page.getByRole('radio', { name: /Creasy File/ });
+	const create = page.getByRole('button', { name: 'สร้างอัลบั้ม' });
+	await expect(page.getByRole('radio', { name: /Nextcloud/ })).toBeDisabled();
+	await expect(create).toBeDisabled();
+	// Nothing to fill in or to upload to yet.
+	await expect(page.getByRole('textbox')).toHaveCount(1);
+	await expect(page.locator('input[type=file]')).toHaveCount(0);
+	await creasyFile.click();
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'cancel' }).click();
+	await expect(page.getByRole('alert')).toContainText('ยังไม่ได้เชื่อมต่อ');
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'boss' }).click();
+	await expect(creasyFile).toBeChecked();
+	await expect(main.getByText('boss@example.com')).toBeVisible();
+	await expect(main.getByText('เหลือ 5 GB จาก 5 GB')).toBeVisible();
+	await create.click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('อัลบั้มใหม่');
+	await expect(page).toHaveURL(/albums\/[\w-]{36}/);
+	const id = page.url().split('/').at(-1)!;
+
+	const { request } = page;
+	await dropFiles(main, [await photoFile(page, 1), await photoFile(page, 2)]);
+	await expect(page.getByText('อัปโหลดแล้ว 2 รูป')).toBeVisible();
+	const listed = await request.get(`/api/internal/albums/${id}/photos`);
+	const { photos } = (await listed.json()) as { photos: { id: string }[] };
+	const original = await request.get(`/api/v1/photos/${photos[0].id}/download`);
+	expect(original.status()).toBe(200);
+	expect((await original.body()).subarray(0, 2).toString('hex')).toBe('ffd8');
+
+	await request.delete(`/api/internal/albums/${id}`, { data: { name: 'อัลบั้มใหม่' } });
+	await expect
+		.poll(async () => {
+			await page.goto('/account/storage');
+			return main.getByText('รูปจากเว็บนี้').textContent();
+		})
+		.toMatch(/รูปจากเว็บนี้ 0/);
+	await expect(main.getByText('เชื่อมต่อแล้ว')).toBeVisible();
+});
+
+// Its storage was connected in the test before.
 test('makes an album, fills it and arranges it', async ({ page }) => {
 	test.setTimeout(60_000);
 	await page.goto('/login');
@@ -100,6 +165,8 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await page.getByRole('menuitem', { name: 'สตูดิโอ' }).click();
 
 	await page.getByRole('button', { name: 'สร้าง' }).click();
+	await page.getByRole('radio', { name: /Creasy File/ }).click();
+	await page.getByRole('button', { name: 'สร้างอัลบั้ม' }).click();
 	const details = page.getByRole('complementary', { name: 'รายละเอียด' });
 	const name = details.getByLabel('ชื่ออัลบั้ม', { exact: true });
 	await expect(name).toBeFocused();
@@ -291,7 +358,9 @@ test('people can change how wide the panels are, and it stays that way', async (
 	await page.goto('/login');
 	await logInWithCreasy(page, 'boss');
 	await expect(page.getByRole('button', { name: 'บอส' })).toBeVisible();
-	const made = await page.request.post('/api/v1/albums', { data: { name: 'Panels' } });
+	const made = await page.request.post('/api/v1/albums', {
+		data: { name: 'Panels', storage: 'local' }
+	});
 	const { id } = (await made.json()) as { id: string };
 	await page.setViewportSize({ width: 1400, height: 800 });
 	await page.goto(`/studio/albums/${id}`);
@@ -319,48 +388,4 @@ test('people can change how wide the panels are, and it stays that way', async (
 	await drag('ปรับความกว้าง: อัลบั้มทั้งหมด', -900);
 	expect(await widths()).toEqual([48, 82]);
 	await page.request.delete(`/api/internal/albums/${id}`, { data: { name: 'Panels' } });
-});
-
-// Last, because from here on the new albums of this person go to their Creasy File.
-test('people connect their Creasy File, and their photos go there', async ({ page }) => {
-	await page.goto('/login');
-	await logInWithCreasy(page, 'boss');
-	await page.getByRole('button', { name: 'บอส' }).click();
-	await page.getByRole('menuitem', { name: 'บัญชีของฉัน' }).click();
-	await page.getByRole('link', { name: 'ที่เก็บรูป' }).click();
-	const main = page.getByRole('main');
-
-	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
-	await page.getByRole('link', { name: 'cancel' }).click();
-	await expect(page.getByRole('alert')).toContainText('ยังไม่ได้เชื่อมต่อ');
-	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
-	await page.getByRole('link', { name: 'mali' }).click();
-	await expect(page.getByRole('alert')).toContainText('คนละบัญชี');
-	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
-	await page.getByRole('link', { name: 'boss' }).click();
-	await expect(page).toHaveURL('/account/storage');
-	await expect(main.getByText('เชื่อมต่อแล้ว')).toBeVisible();
-	await expect(main.getByText('boss@example.com')).toBeVisible();
-	await expect(main.getByText('เหลือ 5 GB จาก 5 GB')).toBeVisible();
-
-	const { request } = page;
-	const made = await request.post('/api/v1/albums', { data: { name: 'Real Storage' } });
-	const { id } = (await made.json()) as { id: string };
-	await page.goto(`/studio/albums/${id}`);
-	await dropFiles(page.getByRole('main'), [await photoFile(page, 1), await photoFile(page, 2)]);
-	await expect(page.getByText('อัปโหลดแล้ว 2 รูป')).toBeVisible();
-
-	const listed = await request.get(`/api/internal/albums/${id}/photos`);
-	const { photos } = (await listed.json()) as { photos: { id: string }[] };
-	const original = await request.get(`/api/v1/photos/${photos[0].id}/download`);
-	expect(original.status()).toBe(200);
-	expect((await original.body()).subarray(0, 2).toString('hex')).toBe('ffd8');
-
-	await request.delete(`/api/internal/albums/${id}`, { data: { name: 'Real Storage' } });
-	await expect
-		.poll(async () => {
-			await page.goto('/account/storage');
-			return main.getByText('รูปจากเว็บนี้').textContent();
-		})
-		.toMatch(/รูปจากเว็บนี้ 0/);
 });

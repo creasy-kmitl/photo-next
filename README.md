@@ -43,6 +43,16 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - ถ้าเปิดจากในแอป เช่น Facebook หรือ LINE หน้า login จะให้เปิดในเบราว์เซอร์แทน รายชื่อแอปอยู่ใน `src/lib/in-app-browser.ts`
 - หน้าที่ต้อง login ให้เรียก `requireUser(event)` ใน `load` แล้วจะพากลับหน้านั้นเอง
 
+## ที่เก็บรูป (Creasy File)
+
+ใช้ client ตัวเดียวกับ login ของ Creasy และ Redirect URI เดิม client ต้องขอ scope `files.read`, `files.write` และ `offline_access` ได้ด้วย
+
+- คนที่สร้างอัลบั้มได้เชื่อมบัญชีที่ `/account/storage` หรือตอนกดสร้างอัลบั้ม ถ้า login ด้วย Creasy อยู่แล้ว ต้องเป็นบัญชีเดียวกัน
+- ต้องเลือกที่เก็บก่อนอัลบั้มจะถูกสร้าง และเปลี่ยนทีหลังไม่ได้ รูปอยู่ในโฟลเดอร์ที่ชื่อเป็น ID ของอัลบั้ม
+- ถ้า `.env` ไม่มีค่าของ Creasy หน้าสร้างอัลบั้มจะให้ใช้ที่เก็บจำลองในเครื่องแทน
+- token เก็บแบบเข้ารหัสด้วย `BETTER_AUTH_SECRET` ถ้าเปลี่ยน secret ทุกคนต้องเชื่อมใหม่
+- refresh token ใช้ได้ครั้งเดียว ใช้ซ้ำแล้ว Creasy จะตัดการเชื่อมต่อ ให้ขอ token ผ่าน `accessToken()` เสมอ เพราะกันไม่ให้ต่ออายุพร้อมกัน
+
 ## อะไรอยู่ที่ไหน
 
 - `alchemy.run.ts`: D1, R2, Cloudflare Images และ Worker ทั้งหมด
@@ -53,7 +63,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
 - `src/lib/server/albums.ts`: ดึงและค้นหาอัลบั้มสำหรับหน้ารวม ซึ่งมีเฉพาะอัลบั้มที่ publish
 - `src/lib/server/album.ts`: อัลบั้มเดียว ช่วงงาน และรูปในอัลบั้ม
-- `src/lib/server/storage/`: ที่เก็บต้นฉบับ ตอนนี้มีแค่ตัวอย่างกับที่เก็บจำลอง ซึ่งใช้ได้เฉพาะบน localhost ที่เก็บจริงให้เพิ่มที่นี่
+- `src/lib/server/storage/`: ที่เก็บต้นฉบับ มี Creasy File ของคนสร้างอัลบั้ม กับที่เก็บจำลองและตัวอย่างซึ่งใช้ได้เฉพาะบน localhost เพิ่มเจ้าใหม่ที่นี่
 - `src/routes/account/[[section]]/`: หน้าบัญชี หัวข้อในเมนูอยู่ใน `src/lib/components/account/sections.ts`
 - `src/lib/username.ts`: กฎชื่อผู้ใช้ และชื่อที่สงวนไว้
 - `src/lib/server/public-files.ts`: ไฟล์ใน R2 ที่ใครก็เปิดได้ที่ `/files/...` มีเฉพาะที่อยู่ใต้ `public/` ตอนนี้คือรูปโปรไฟล์
