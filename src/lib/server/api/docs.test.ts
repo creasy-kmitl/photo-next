@@ -155,7 +155,18 @@ test('serves each version, our internal routes and the login routes as documents
 		'/api/internal/albums/{album}/storage',
 		'/api/internal/profile/username',
 		'/api/internal/profile',
-		'/api/internal/profile/picture'
+		'/api/internal/profile/appeal',
+		'/api/internal/profile/picture',
+		'/api/internal/people',
+		'/api/internal/people/appeals',
+		'/api/internal/people/history',
+		'/api/internal/people/{person}',
+		'/api/internal/people/{person}/role',
+		'/api/internal/people/{person}/suspension',
+		'/api/internal/people/{person}/appeal/refuse',
+		'/api/internal/labels',
+		'/api/internal/labels/{kind}',
+		'/api/internal/labels/{kind}/{id}'
 	]);
 	expect(Object.keys(await read('/api/openapi/v1.json'))).toEqual([
 		'/api/v1/albums',

@@ -46,10 +46,7 @@ const appealsFor = (db: Db, viewer: Viewer) =>
 	);
 
 export async function countAppeals(db: Db, viewer: Viewer) {
-	const [{ total }] = await db
-		.select({ total: count() })
-		.from(user)
-		.where(appealsFor(db, viewer));
+	const [{ total }] = await db.select({ total: count() }).from(user).where(appealsFor(db, viewer));
 	return total;
 }
 
@@ -64,7 +61,11 @@ const rank = sql`case ${user.role} ${sql.join(
 type Filter = { q?: string; filter?: (typeof peopleFilters)[number]; page?: number };
 
 /** One page of people, the highest role first and then the newest. */
-export async function listPeople(db: Db, viewer: Viewer, { q = '', filter = 'all', page = 1 }: Filter) {
+export async function listPeople(
+	db: Db,
+	viewer: Viewer,
+	{ q = '', filter = 'all', page = 1 }: Filter
+) {
 	const limit = 30;
 	const words = q.toLowerCase().split(/\s+/).filter(Boolean);
 	const matches = and(
