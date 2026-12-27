@@ -47,6 +47,8 @@ const cookiesOf = (response: Response) =>
 	response.headers
 		.getSetCookie()
 		.map((cookie) => cookie.split(';')[0])
+		// Without a value it takes the cookie away.
+		.filter((cookie) => !cookie.endsWith('='))
 		.join('; ');
 
 const call = (path: string, init: { cookie?: string; body?: unknown } = {}) =>
@@ -251,4 +253,36 @@ test('a suspension in the database shows on the very next request', async () => 
 	await createDb(d1.DB).update(user).set({ suspendedAt }).where(eq(user.email, people.ploy.email));
 
 	expect((await session(cookie))?.user.suspendedAt).toEqual(suspendedAt);
+});
+
+/** Someone who came with Google links Creasy, which has another email address. */
+async function link(profile: Profile) {
+	const { cookie } = await login(people.ploy);
+	const db = createDb(d1.DB);
+	await db.update(account).set({ providerId: 'google', accountId: 'g1' });
+	const started = await call('link-social', {
+		cookie,
+		body: { provider: 'creasy', callbackURL: `${site}/account/sign-in` }
+	});
+	const { url } = await started.json<{ url: string }>();
+	const response = await call(approve(new URL(url), creasy.issuer, profile).href, {
+		cookie: `${cookie}; ${cookiesOf(started)}`
+	});
+	const linked = await db.select({ provider: account.providerId }).from(account);
+	return {
+		error: new URL(response.headers.get('location')!).searchParams.get('error'),
+		linked: linked.map(({ provider }) => provider).sort()
+	};
+}
+
+test('links an account that has another email address', async () => {
+	expect(await link(people.mali)).toEqual({ error: null, linked: ['creasy', 'google'] });
+	expect(await users()).toMatchObject([{ email: people.ploy.email, name: people.ploy.name }]);
+});
+
+test('does not link an account with an unverified email', async () => {
+	expect(await link(people.unverified)).toEqual({
+		error: 'unable_to_link_account',
+		linked: ['google']
+	});
 });

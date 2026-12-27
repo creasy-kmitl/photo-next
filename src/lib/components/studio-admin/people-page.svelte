@@ -188,7 +188,7 @@
 			</Button>
 			{#key person.id}<PersonDetails {person} ondone={done} />{/key}
 		</div>
-	{:else}
+	{:else if list.people.length}
 		<Empty.Root class="h-full">
 			<Empty.Header>
 				<Empty.Media variant="icon"><UsersIcon /></Empty.Media>

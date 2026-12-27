@@ -41,17 +41,17 @@ test('a super admin makes someone an admin', async () => {
 	expect((await nid.goto('/studio/members'))?.status()).toBe(404);
 
 	await openPerson(boss, 'นิด');
-	await boss.getByRole('button', { name: 'Role ของ นิด' }).click();
-	await boss.getByRole('option', { name: 'แอดมิน', exact: false }).first().click();
+	await boss.getByLabel('Role ของ นิด').click();
+	await boss.getByRole('option', { name: 'แอดมิน' }).click();
 	const dialog = boss.getByRole('dialog');
 	await dialog.getByRole('button', { name: 'เปลี่ยน role' }).click();
 	await expect(dialog).toBeHidden();
-	await expect(boss.getByRole('status')).toContainText('นิด เป็นแอดมินแล้ว');
+	await expect(boss.getByText('นิด เป็นแอดมินแล้ว')).toBeVisible();
 	await expect(boss.getByText('ผู้ใช้ทั่วไป → แอดมิน')).toBeVisible();
 
 	expect((await nid.goto('/studio/members'))?.status()).toBe(200);
 	await openPerson(nid, 'บอส');
-	await expect(nid.getByRole('button', { name: 'Role ของ บอส' })).toHaveCount(0);
+	await expect(nid.getByLabel('Role ของ บอส')).toHaveCount(0);
 	await expect(nid.getByRole('button', { name: 'ระงับบัญชี' })).toHaveCount(0);
 });
 
