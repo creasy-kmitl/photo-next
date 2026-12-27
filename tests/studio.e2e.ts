@@ -393,6 +393,82 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(page.getByRole('link', { name: /Last Night/ })).toBeHidden();
 });
 
+test('stays with the photos that people picked when another order loads', async ({ page }) => {
+	await page.goto('/login');
+	await logInWithCreasy(page, 'boss');
+	await expect(page.getByRole('button', { name: 'บอส' })).toBeVisible();
+	const data = { name: 'Race', storage: 'local' };
+	const made = await page.request.post('/api/v1/albums', { data });
+	const { id } = (await made.json()) as { id: string };
+	await page.goto(`/studio/albums/${id}`);
+	const photos = page.locator('[data-photo]');
+	const files = await Promise.all([1, 2, 3].map((mark) => photoFile(page, mark)));
+	await expect(async () => {
+		await dropFiles(page.getByRole('main'), files);
+		await expect(photos).toHaveCount(3, { timeout: 3000 });
+	}).toPass();
+	// The numbers follow a little later, with a request of their own.
+	const sortButton = page.getByRole('button', { name: 'เรียงรูปตาม' });
+	await expect(sortButton).toBeEnabled();
+	const ids = () => photos.evaluateAll((all) => all.map((one) => one.getAttribute('data-photo')));
+	const newestFirst = await ids();
+	const oldestFirst = newestFirst.toReversed();
+
+	/** Asks for another order on a slow connection. Returns the way to let it arrive. */
+	const sort = async (order: string) => {
+		let arrive!: () => void;
+		const wait = new Promise<void>((done) => (arrive = done));
+		await page.route(/__data\.json/, async (route) => {
+			await wait;
+			await route.continue();
+		});
+		await sortButton.click();
+		const asked = page.waitForRequest(/__data\.json/);
+		await page.getByRole('menuitemradio', { name: order }).click();
+		await asked;
+		await expect(page.getByRole('menu')).toHaveCount(0);
+		return async (expected: (string | null)[]) => {
+			arrive();
+			await expect.poll(ids).toEqual(expected);
+			await page.unroute(/__data\.json/);
+		};
+	};
+	const item = (name: string) => page.getByRole('menuitem', { name });
+
+	let arrive = await sort('เก่าสุดก่อน');
+	await photos.first().click({ button: 'right' });
+	await item('ช่วงงานใหม่').click();
+	const naming = page.getByRole('dialog');
+	await naming.getByRole('textbox').fill('Start');
+	await arrive(oldestFirst);
+	await naming.getByRole('button', { name: 'เพิ่ม' }).click();
+	const start = page.getByRole('navigation', { name: 'ช่วงงาน' }).getByRole('link', {
+		name: 'Start'
+	});
+	await start.click();
+	await expect.poll(ids).toEqual([newestFirst[0]]);
+	await page.getByRole('link', { name: 'ทั้งหมด' }).click();
+	await expect.poll(ids).toEqual(oldestFirst);
+
+	// The menu is about a photo that is somewhere else now, so it closes.
+	arrive = await sort('ใหม่สุดก่อน');
+	await photos.first().click({ button: 'right' });
+	await expect(item('ลบ')).toBeVisible();
+	await arrive(newestFirst);
+	await expect(page.getByRole('menu')).toBeHidden();
+
+	arrive = await sort('เก่าสุดก่อน');
+	await photos.first().click({ button: 'right' });
+	await item('ลบ').click();
+	const dialog = page.getByRole('alertdialog');
+	await expect(dialog).toBeVisible();
+	await arrive(oldestFirst);
+	await dialog.getByRole('button', { name: 'ลบ', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect.poll(ids).toEqual(oldestFirst.slice(0, 2));
+	await page.request.delete(`/api/internal/albums/${id}`, { data: { name: 'Race' } });
+});
+
 test('people can change how wide the panels are, and it stays that way', async ({ page }) => {
 	await page.goto('/login');
 	await logInWithCreasy(page, 'boss');

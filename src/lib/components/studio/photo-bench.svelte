@@ -75,17 +75,39 @@
 	let busy = $state(false);
 	/** Of a right click. */
 	let menuOpen = $state(false);
-	let menuPlaces = $state.raw<number[]>([]);
+	let menuPicked = $state.raw(pick([]));
+	const menuPlaces = $derived(menuPicked.places);
 	/** Which photos go into a new section: the chosen ones, or one that is not chosen. */
-	let subject = $state.raw<number[]>([]);
+	let subject = $state.raw(pick([]));
 
 	/** Which photos people are asked about before they are deleted. */
-	let leaving = $state.raw<number[]>([]);
+	let leaving = $state.raw<Picked>();
 	let deleted = false;
+
+	/**
+	 * The photos that people start to do something with. Another order or section can load before they
+	 * are done, and then other photos are at these places.
+	 */
+	type Picked = {
+		places: number[];
+		/** The choice that all of them are from. A photo can also be dragged or right-clicked by itself. */
+		selection?: PhotoSelection;
+		/** Undefined when some of them could not be loaded. */
+		load: () => Promise<StudioPhoto[] | undefined>;
+	};
+	function pick(places: number[]): Picked {
+		const from = photos;
+		const here = places.flatMap((place) => from.shown[place] ?? []);
+		return {
+			places,
+			selection: places.every((place) => selection?.has(place)) ? selection : undefined,
+			load: async () => (here.length === places.length ? here : from.at(places))
+		};
+	}
 
 	/** Something is about photos at certain places. New photos would move them, so those wait. */
 	const holding = $derived(
-		Boolean(selection) || menuOpen || naming || leaving.length > 0 || dragging.what === 'photos'
+		Boolean(selection || leaving) || menuOpen || naming || busy || dragging.what === 'photos'
 	);
 	let held: Finished[] = [];
 	let isOld = false;
@@ -151,6 +173,7 @@
 		if (photos === before) return;
 		before = photos;
 		untrack(() => (selection = undefined));
+		menuOpen = false;
 		held = held.filter(({ unsaved }) => unsaved);
 		scroller.scrollTop = 0;
 	});
@@ -161,6 +184,7 @@
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page makes the address
 		if (saved) return goto(address({ section: saved }), { replace: true, reset: false });
 		selection = undefined;
+		menuOpen = false;
 		held = held.filter(({ unsaved }) => unsaved);
 		await photos.reload();
 	}
@@ -189,17 +213,15 @@
 		);
 		if ((event.key === 'Delete' || event.key === 'Backspace') && inPage && selection?.size) {
 			event.preventDefault();
-			askToDelete(selection.places);
+			askToDelete(pick(selection.places));
 		}
 	}
 
 	/** Does something with these photos, also with those that are not loaded yet. */
-	async function change(places: number[], work: (photos: StudioPhoto[]) => void) {
-		if (busy || !places.length) return 0;
+	async function change(picked: Picked, work: (photos: StudioPhoto[]) => void) {
+		if (busy || !picked.places.length) return 0;
 		busy = true;
-		// One that was dragged or right-clicked by itself leaves the choice alone.
-		const wereChosen = areChosen(places);
-		const found = await photos.at(places);
+		const found = await picked.load();
 		busy = false;
 		if (!found) {
 			say(m.photos_change_failed(), true);
@@ -207,41 +229,42 @@
 		}
 		const before = photos.total;
 		work(found);
-		// When some left this list, the rest is at other places now.
+		// One that was dragged or right-clicked by itself leaves the choice alone. But when some left
+		// this list, the rest is at other places now.
+		const wereChosen = picked.selection && picked.selection === selection;
 		if (wereChosen || photos.total !== before) void stop();
 		return found.length;
 	}
 
 	const allIn = (slug: string, places: number[]) =>
 		places.length > 0 && places.every((place) => photos.shown[place]?.sections.includes(slug));
-	const areChosen = (places: number[]) => places.every((place) => selection?.has(place));
-	function askForName(places: number[]) {
-		subject = places;
+	function askForName(picked: Picked) {
+		subject = picked;
 		naming = true;
 	}
 
-	async function put(slug: string, places: number[], into: boolean) {
+	async function put(slug: string, picked: Picked, into: boolean) {
 		const section = album.sections.find((section) => section.slug === slug);
-		const done = await change(places, (found) => draft.photos.put(found, slug, into));
+		const done = await change(picked, (found) => draft.photos.put(found, slug, into));
 		if (!done || !section) return;
 		const { name, nameEn } = section;
 		const text = { count: showNumber(done), section: localized(name, nameEn) };
 		say(into ? m.photos_dropped(text) : m.photos_taken_out(text));
 	}
-	function askToDelete(places: number[]) {
-		if (busy) return;
+	function askToDelete(picked: Picked) {
+		if (busy || !picked.places.length) return;
 		deleted = false;
-		leaving = places;
+		leaving = picked;
 	}
 	/** Does not wait for saving, and leaves everything else that is not saved as it is. */
 	async function remove() {
-		if (busy) return;
+		if (busy || !leaving) return;
 		busy = true;
-		const found = await photos.at(leaving);
+		const found = await leaving.load();
 		const done = found && (await draft.deletePhotos(found.map(({ id }) => id)));
 		busy = false;
 		deleted = true;
-		leaving = [];
+		leaving = undefined;
 		// The rest is at other places now.
 		if (found) void stop();
 		if (done) {
@@ -249,17 +272,14 @@
 			say(m.photos_deleted({ count: length, text: showNumber(length) }));
 		} else say(m.photos_delete_failed(), true);
 	}
-	function useAsCover(place: number) {
-		if (areChosen([place])) void stop();
-		draft.useAsCover(photos.shown[place]);
-	}
+	const useAsCover = (picked: Picked) =>
+		void change(picked, ([photo]) => photo && draft.useAsCover(photo));
 
-	/** The places of the photos that are being dragged. */
-	let dragged = $state.raw<number[]>([]);
+	let dragged = $state.raw(pick([]));
 	let dragPicture = $state<HTMLElement>();
 	function drag(event: DragEvent, place: number) {
 		// All chosen photos go along with one of them.
-		flushSync(() => (dragged = selection?.has(place) ? selection.places : [place]));
+		flushSync(() => (dragged = pick(selection?.has(place) ? selection.places : [place])));
 		dragging.startPhotos(event, dragPicture!);
 	}
 	/** The photos that are being dragged were dropped on this section. */
@@ -294,13 +314,13 @@
 	</Button>
 {/snippet}
 
-{#snippet arrange(places: number[])}
+{#snippet arrange(places: number[], picked: () => Picked)}
 	<ArrangeItems
 		sections={album.sections}
 		allIn={(slug: string) => allIn(slug, places)}
-		onput={(slug: string, into: boolean) => void put(slug, places, into)}
-		onnew={() => askForName(places)}
-		oncover={isAdmin ? () => useAsCover(places[0]) : undefined}
+		onput={(slug: string, into: boolean) => void put(slug, picked(), into)}
+		onnew={() => askForName(picked())}
+		oncover={isAdmin ? () => useAsCover(picked()) : undefined}
 		single={places.length === 1}
 	/>
 {/snippet}
@@ -331,13 +351,13 @@
 							{/snippet}
 						</DropdownMenu.Trigger>
 						<DropdownMenu.Content align="end" class="min-w-52 bg-popover">
-							{@render arrange(selection.places)}
+							{@render arrange(selection.places, () => pick(selection!.places))}
 						</DropdownMenu.Content>
 					</DropdownMenu.Root>
 					<Button
 						variant="destructive"
 						disabled={!selection.size || busy}
-						onclick={() => askToDelete(selection!.places)}
+						onclick={() => askToDelete(pick(selection!.places))}
 					>
 						<TrashIcon data-icon="inline-start" />
 						{m.photos_delete()}
@@ -412,15 +432,19 @@
 				</p>
 			{/if}
 			{#if photos.total}
-				<PhotoMenu {picker} bind:open={menuOpen} bind:places={menuPlaces}>
+				<PhotoMenu
+					{picker}
+					bind:open={menuOpen}
+					bind:places={() => menuPicked.places, (places) => (menuPicked = pick(places))}
+				>
 					{#snippet items()}
 						<ContextMenu.Label>
 							{m.album_photos({ count: menuPlaces.length, text: showNumber(menuPlaces.length) })}
 						</ContextMenu.Label>
 						<ContextMenu.Separator />
-						{@render arrange(menuPlaces)}
+						{@render arrange(menuPlaces, () => menuPicked)}
 						<ContextMenu.Separator />
-						<ContextMenu.Item variant="destructive" onSelect={() => askToDelete(menuPlaces)}>
+						<ContextMenu.Item variant="destructive" onSelect={() => askToDelete(menuPicked)}>
 							<TrashIcon />
 							{m.photos_delete()}
 							<ContextMenu.Shortcut>Delete</ContextMenu.Shortcut>
@@ -514,20 +538,20 @@
 	aria-hidden="true"
 	class="pointer-events-none fixed top-0 -left-96 w-fit rounded-full bg-foreground px-3 py-1.5 text-sm font-medium text-background tabular-nums"
 >
-	{m.photos_dragging({ count: showNumber(dragged.length) })}
+	{m.photos_dragging({ count: showNumber(dragged.places.length) })}
 </div>
 
 <SectionsDialog {draft} bind:open={sorting} />
 <NewSection
 	bind:open={naming}
-	count={subject.length}
+	count={subject.places.length}
 	oncreate={(name: string) => void put(draft.sections.add(name), subject, true)}
 />
 <DeletePhotos
-	count={leaving.length}
+	count={leaving?.places.length ?? 0}
 	{busy}
 	onconfirm={() => void remove()}
-	oncancel={() => (leaving = [])}
+	oncancel={() => (leaving = undefined)}
 	onclosed={() => {
 		// What opened it may be gone, together with the photos.
 		if (deleted) startButton?.focus({ preventScroll: true });

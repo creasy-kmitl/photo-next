@@ -1486,6 +1486,29 @@ test('shows the newest photos first, or the oldest when people choose that', asy
 	expect(newest).toBe((await list('limit=2'))[0]);
 	expect(oldest).not.toBe(newest);
 
+	// Other photos are at the chosen places then, so the choice and its menu go away.
+	let arrive!: () => void;
+	const wait = new Promise<void>((done) => (arrive = done));
+	await page.route(/__data\.json/, async (route) => {
+		await wait;
+		await route.continue();
+	});
+	await page.getByRole('button', { name: 'เลือกรูป' }).click();
+	await tiles(page).first().click();
+	await sort.click();
+	await page.getByRole('menuitemradio', { name: 'เก่าสุดก่อน' }).click();
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await tiles(page).first().click({ button: 'right' });
+	await expect(page.getByRole('menu')).toContainText('1 รูป');
+	arrive();
+	await expect.poll(first).toBe(oldest);
+	await expect(page.getByRole('menu')).toBeHidden();
+	await expect(page.getByRole('button', { name: 'เลือกรูป' })).toBeVisible();
+	await page.unroute(/__data\.json/);
+	await sort.click();
+	await page.getByRole('menuitemradio', { name: 'ใหม่สุดก่อน' }).click();
+	await expect.poll(first).toBe(newest);
+
 	// From further down, it goes back to the first photo.
 	await page.mouse.wheel(0, 3000);
 	await sort.click();

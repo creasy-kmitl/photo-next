@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick, type Snippet } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import HeartIcon from '@lucide/svelte/icons/heart';
 	import HeartOffIcon from '@lucide/svelte/icons/heart-off';
@@ -141,6 +141,14 @@
 		if (top < 128 || bottom > innerHeight) tile.scrollIntoView({ block: 'center' });
 	}
 
+	// The choice is of places, and another order or section has other photos there.
+	let before = untrack(() => photos);
+	$effect.pre(() => {
+		if (photos === before) return;
+		before = photos;
+		selection = undefined;
+	});
+
 	let slideshowButton = $state<HTMLElement | null>(null);
 	function openSlideshow() {
 		// An entry of its own, so that the back button closes it.
@@ -229,10 +237,12 @@
 	}
 	async function setFavorites(places: number[], wanted: boolean) {
 		const chosen = areChosen(places);
+		// Another list may load while this is being saved.
+		const list = photos;
 		const saved = await changeFavorites(address({}), async () => {
-			if (!(await photos.ids(places))) return 0;
+			if (!(await list.ids(places))) return 0;
 			return favorites.set(
-				places.map((place) => photos.at(place)!),
+				places.map((place) => list.at(place)!),
 				wanted
 			);
 		});
