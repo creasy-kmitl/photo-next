@@ -127,6 +127,22 @@ export async function listAllAlbums(db: Db, { q = '', page = 1, limit = 30 }: Al
 	return { albums, total, pages: Math.ceil(total / limit) };
 }
 
+/** Every published album, with when it or its photos last changed. */
+export const listForSitemap = (db: Db) =>
+	db
+		.select({
+			slug: album.slug,
+			changedAt: sql`max(${album.updatedAt}, coalesce((
+				select max(${albumPhoto.createdAt}) from ${albumPhoto}
+				where ${albumPhoto.albumId} = ${album.id}
+			), 0))`.mapWith(album.updatedAt)
+		})
+		.from(album)
+		.where(listed)
+		.orderBy(...orders.newest)
+		// A sitemap takes 50,000 addresses, and the home page is one.
+		.limit(49_999);
+
 /** Years in which a published album was posted, latest first. */
 export async function listYears(db: Db) {
 	const rows = await db.selectDistinct({ year }).from(album).where(listed).orderBy(desc(year));

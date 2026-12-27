@@ -11,6 +11,7 @@
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { pageTitle } from '#lib/site-name.js';
 	import type { PageProps } from './$types';
 
 	let { data, params }: PageProps = $props();
@@ -26,8 +27,9 @@
 
 <svelte:head>
 	<title
-		>{data.suspension ? m.account_suspended() : onlyMenu ? m.account_title() : current.name()} · CreasyPhoto
-		NEXT</title
+		>{pageTitle(
+			data.suspension ? m.account_suspended() : onlyMenu ? m.account_title() : current.name()
+		)}</title
 	>
 </svelte:head>
 

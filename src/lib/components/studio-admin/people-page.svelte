@@ -15,6 +15,7 @@
 	import PersonDetails from './person-details.svelte';
 	import { roleName } from './roles';
 	import ShortMessage from './short-message.svelte';
+	import { pageTitle } from '#lib/site-name.js';
 	import type { PeopleList, Person } from './types';
 
 	/** A list of people, and the open one beside it. On phones one of the two. */
@@ -71,7 +72,7 @@
 </script>
 
 <svelte:head>
-	<title>{person?.name ? `${person.name} · ` : ''}{title} · CreasyPhoto NEXT</title>
+	<title>{pageTitle(person?.name, title)}</title>
 </svelte:head>
 
 <nav

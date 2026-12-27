@@ -7,6 +7,7 @@
 	import { showNumber } from '#lib/components/studio/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { pageTitle } from '#lib/site-name.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -26,7 +27,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.studio_labels()} · CreasyPhoto NEXT</title>
+	<title>{pageTitle(m.studio_labels())}</title>
 </svelte:head>
 
 <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">

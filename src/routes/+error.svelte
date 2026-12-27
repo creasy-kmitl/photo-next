@@ -13,6 +13,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { pageTitle } from '#lib/site-name.js';
 	import type { ErrorProps, LayoutData } from './$types';
 
 	// Only the status decides what shows. The message is written for developers, and could tell
@@ -26,7 +27,7 @@
 </script>
 
 <svelte:head>
-	<title>{title} · CreasyPhoto NEXT</title>
+	<title>{pageTitle(title)}</title>
 </svelte:head>
 
 <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">

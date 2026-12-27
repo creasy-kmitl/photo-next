@@ -1,10 +1,18 @@
 import { error, redirect } from '@sveltejs/kit';
 import { photosPerPage, type PhotoFilter } from '#lib/album-photos.svelte.js';
 import { createApi } from '#lib/api.js';
+import { cardVersion } from '#lib/server/link-card/card-version.js';
 import { canSeeHidden } from '#lib/server/access.js';
 import { photoLayoutCookie, readPhotoLayout } from '#lib/photo-layout.js';
 import { photoSortCookie, readPhotoSort } from '#lib/photo-sort.js';
+import { previewSide } from '#lib/picture-sizes.js';
 import type { PageServerLoad } from './$types';
+
+/** The size of the copy for full screen, which is never larger than the original. */
+function previewSize(width: number, height: number) {
+	const scale = Math.min(1, previewSide / Math.max(width, height));
+	return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
 
 export const load: PageServerLoad = async ({ cookies, fetch, locals, params, url }) => {
 	const read = (name: string) => url.searchParams.get(name)?.slice(0, 100) || undefined;
@@ -49,8 +57,18 @@ export const load: PageServerLoad = async ({ cookies, fetch, locals, params, url
 	if (params.album !== album.data.slug) goTo([]);
 
 	const place = opened?.data?.photos.findIndex(({ id }) => id === photo) ?? -1;
+	const target = opened?.data?.photos[place];
 	return {
 		album: album.data,
+		cardVersion: await cardVersion(album.data),
+		/** The photo that the link leads to, for the preview of the link in other apps. */
+		shared:
+			target?.previewUrl && target.width && target.height
+				? {
+						id: target.id,
+						picture: { url: target.previewUrl, ...previewSize(target.width, target.height) }
+					}
+				: null,
 		section: section ?? '',
 		favorites,
 		locked,

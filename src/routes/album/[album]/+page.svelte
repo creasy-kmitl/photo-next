@@ -28,6 +28,7 @@
 	import ShareButton from '#lib/components/album/share-button.svelte';
 	import Slideshow from '#lib/components/album/slideshow.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import PageHead from '#lib/components/page-head.svelte';
 	import PhotoSortMenu from '#lib/components/photo-sort-menu.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
@@ -36,6 +37,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { downloadPhotos } from '#lib/download-photos.js';
 	import { Favorites } from '#lib/favorites.svelte.js';
+	import { cardHeight, cardWidth } from '#lib/link-card.js';
 	import { localized } from '#lib/localized.js';
 	import { loginPath } from '#lib/login-path.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -51,7 +53,19 @@
 
 	const album = $derived(data.album);
 	const name = $derived(localized(album.name, album.nameEn));
-	const number = new Intl.NumberFormat(getLocale() === 'th' ? 'th-TH' : 'en-GB');
+	const locale = getLocale() === 'th' ? 'th-TH' : 'en-GB';
+	const number = new Intl.NumberFormat(locale);
+	const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+	/** For search engines and for links in other apps. */
+	const description = $derived(
+		[
+			...(album.date ? [date.format(new Date(album.date))] : []),
+			m.album_photos({ count: album.photos, text: number.format(album.photos) }),
+			localized(album.description, album.descriptionEn)
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 
 	const photos = $derived(
 		new AlbumPhotos(
@@ -284,9 +298,21 @@
 
 <svelte:window onscroll={lookAtRow} onresize={lookAtRow} />
 
-<svelte:head>
-	<title>{name} · CreasyPhoto NEXT</title>
-</svelte:head>
+<PageHead
+	title={name}
+	{description}
+	path={address({ section: '', favorites: false })}
+	sharedPath={data.shared
+		? address({ section: '', favorites: false, photo: data.shared.id })
+		: undefined}
+	picture={data.shared?.picture ?? {
+		url: `/album/${encodeURIComponent(album.slug)}/card.jpg?v=${data.cardVersion}`,
+		width: cardWidth,
+		height: cardHeight
+	}}
+	listed={album.listed}
+	hidden={album.hidden}
+/>
 
 {#snippet choice(href: string, current: boolean, text: string, photos?: number, picture?: Snippet)}
 	<Button

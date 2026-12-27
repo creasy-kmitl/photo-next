@@ -47,14 +47,15 @@ for (const folder of ['photos', 'avatars', 'logos', 'pictures']) {
 }
 
 // Bun reads these from .env. The end-to-end tests set their own.
-const loginSettings = [
+const settings = [
 	'GOOGLE_CLIENT_ID',
 	'GOOGLE_CLIENT_SECRET',
 	'CREASY_CLIENT_ID',
 	'CREASY_CLIENT_SECRET',
 	'CREASY_DISCOVERY_URL',
 	'CREASY_FILE_URL',
-	'SUPER_ADMIN_EMAIL'
+	'SUPER_ADMIN_EMAIL',
+	'SEARCHABLE'
 ].map((name) => Text.local(name, process.env[name] ?? defaults[name] ?? ''));
 
 const preview = Effect.gen(function* () {
@@ -76,12 +77,13 @@ const preview = Effect.gen(function* () {
 			Text.local('NODE_ENV', 'production'),
 			Text.local('BETTER_AUTH_URL', `http://localhost:${port}`),
 			Text.local('BETTER_AUTH_SECRET', randomBytes(32).toString('base64url')),
-			...loginSettings
+			...settings
 		],
 		modules: modules.map(({ name, content }) => ({
 			name,
-			type: 'ESModule' as const,
-			content: content.toString()
+			...(name.endsWith('.wasm')
+				? { type: 'Wasm' as const, content: content as Uint8Array<ArrayBuffer> }
+				: { type: 'ESModule' as const, content: content.toString() })
 		})),
 		assets: { directory: assets, headers: readFileSync(`${client}/_headers`, 'utf8') },
 		logging: { verbose: true }

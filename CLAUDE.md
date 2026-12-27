@@ -158,6 +158,12 @@ Two or more action buttons next to each other have the same width: put them in `
 - An account whose email is not verified can never become super admin, whichever way the role is given.
 - To anyone below staff, a `hide` album gives exactly the same answer as one that does not exist, on pages and in the API. Lists and search show only `publish` albums.
 
+## Links and search engines
+
+- The site is called "Creasy Photo" everywhere that visitors can see. NEXT is only our own name for the project.
+- A page that anyone can open has `PageHead`, with a description. Other pages set their title with `pageTitle()`.
+- Only `publish` albums are for search engines: in the sitemap, and without `noindex`. An `unlist` album has a card for its link. For a `hide` album there is no card and there are no tags, also when staff ask.
+
 ## Privacy
 
 - Someone who turned their credit off is named nowhere: not on pages, on hover, in the slideshow or in the API.
