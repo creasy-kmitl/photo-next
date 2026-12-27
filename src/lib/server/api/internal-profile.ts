@@ -17,12 +17,16 @@ import {
 	saveProfile,
 	setPicture
 } from '../profile';
+import { deleteWord } from '../../delete-word';
+import { deleteAccount } from '../delete-account';
+import { daysBetweenAppeals, longestAppeal, sendAppeal } from '../people';
 import { text } from './fields';
 import { problem } from './problem';
-import { requireUserId } from './request';
+import { requireLogin, requirePerson, requireUserId } from './request';
 
 class UsernameTaken extends HTTPError.id('username-taken', 409) {}
 class UsernameReserved extends HTTPError.id('username-reserved', 422) {}
+class WrongWord extends HTTPError.id('wrong-word', 422) {}
 class PictureTooLarge extends HTTPError.id('picture-too-large', 413) {}
 class PictureUnusable extends HTTPError.id('picture-unusable', 422) {}
 
@@ -73,7 +77,7 @@ export const internalProfile = new Elysia({ prefix: '/profile' })
 		'',
 		{
 			detail: {
-				summary: 'Change the display name or the username',
+				summary: 'Change the display name, the username or the credit on photos',
 				description:
 					'Changes what is in the body and leaves the rest. Logging in again with Google or Creasy does not change it back.',
 				tags: ['Profile']
@@ -86,7 +90,12 @@ export const internalProfile = new Elysia({ prefix: '/profile' })
 						description: 'The new display name. Spaces around it are taken off.'
 					})
 				),
-				username: t.Optional(username)
+				username: t.Optional(username),
+				showCredit: t.Optional(
+					t.Boolean({
+						description: 'Whether everyone can see the name on photos that the person uploaded'
+					})
+				)
 			}),
 			response: {
 				204: t.Void({ description: 'Saved' }),
@@ -102,6 +111,71 @@ export const internalProfile = new Elysia({ prefix: '/profile' })
 			if (body.username && usernameProblem(body.username)) throw new UsernameReserved();
 			const change = { ...body, ...(body.name && { name: body.name.trim() }) };
 			if (!(await saveProfile(createDb(getEnv().DB), id, change))) throw new UsernameTaken();
+			return status(204, undefined);
+		}
+	)
+	.delete(
+		'',
+		{
+			detail: {
+				summary: 'Delete the account',
+				description:
+					'For good, and logs out everywhere. Photos and albums stay on the site without the name. A super admin cannot do it, nor can someone whose own storage still holds photos.',
+				tags: ['Profile']
+			},
+			body: t.Object({
+				confirm: t.String({
+					maxLength: 200,
+					description:
+						'The username, or the display name if there is none, or `delete` if there is neither'
+				})
+			}),
+			response: {
+				204: t.Void({ description: 'The account is gone' }),
+				401: loginNeeded,
+				403: suspended,
+				409: problem(
+					'`still-super-admin`, or `storage-in-use`: albums keep photos in the storage of this person. Nothing was deleted.'
+				),
+				422: problem('`wrong-word`: `confirm` is not what it should be. Nothing was deleted.'),
+				500: problem('The database or the file storage cannot be reached')
+			}
+		},
+		async ({ body, status }) => {
+			const person = requirePerson();
+			if (body.confirm.trim() !== deleteWord(person)) throw new WrongWord();
+			const { DB, FILES } = getEnv();
+			await deleteAccount(createDb(DB), FILES, person);
+			return status(204, undefined);
+		}
+	)
+	.post(
+		'/appeal',
+		{
+			detail: {
+				summary: 'Appeal against a suspension',
+				description: `Only for someone who is suspended. One appeal at a time, and ${daysBetweenAppeals} days after it was refused another one.`,
+				tags: ['Profile']
+			},
+			body: t.Object({
+				message: t.String({
+					maxLength: longestAppeal,
+					pattern: '\\S',
+					description: 'What the admins should know'
+				})
+			}),
+			response: {
+				204: t.Void({ description: 'The admins can read it' }),
+				401: loginNeeded,
+				409: problem(
+					'`not-suspended`, `appeal-open` while one waits for an answer, or `appeal-too-soon`'
+				),
+				422: problem('The message is missing or too long'),
+				500: noDatabase
+			}
+		},
+		async ({ body, status }) => {
+			await sendAppeal(createDb(getEnv().DB), requireLogin(), body.message);
 			return status(204, undefined);
 		}
 	)

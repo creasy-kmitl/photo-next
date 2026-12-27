@@ -113,6 +113,15 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Shuffle         | `shuffle`                         |
 | Move up, down   | `arrow-up`, `arrow-down`          |
 | Add English     | `languages`                       |
+| Suspend         | `ban`                             |
+| Link, unlink    | `link`, `unlink`                  |
+| Send an appeal  | `send`                            |
+| Members         | `users`                           |
+| Appeals         | `message-square`                  |
+| Labels          | `tag`                             |
+| History         | `history`                         |
+| Devices         | `monitor`, `smartphone`           |
+| Back to a list  | `arrow-left`                      |
 | Photo storage   | `hard-drive`                      |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
@@ -130,6 +139,9 @@ Two or more action buttons next to each other have the same width: put them in `
 
 - Someone who is not logged in still sees the buttons that need it. Pressing one opens a dialog that says so, with a picture and a login button, and a page that needs it can be an empty page like that. Do not send people straight to the login page.
 - The account page has a menu of sections at the side, which is a page of its own on phones. A new section goes in `account/sections.ts`, and only once it works. Each thing in a section is a row (`account-row.svelte`) that shows what it is now, and is changed and saved on its own.
+- A suspended person can log in, but every page sends them to `/account`, which then shows only the reason and the appeal. The API refuses them by itself.
+- Admins manage people and labels in the studio, in `src/routes/studio/(admin)/`. For everyone else those pages do not exist. Whom someone may change is decided in one place, `canManage()` and `rolesBelow()` in `access.ts`: only people with a lower role, and never themselves.
+- Deleting an account keeps an empty row in `user`, so that photos, albums and the history stay. Show it as a deleted account, never with a name.
 - What people chose in their profile stays when they log in again. Names, usernames and pictures change only through `/api/internal/profile`.
 - Login itself is its own page, not a dialog. Link to it with `loginPath(page.url)`, so that people come back to where they were. A page about the account itself, which has nothing to show without one, calls `requireUser(event)`.
 - Pass every return address through `safeReturnTo()`, so that it cannot lead to another website.

@@ -14,6 +14,9 @@ export const people = {
 	boss: { sub: 'creasy-3', email: 'boss@example.com', email_verified: true, name: 'บอส' },
 	/** Changes her profile, so other tests must not count on it. */
 	mali: { sub: 'creasy-4', email: 'mali@example.com', email_verified: true, name: 'มะลิ' },
+	/** These two are for the tests of the admin pages. The second one deletes her account. */
+	nid: { sub: 'creasy-5', email: 'nid@example.com', email_verified: true, name: 'นิด' },
+	fah: { sub: 'creasy-6', email: 'fah@example.com', email_verified: true, name: 'ฟ้า' },
 	unverified: {
 		sub: 'creasy-2',
 		email: 'someone@ezdn.invalid',

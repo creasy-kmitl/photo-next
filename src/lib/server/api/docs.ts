@@ -48,6 +48,9 @@ const tags = [
 	{ name: 'Sections', description: 'Groups of photos inside one album' },
 	{ name: 'Favorites', description: 'The photos a person has marked with a heart' },
 	{ name: 'Studio', description: 'What only the studio needs' },
+	{ name: 'Profile', description: 'The account of the person who sends the request' },
+	{ name: 'People', description: 'Roles, suspensions and appeals, for admins' },
+	{ name: 'Categories and tags', description: 'The names that albums are sorted under' },
 	{ name: 'System', description: 'Whether the service works' }
 ];
 

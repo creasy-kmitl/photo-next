@@ -10,7 +10,6 @@
 	import building from '#lib/assets/building.svg';
 	import buildingStill from '#lib/assets/building-still.svg';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
-	import SiteHeader from '#lib/components/site-header.svelte';
 	import { AlbumDraft } from '#lib/components/studio/album-draft.svelte.js';
 	import AlbumDetails from '#lib/components/studio/album-details.svelte';
 	import AlbumList from '#lib/components/studio/album-list.svelte';
@@ -83,7 +82,9 @@
 	let panels = $state(untrack(() => data.panels));
 	let width = $state(0);
 	let workspaceWidth = $state(0);
-	const wide = $derived(width >= 1024);
+	// Of the window, like `lg:`, because the menu of the studio takes some of the page.
+	let windowWidth = $state(0);
+	const wide = $derived(windowWidth >= 1024);
 	/** The package wants percentages. */
 	const share = (size: number, of: number) => (wide && of ? (size / of) * 100 : undefined);
 	let outer: number[] = [];
@@ -180,6 +181,7 @@
 </script>
 
 <svelte:window
+	bind:innerWidth={windowWidth}
 	ondragenter={dragging.follow}
 	ondragover={dragging.follow}
 	ondragleave={dragging.leave}
@@ -247,8 +249,7 @@
 	{/if}
 {/snippet}
 
-<div class="flex h-dvh flex-col">
-	<div class="border-b px-4"><SiteHeader user={data.user} /></div>
+<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 	{#if data.list}
 		<div class="min-h-0 flex-1" bind:clientWidth={width} style:--list="{panels.list}px">
 			<Resizable.PaneGroup

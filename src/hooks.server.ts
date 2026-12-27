@@ -1,3 +1,4 @@
+import { redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
@@ -25,4 +26,14 @@ const currentUser: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle = sequence(language, currentUser);
+// The API checks this itself, with an answer that a program can read.
+const openToSuspended = /^\/(account|login|privacy|terms|api|files)(\/|$)/;
+
+/** A suspended person can only read why, and appeal. Logged out they see what everyone sees. */
+const suspended: Handle = ({ event, resolve }) => {
+	if (event.locals.user?.suspendedAt && !openToSuspended.test(event.url.pathname))
+		redirect(303, '/account');
+	return resolve(event);
+};
+
+export const handle = sequence(language, currentUser, suspended);

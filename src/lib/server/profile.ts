@@ -19,9 +19,9 @@ export async function isUsernameFree(db: Db, username: string, userId: string) {
 export async function saveProfile(
 	db: Db,
 	userId: string,
-	change: { name?: string; username?: string }
+	change: { name?: string; username?: string; showCredit?: boolean }
 ) {
-	if (change.name === undefined && change.username === undefined) return true;
+	if (Object.values(change).every((value) => value === undefined)) return true;
 	try {
 		await db.update(user).set(change).where(eq(user.id, userId));
 		return true;

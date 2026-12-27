@@ -8,8 +8,8 @@
 	import type { ConnectProblem } from '#lib/server/storage/connect-creasy-file.js';
 	import AccountRow from './account-row.svelte';
 
-	type Props = { connection: OwnStorage | null; problem: ConnectProblem | null; locked: boolean };
-	let { connection, problem, locked }: Props = $props();
+	type Props = { connection: OwnStorage | null; problem: ConnectProblem | null };
+	let { connection, problem }: Props = $props();
 
 	const active = $derived(connection?.status === 'active');
 </script>
@@ -29,7 +29,7 @@
 	{#snippet action()}
 		{#if !active}
 			<form method="POST" action="?/connect">
-				<Button type="submit" variant="outline" size="sm" disabled={locked}>
+				<Button type="submit" variant="outline" size="sm">
 					<img src={creasy} alt="" class="h-3 w-4.5" data-icon="inline-start" />
 					{connection ? m.storage_reconnect() : m.storage_connect()}
 				</Button>

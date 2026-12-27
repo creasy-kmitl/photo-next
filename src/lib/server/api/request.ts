@@ -9,20 +9,26 @@ export const seeHidden = () => canSeeHidden(getUser());
 class LoginNeeded extends HTTPError.id('login-needed', 401) {}
 class Suspended extends HTTPError.id('account-suspended', 403) {}
 
-/** The ID of the person who sent the request. Answers 401 or 403 if there is none who may do this. */
-export function requireUserId() {
+/** The person who sent the request, also when they are suspended. Answers 401 if there is none. */
+export function requireLogin() {
 	const user = getUser();
 	if (!user) throw new LoginNeeded();
-	if (user.suspendedAt) throw new Suspended();
-	return user.id;
+	return user;
 }
+
+/** The person who sent the request. Answers 401 or 403 if there is none who may do this. */
+export function requirePerson() {
+	const user = requireLogin();
+	if (user.suspendedAt) throw new Suspended();
+	return user;
+}
+export const requireUserId = () => requirePerson().id;
 
 class NotAllowed extends HTTPError.id('not-allowed', 403) {}
 
 /** The person who sent the request. Answers 401 or 403 if they may not do this. */
 export function requireScope(scope: Scope) {
-	requireUserId();
-	const user = getUser()!;
+	const user = requirePerson();
 	if (!can(user, scope)) throw new NotAllowed();
 	return user;
 }

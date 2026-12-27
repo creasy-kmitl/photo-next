@@ -9,7 +9,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import PictureDialog from './picture-dialog.svelte';
 
-	let { user, locked }: { user: Me; locked: boolean } = $props();
+	let { user }: { user: Me } = $props();
 
 	// The iPhone turns its own HEIC photos into JPEG when a page asks for these.
 	const types = ['image/jpeg', 'image/png', 'image/webp'];
@@ -54,12 +54,12 @@
 		<h3 class="sr-only">{m.profile_picture()}</h3>
 		<input bind:this={input} type="file" accept={types.join(',')} hidden onchange={choose} />
 		<div class="grid auto-cols-fr grid-flow-col gap-3 self-start">
-			<Button variant="outline" disabled={locked || removing} onclick={() => input?.click()}>
+			<Button variant="outline" disabled={removing} onclick={() => input?.click()}>
 				<ImageUpIcon data-icon="inline-start" />
 				{user.avatarUrl ? m.picture_change() : m.picture_add()}
 			</Button>
 			{#if user.avatarUrl}
-				<Button variant="outline" disabled={locked || removing} onclick={remove}>
+				<Button variant="outline" disabled={removing} onclick={remove}>
 					<TrashIcon data-icon="inline-start" />
 					{m.picture_remove()}
 				</Button>

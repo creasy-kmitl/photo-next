@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
 	foreignKey,
 	index,
@@ -37,7 +38,12 @@ export const user = snakeCase.table(
 		showCredit: integer({ mode: 'boolean' }).notNull().default(true),
 		role: text({ enum: roles }).notNull().default('user'),
 		/** Set while the account is suspended. */
-		suspendedAt: time()
+		suspendedAt: time(),
+		/**
+		 * Set when the person deleted their account. Only an empty row is left, because the photos
+		 * they uploaded still point to it.
+		 */
+		deletedAt: time()
 	},
 	// Not unique() on the column: SQLite then has to rebuild the table, and D1 would delete every
 	// session and account along with the old one.
@@ -115,6 +121,70 @@ export const passkey = snakeCase.table(
 		createdAt: createdAt()
 	},
 	(t) => [index('passkey_by_user').on(t.userId)]
+);
+
+// Who may do what, and how that changed.
+
+export const roleChange = snakeCase.table(
+	'role_change',
+	{
+		id: id(),
+		userId: text()
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		fromRole: text({ enum: roles }).notNull(),
+		toRole: text({ enum: roles }).notNull(),
+		changedBy: text()
+			.notNull()
+			.references(() => user.id),
+		createdAt: createdAt()
+	},
+	(t) => [index('role_change_by_user').on(t.userId, t.createdAt)]
+);
+
+/** Why and by whom. Whether someone is suspended now is only in `user.suspendedAt`. */
+export const suspension = snakeCase.table(
+	'suspension',
+	{
+		id: id(),
+		userId: text()
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		reason: text().notNull(),
+		suspendedBy: text()
+			.notNull()
+			.references(() => user.id),
+		liftedBy: text().references(() => user.id),
+		liftedAt: time(),
+		/** The same as `user.suspendedAt` while it lasts. */
+		createdAt: createdAt()
+	},
+	(t) => [index('suspension_by_user').on(t.userId, t.createdAt)]
+);
+
+/** What a suspended person says about it. */
+export const appeal = snakeCase.table(
+	'appeal',
+	{
+		id: id(),
+		userId: text()
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		message: text().notNull(),
+		status: text({ enum: ['open', 'approved', 'rejected'] })
+			.notNull()
+			.default('open'),
+		reviewedBy: text().references(() => user.id),
+		reviewNote: text(),
+		reviewedAt: time(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('appeal_by_user').on(t.userId, t.createdAt),
+		uniqueIndex('one_open_appeal')
+			.on(t.userId)
+			.where(sql`status = 'open'`)
+	]
 );
 
 // Where the original photos live, and the files we serve ourselves.
