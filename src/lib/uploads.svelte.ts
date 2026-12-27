@@ -157,6 +157,8 @@ export class Uploads {
 
 	#sending = 0;
 	#together = 3;
+	#toWarmUp: string[] = [];
+	#warmingUp = 0;
 	/** One photo at a time, because an opened photo takes hundreds of megabytes. */
 	#preparing: Promise<unknown> = Promise.resolve();
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the page depends on it
@@ -255,6 +257,20 @@ export class Uploads {
 		}
 	}
 
+	/** Makes first downloads fast. Nobody waits for it, and leaving the site only makes them slow. */
+	#warmUp() {
+		// More at once is no faster at Creasy File, and would take connections from the uploads.
+		while (this.#toWarmUp.length && this.#warmingUp < 2) {
+			this.#warmingUp++;
+			void fetch(this.#toWarmUp.shift()!, { method: 'POST' })
+				.catch(() => undefined)
+				.finally(() => {
+					this.#warmingUp--;
+					this.#warmUp();
+				});
+		}
+	}
+
 	async #run(item: Upload) {
 		const { signal } = item.abort.current;
 		try {
@@ -349,6 +365,8 @@ export class Uploads {
 			item.progress = 100;
 			item.status = 'done';
 			tell({ ...photo, name: file.name, sections: section ? [section] : [] });
+			this.#toWarmUp.push(`/api/internal/albums/${target.album.id}/photos/${id}/warm-up`);
+			this.#warmUp();
 		} catch (error) {
 			// The original arrived, but nobody wants it now.
 			if (signal.aborted && !duplicate)

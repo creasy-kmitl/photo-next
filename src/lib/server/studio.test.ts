@@ -220,6 +220,7 @@ test('each action is only for the roles that may do it', async () => {
 		['DELETE', `v1/albums/${id}/photos`, { photos }],
 		['GET', `internal/albums/${id}/storage`],
 		['POST', `v1/albums/${id}/photos/a/jpeg`],
+		['POST', `internal/albums/${id}/photos/a/warm-up`],
 		['GET', 'internal/albums'],
 		['GET', `internal/albums/${id}`],
 		['GET', `internal/albums/${id}/photos`],

@@ -3,7 +3,8 @@ import { longestSlug, slugPattern } from '../../slug';
 import { isSlugFree, listTags, suggestSlug } from '../album-edit';
 import { listAllAlbums, listAllCategories } from '../albums';
 import { createDb } from '../db';
-import { afterwards, getEnv } from '../env';
+import { warmUpPhoto } from '../download';
+import { afterwards, finish, getEnv } from '../env';
 import { cleanUp, deleteAlbum } from '../remove';
 import { getStudioAlbum, listStudioPhotos } from '../studio';
 import { albumStorage } from '../upload';
@@ -339,6 +340,34 @@ export const internalAlbums = new Elysia()
 		async ({ params }) => {
 			requireScope('photos:upload');
 			return found(await albumStorage(db(), params.album));
+		}
+	)
+	.post(
+		'/albums/:album/photos/:photo/warm-up',
+		{
+			detail: {
+				summary: 'Make the first download of a photo fast',
+				description:
+					'Some storages are slow the first time that they hand over a file. This has the original read once, so that nobody has to wait for that later. Answers when it is done, which can take a minute. Send it after an upload, and ignore a failure: the photo can still be downloaded. For staff.',
+				tags: ['Studio']
+			},
+			params: t.Object({
+				...params.properties,
+				photo: t.String({ maxLength: 100, description: 'ID of the photo' })
+			}),
+			response: {
+				204: t.Void({ description: 'The original was read, or its storage does not need it' }),
+				401: loginNeeded,
+				403: notStaff,
+				404: problem('There is no such album, or no such photo in it that is ready'),
+				422: problem('A value is too long'),
+				500: problem('The database or the storage of the album cannot be reached')
+			}
+		},
+		async ({ params, status }) => {
+			requireScope('photos:upload');
+			found(await finish(warmUpPhoto(db(), params.album, params.photo)));
+			return status(204, undefined);
 		}
 	)
 	.delete(

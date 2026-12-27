@@ -138,8 +138,10 @@ test('people choose where the photos of an album go, and connect it on the way',
 	const id = page.url().split('/').at(-1)!;
 
 	const { request } = page;
+	const warmUp = page.waitForResponse(/warm-up$/);
 	await dropFiles(main, [await photoFile(page, 1), await photoFile(page, 2)]);
 	await expect(page.getByText('อัปโหลดแล้ว 2 รูป')).toBeVisible();
+	expect((await warmUp).status()).toBe(204);
 	const listed = await request.get(`/api/internal/albums/${id}/photos`);
 	const { photos } = (await listed.json()) as { photos: { id: string }[] };
 	const original = await request.get(`/api/v1/photos/${photos[0].id}/download`);

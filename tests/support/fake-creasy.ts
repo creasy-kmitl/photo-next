@@ -64,7 +64,8 @@ export async function startFakeCreasy(port = 0) {
 		/** How long a token works, in seconds. */
 		tokenLife: 900,
 		renewals: 0,
-		revoked: 0
+		revoked: 0,
+		downloads: 0
 	};
 	/** What can be renewed, by token. Using one twice cuts the connection, like the real one does. */
 	const renewable = new Map<string, { profile: Profile; scope: string; used: boolean }>();
@@ -185,6 +186,7 @@ export async function startFakeCreasy(port = 0) {
 			}
 			const found = files.stored.get(own + key);
 			if (!found) return refuse(404, 'NotFound');
+			files.downloads++;
 			return response.writeHead(200, { 'content-type': found.type }).end(found.bytes);
 		};
 
