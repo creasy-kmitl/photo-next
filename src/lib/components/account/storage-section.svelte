@@ -1,5 +1,6 @@
 <script lang="ts">
 	import creasy from '#lib/assets/creasy.svg';
+	import { connectProblemText } from '#lib/connect-problems.js';
 	import StorageSpace from '#lib/components/storage-space.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -11,15 +12,10 @@
 	let { connection, problem, locked }: Props = $props();
 
 	const active = $derived(connection?.status === 'active');
-	const problems: Record<ConnectProblem, () => string> = {
-		cancelled: m.storage_cancelled,
-		'other-account': m.storage_other_account,
-		failed: m.storage_failed
-	};
 </script>
 
 {#if problem}
-	<p role="alert" class="mb-4 text-sm text-destructive">{problems[problem]()}</p>
+	<p role="alert" class="mb-4 text-sm text-destructive">{connectProblemText[problem]()}</p>
 {/if}
 <AccountRow label="Creasy File">
 	{#if connection}

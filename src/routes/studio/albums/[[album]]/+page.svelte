@@ -4,8 +4,7 @@
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
 	import { onMount, tick, untrack } from 'svelte';
-	import { goto, invalidate } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { goto, invalidate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createApi } from '#lib/api.js';
 	import building from '#lib/assets/building.svg';
@@ -16,6 +15,7 @@
 	import AlbumDetails from '#lib/components/studio/album-details.svelte';
 	import AlbumList from '#lib/components/studio/album-list.svelte';
 	import { Dragging } from '#lib/components/studio/dragging.svelte.js';
+	import NewAlbum from '#lib/components/studio/new-album.svelte';
 	import PhotoBench from '#lib/components/studio/photo-bench.svelte';
 	import SaveBar from '#lib/components/studio/save-bar.svelte';
 	import UploadButton from '#lib/components/studio/upload-button.svelte';
@@ -26,6 +26,7 @@
 	import { localized } from '#lib/localized.js';
 	import { loginPath } from '#lib/login-path.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { StorageChoice } from '#lib/server/storage/connection.js';
 	import { narrowest, writePanels } from '#lib/studio-panels.js';
 	import { uploads } from '#lib/uploads.svelte.js';
 	import type { PageProps } from './$types';
@@ -95,13 +96,12 @@
 		document.cookie = writePanels(panels);
 	}
 
-	/** `connect`: it leads to where people connect their storage. */
-	let message = $state.raw<{ text: string; failed: boolean; connect?: boolean }>();
+	let message = $state.raw<{ text: string; failed: boolean }>();
 	let messageTimer: ReturnType<typeof setTimeout> | undefined;
-	function say(text: string, failed = false, connect = false) {
+	function say(text: string, failed = false) {
 		clearTimeout(messageTimer);
-		message = { text, failed, connect };
-		messageTimer = setTimeout(() => (message = undefined), connect ? 10_000 : failed ? 5000 : 2500);
+		message = { text, failed };
+		messageTimer = setTimeout(() => (message = undefined), failed ? 5000 : 2500);
 	}
 
 	const refresh = () => Promise.all([invalidate('studio:album'), invalidate('studio:albums')]);
@@ -121,10 +121,10 @@
 	});
 
 	let creating = $state(false);
-	async function create() {
+	async function create(storage: StorageChoice) {
 		creating = true;
 		const { data: made, error } = await createApi(location.origin)
-			.v1.albums.post({ name: m.studio_new_album() })
+			.v1.albums.post({ name: m.studio_new_album(), storage })
 			.catch((error: unknown) => ({ data: null, error }));
 		if (made) {
 			// The new album is the first one of all.
@@ -137,11 +137,16 @@
 			details?.typeName();
 		} else {
 			const code = (error as { value?: { code?: string } } | null)?.value?.code;
-			if (code === 'storage-needed') say(m.studio_storage_needed(), true, true);
+			if (code === 'storage-needed') say(m.studio_storage_needed(), true);
 			else say(m.studio_create_failed(), true);
+			// It may have been disconnected in the meantime.
+			await invalidateAll();
 		}
 		creating = false;
 	}
+	/** The album is only made once its storage is chosen, because that never changes afterwards. */
+	// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+	const choose = () => void goto(address({ album: 'new' }));
 	async function deleted() {
 		draft?.reset();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
@@ -258,7 +263,7 @@
 					class={[
 						'flex md:max-lg:w-72 md:max-lg:flex-none! md:max-lg:border-r',
 						!width && 'lg:w-(--list) lg:flex-none!',
-						album && 'max-md:hidden'
+						(album || data.choices) && 'max-md:hidden'
 					]}
 				>
 					<AlbumList
@@ -267,7 +272,6 @@
 						page={data.page}
 						open={album?.id}
 						isAdmin={data.isAdmin}
-						{creating}
 						{dragging}
 						address={(place: Place) => address({ album: album?.id, ...place })}
 						onsearch={(query: string) =>
@@ -276,14 +280,15 @@
 								replace: true,
 								reset: false
 							})}
-						oncreate={() => (saveBar ? saveBar.whenSaved(() => void create()) : void create())}
+						making={!!data.choices}
+						oncreate={() => (saveBar ? saveBar.whenSaved(choose) : choose())}
 						class="w-full min-w-0"
 					/>
 				</Resizable.Pane>
 				{@render handle(m.studio_all_albums())}
 				<Resizable.Pane
 					minSize={share(narrowest.photos + narrowest.details, width)}
-					class={['flex min-w-0 flex-col', !album && 'max-md:hidden']}
+					class={['flex min-w-0 flex-col', !album && !data.choices && 'max-md:hidden']}
 				>
 					{#if album && draft && asked && target}
 						<div
@@ -367,6 +372,20 @@
 								onproblem={(field: 'name' | 'slug') => void correct(field)}
 							/>
 						{/key}
+					{:else if data.choices}
+						<main class="flex min-h-0 min-w-0 flex-1 flex-col">
+							<div class="flex items-center gap-2 px-4 py-3">
+								{@render back()}
+								<h1 class="min-w-0 flex-1 truncate text-lg font-semibold">
+									{m.studio_new_album()}
+								</h1>
+							</div>
+							<NewAlbum
+								{...data.choices}
+								{creating}
+								oncreate={(storage: StorageChoice) => void create(storage)}
+							/>
+						</main>
 					{:else}
 						<main class="relative flex min-w-0 flex-1">
 							<Empty.Root>
@@ -414,14 +433,6 @@
 			]}
 		>
 			{message.text}
-			{#if message.connect}
-				<a
-					href={resolve('/account/[[section]]', { section: 'storage' })}
-					class="pointer-events-auto font-medium underline underline-offset-4"
-				>
-					{m.storage_open()}
-				</a>
-			{/if}
 		</p>
 	{/if}
 </div>

@@ -73,7 +73,8 @@ const connection = async () => (await db.select().from(storageConnection))[0];
 const storage = async () =>
 	(await db.select(storageColumns).from(storageConnection))[0] as Parameters<typeof openStorage>[0];
 
-const newAlbum = async () => (await run(() => createAlbum(db, { name: 'Album' }, 'u1'))).id;
+const newAlbum = async () =>
+	(await run(() => createAlbum(db, { name: 'Album', storage: 'creasy-file' }, 'u1'))).id;
 
 const send = (albumId: string, content: string, promised = content) =>
 	run(() =>
@@ -298,4 +299,17 @@ test('asks to connect again when Creasy cut the connection, and then goes on', a
 	expect((await connection()).credentials).not.toBe(credentials);
 	expect((await connection()).id).toBe(id);
 	expect(await send(albumId, 'the photo')).toMatchObject({ duplicate: false });
+});
+
+test('asks to connect again when the secret of the site has changed', async () => {
+	await connect();
+	const changed = {
+		...env,
+		BETTER_AUTH_SECRET: 'another-secret-that-is-long-enough-too'
+	} as unknown as App.Platform['env'];
+
+	expect(await withEnv(changed, () => ownCreasyFile(db, 'u1'))).toMatchObject({
+		status: 'reconnect'
+	});
+	expect(await connect()).toBeUndefined();
 });

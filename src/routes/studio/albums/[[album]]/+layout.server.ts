@@ -6,7 +6,8 @@ import type { LayoutServerLoad } from './$types';
 // Apart from the photos, so that a saved change does not load those again.
 export const load: LayoutServerLoad = async ({ depends, fetch, locals, params, url }) => {
 	depends('studio:album');
-	if (!mayOpenStudio(locals.user) || !params.album) return { album: null, categories: [] };
+	if (!mayOpenStudio(locals.user) || !params.album || params.album === 'new')
+		return { album: null, categories: [] };
 
 	const api = createApi(url.origin, fetch).internal;
 	const [album, categories] = await Promise.all([

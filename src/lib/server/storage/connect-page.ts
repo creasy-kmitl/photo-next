@@ -7,12 +7,20 @@ import {
 	callbackPath,
 	findAttempt,
 	finishConnecting,
-	startConnecting
+	startConnecting,
+	type ConnectFrom
 } from './connect-creasy-file';
 import { hasCreasyFile } from './own';
 
 const cookie = 'connect_storage';
-const page = '/account/storage';
+const pages: Record<ConnectFrom, string> = {
+	account: '/account/storage',
+	'new-album': '/studio/albums/new?storage=creasy-file'
+};
+const back = (from: ConnectFrom, problem?: string) => {
+	const page = pages[from];
+	return problem ? `${page}${page.includes('?') ? '&' : '?'}problem=${problem}` : page;
+};
 
 /** Whether the account page has a section about storage for this person. */
 export async function mayConnectStorage(event: RequestEvent, viewer: Viewer & { id: string }) {
@@ -25,10 +33,12 @@ export async function mayConnectStorage(event: RequestEvent, viewer: Viewer & { 
 /** Sends the person to Creasy, to let this site keep photos in their Creasy File. */
 export async function startStorageConnection(event: RequestEvent, viewer: Viewer & { id: string }) {
 	if (viewer.suspendedAt || !(await mayConnectStorage(event, viewer))) error(403);
-	const started = await withEnv(event.platform!.env, () => startConnecting(viewer.id)).catch(
+	const form = await event.request.formData();
+	const from = form.get('from') === 'new-album' ? 'new-album' : 'account';
+	const started = await withEnv(event.platform!.env, () => startConnecting(viewer.id, from)).catch(
 		(cause: unknown) => void console.error(cause)
 	);
-	if (!started) redirect(303, `${page}?problem=failed`);
+	if (!started) redirect(303, back(from, 'failed'));
 	event.cookies.set(cookie, started.attempt, { path: callbackPath, maxAge: 60 * 10 });
 	redirect(303, started.url, { external: true });
 }
@@ -47,5 +57,5 @@ export async function finishStorageConnection(event: RequestEvent) {
 	const problem = same
 		? await withEnv(env, () => finishConnecting(createDb(env.DB), attempt, url.searchParams))
 		: 'failed';
-	redirect(303, problem ? `${page}?problem=${problem}` : page);
+	redirect(303, back(attempt.from, problem));
 }

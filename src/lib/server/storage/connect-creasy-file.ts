@@ -19,7 +19,10 @@ export const callbackPath = '/api/auth/callback/creasy';
 const scopes = ['openid', 'profile', 'email', 'files.read', 'files.write', 'offline_access'];
 
 /** Kept in the browser, encrypted, while the person is at Creasy. */
-type Attempt = { userId: string; state: string; verifier: string };
+type Attempt = { userId: string; state: string; verifier: string; from: ConnectFrom };
+
+/** The pages with a button to connect. People come back to the one they were on. */
+export type ConnectFrom = 'account' | 'new-album';
 
 const base64url = (bytes: Uint8Array) =>
 	btoa(String.fromCharCode(...bytes))
@@ -31,8 +34,8 @@ const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 const callback = () => new URL(callbackPath, getEnv().BETTER_AUTH_URL).href;
 
 /** Where to send someone to connect their Creasy File, and what to keep until they are back. */
-export async function startConnecting(userId: string) {
-	const attempt: Attempt = { userId, state: random(), verifier: random() };
+export async function startConnecting(userId: string, from: ConnectFrom = 'account') {
+	const attempt: Attempt = { userId, from, state: random(), verifier: random() };
 	const challenge = await crypto.subtle.digest(
 		'SHA-256',
 		new TextEncoder().encode(attempt.verifier)

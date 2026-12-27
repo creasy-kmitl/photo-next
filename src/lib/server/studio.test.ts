@@ -138,9 +138,11 @@ const sendCopies = (
 	return ask('PUT', `v1/albums/${album}/photos/${photo as string}/copies`, { as, body });
 };
 
+const storage = 'local';
+
 /** An album with photos that are ready, each with a small copy. */
 async function albumWith(name: string, ...contents: string[]) {
-	const { body } = await ask('POST', 'v1/albums', { json: { name } });
+	const { body } = await ask('POST', 'v1/albums', { json: { name, storage } });
 	const ids: string[] = [];
 	for (const content of contents) {
 		const { id } = (await upload(body.id as string, content)).body as { id: string };
@@ -199,7 +201,7 @@ test('each action is only for the roles that may do it', async () => {
 	const { id, photos } = await albumWith('Roles', 'one');
 	const name = 'Roles';
 	const admins = [
-		['POST', 'v1/albums', { name }],
+		['POST', 'v1/albums', { name, storage }],
 		['PATCH', `v1/albums/${id}`, { name }],
 		['GET', 'internal/album-slug?name=a'],
 		['GET', 'internal/tags'],
@@ -235,9 +237,15 @@ test('each action is only for the roles that may do it', async () => {
 		expect((await ask(method, path, { as: 'staff', json })).status, path).not.toBe(403);
 });
 
-test('a new album is hidden, and gets a slug and a storage by itself', async () => {
+test('a new album is hidden, and gets a slug by itself', async () => {
 	const { status, body } = await ask('POST', 'v1/albums', {
-		json: { name: ' Freshy Night 2026 ', description: '  ', category: 'sport', date: '2026-08-20' }
+		json: {
+			name: ' Freshy Night 2026 ',
+			description: '  ',
+			category: 'sport',
+			date: '2026-08-20',
+			storage
+		}
 	});
 
 	expect(status).toBe(201);
@@ -251,15 +259,16 @@ test('a new album is hidden, and gets a slug and a storage by itself', async () 
 		publishedAt: null,
 		storageConnectionId: 'local-admin'
 	});
-	const second = await ask('POST', 'v1/albums', { json: { name: 'Freshy Night 2026' } });
+	const second = await ask('POST', 'v1/albums', { json: { name: 'Freshy Night 2026', storage } });
 	expect(second.body.slug).toBe('freshy-night-2026-2');
-	const thai = await ask('POST', 'v1/albums', { json: { name: 'กีฬาสี' } });
+	const thai = await ask('POST', 'v1/albums', { json: { name: 'กีฬาสี', storage } });
 	expect(thai.body.slug).toMatch(/^album-[0-9a-f]{8}$/);
 });
 
 test('refuses values that are wrong', async () => {
 	const { id, slug } = await albumWith('First');
-	const code = async (json: object) => (await ask('POST', 'v1/albums', { json })).body.code;
+	const code = async (json: object) =>
+		(await ask('POST', 'v1/albums', { json: { storage, ...json } })).body.code;
 
 	expect(await code({ name: 'A', slug })).toBe('slug-taken');
 	// Printed QR codes have the ID, so it must keep leading to its own album.
@@ -270,20 +279,43 @@ test('refuses values that are wrong', async () => {
 		{ name: 'A', slug: 'Not good' },
 		{ name: 'A', slug: '-a' },
 		{ name: 'A', date: '2026-13-40' },
-		{ name: 'A', visibility: 'everyone' }
-	])
-		expect((await ask('POST', 'v1/albums', { json })).status, JSON.stringify(json)).toBe(422);
+		{ name: 'A', visibility: 'everyone' },
+		{ name: 'A', storage: 'nextcloud' },
+		{ name: 'A', storage: undefined }
+	]) {
+		const { status } = await ask('POST', 'v1/albums', { json: { storage, ...json } });
+		expect(status, JSON.stringify(json)).toBe(422);
+	}
 	expect(await db.$count(schema.album)).toBe(1);
 });
 
-test('outside this computer, an album needs a storage that was connected', async () => {
-	const { status, body } = await ask(
-		'POST',
-		'v1/albums',
-		{ as: 'super_admin', json: { name: 'A' } },
-		'https://photo.example.com'
-	);
-	expect([status, body.code]).toEqual([409, 'storage-needed']);
+test('an album needs a storage that was connected, and the stand-in only works here', async () => {
+	const make = async (storage: string, origin?: string) => {
+		const { status, body } = await ask(
+			'POST',
+			'v1/albums',
+			{ json: { name: 'A', storage } },
+			origin
+		);
+		return [status, body.code];
+	};
+	expect(await make('creasy-file')).toEqual([409, 'storage-needed']);
+	expect(await make('local', 'https://photo.example.com')).toEqual([409, 'storage-needed']);
+	expect(await db.$count(schema.album)).toBe(0);
+});
+
+test('an album stays in the storage that was chosen first', async () => {
+	const { id } = await albumWith('Locked');
+	await db.insert(schema.storageConnection).values({
+		id: 'other',
+		userId: 'admin',
+		provider: 'creasy-file',
+		accountId: 'someone'
+	});
+
+	for (const json of [{ storage: 'creasy-file' }, { storageConnectionId: 'other' }])
+		await ask('PATCH', `v1/albums/${id}`, { json: { name: 'Locked', ...json } });
+	expect((await albumRow(id)).storageConnectionId).toBe('local-admin');
 });
 
 test('changes only what was sent', async () => {

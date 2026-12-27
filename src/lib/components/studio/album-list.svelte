@@ -20,7 +20,8 @@
 		/** ID of the open album. */
 		open?: string;
 		isAdmin: boolean;
-		creating: boolean;
+		/** A new album is being made. */
+		making: boolean;
 		dragging: Dragging;
 		address: (place: { album?: string; page?: number }) => string;
 		onsearch: (query: string) => void;
@@ -33,7 +34,7 @@
 		page,
 		open,
 		isAdmin,
-		creating,
+		making,
 		dragging,
 		address,
 		onsearch,
@@ -97,7 +98,7 @@
 			{/if}
 		</InputGroup.Root>
 		{#if isAdmin}
-			<Button onclick={oncreate} disabled={creating}>
+			<Button onclick={oncreate} disabled={making}>
 				<PlusIcon data-icon="inline-start" />
 				{m.studio_create()}
 			</Button>
