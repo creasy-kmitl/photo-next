@@ -31,6 +31,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run lint
+        env:
+          # Rules that know the types need more than the 2 GB that Node takes on this runner.
+          NODE_OPTIONS: --max-old-space-size=4096
       - run: bunx playwright install --with-deps --only-shell chromium
       - run: bun run test:unit
       # They take longer to draw than Playwright waits for the site to start.
