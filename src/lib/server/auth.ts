@@ -50,7 +50,9 @@ export function createAuth(env: Env, { creasy = false, event }: Options = {}) {
 		disabledPaths: ['/update-user'],
 		// Leave `session.cookieCache` off: role and suspension must come from D1 on every request.
 		account: {
-			encryptOAuthTokens: true
+			encryptOAuthTokens: true,
+			// Only for a second account that someone adds while logged in, on the account page.
+			accountLinking: { allowDifferentEmails: true }
 			// Accounts with the same email merge only when both sides verified it. That is the
 			// default, and adding `trustedProviders` would turn it off.
 		},

@@ -17,7 +17,7 @@ export function requireUserId() {
 	return user.id;
 }
 
-class NotAllowed extends HTTPError.id('not-allowed', 403) {}
+export class NotAllowed extends HTTPError.id('not-allowed', 403) {}
 
 /** The person who sent the request. Answers 401 or 403 if they may not do this. */
 export function requireScope(scope: Scope) {
