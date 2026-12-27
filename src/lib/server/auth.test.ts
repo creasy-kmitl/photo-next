@@ -286,3 +286,22 @@ test('does not link an account with an unverified email', async () => {
 		linked: ['google']
 	});
 });
+
+test('a passkey can belong to the address that the site will move to', async () => {
+	const domainOf = async (changes: Partial<App.Platform['env']>) => {
+		const { handler } = createAuth({ ...env, ...changes });
+		const response = await handler(
+			new Request(
+				`${changes.BETTER_AUTH_URL ?? site}/api/auth/passkey/generate-authenticate-options`
+			)
+		);
+		return (await response.json<{ rpId: string }>()).rpId;
+	};
+	expect(await domainOf({})).toBe('localhost');
+	expect(
+		await domainOf({
+			BETTER_AUTH_URL: 'https://next.photo.creasy.club',
+			PASSKEY_DOMAIN: 'photo.creasy.club'
+		})
+	).toBe('photo.creasy.club');
+});

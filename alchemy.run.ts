@@ -11,31 +11,43 @@ const optionalSecret = (name: string) =>
 	Config.Redacted(name).pipe(Config.withDefault(Redacted.make('')));
 
 /** Where each stage that runs on Cloudflare is served. Everything else runs on this computer. */
-const hosts: Record<string, string> = {
-	staging: 'next.stg-photo.creasy.club'
+const sites: Record<string, { host: string; passkeyDomain?: string }> = {
+	staging: { host: 'next.stg-photo.creasy.club' },
+	production: {
+		host: 'next.photo.creasy.club',
+		// The site moves there later. A passkey made for this one works on both, so nobody loses theirs.
+		passkeyDomain: 'photo.creasy.club'
+	}
 };
 /** Empty for `bun run dev`, whatever its stage. */
-const currentHost = Effect.gen(function* () {
+const currentSite = Effect.gen(function* () {
 	const { dev } = yield* Alchemy.AlchemyContext;
-	return dev ? undefined : hosts[yield* Alchemy.Stage];
+	return dev ? undefined : sites[yield* Alchemy.Stage];
 });
+
+/** A deploy that would delete or replace one of these in production stops before it changes anything. */
+const protectInProduction = Alchemy.RemovalPolicy.protect(
+	Effect.map(Alchemy.Stage, (stage) => stage === 'production')
+);
 
 /** Creasy. Other projects live there too, so this one keeps its state in a store of its own. */
 const accountId = '4c7f0ddced4059062cf4ddbb74a316b9';
 
-export const Database = Cloudflare.D1.Database('Database', { migrations: './drizzle' });
+export const Database = Cloudflare.D1.Database('Database', { migrations: './drizzle' }).pipe(
+	protectInProduction
+);
 
-export const Files = Cloudflare.R2.Bucket('Files');
+export const Files = Cloudflare.R2.Bucket('Files').pipe(protectInProduction);
 
 export const Website = Cloudflare.Website.SvelteKit(
 	'Website',
 	Effect.gen(function* () {
-		const host = yield* currentHost;
+		const site = yield* currentSite;
 		return {
 			compatibility: { date: '2026-11-17' },
-			domain: host,
+			domain: site?.host,
 			// One address only, because login works on no other.
-			workersDev: !host,
+			workersDev: !site,
 			env: {
 				DB: Database,
 				FILES: Files,
@@ -43,15 +55,17 @@ export const Website = Cloudflare.Website.SvelteKit(
 				IMAGES: Cloudflare.Images.Images('IMAGES'),
 				// Elysia sends error details to the client unless this is set.
 				NODE_ENV: 'production',
-				BETTER_AUTH_URL: host
-					? `https://${host}`
+				BETTER_AUTH_URL: site
+					? `https://${site.host}`
 					: process.env.DEV_PORT
 						? `http://localhost:${devPort}`
 						: Config.String('BETTER_AUTH_URL'),
 				// On Cloudflare it is made on the first deploy and then kept in the state.
-				BETTER_AUTH_SECRET: host
-					? yield* Alchemy.makeRandom('AuthSecret')
+				BETTER_AUTH_SECRET: site
+					? yield* Alchemy.makeRandom('AuthSecret').pipe(protectInProduction)
 					: Config.Redacted('BETTER_AUTH_SECRET'),
+				// Empty for the address itself.
+				PASSKEY_DOMAIN: site?.passkeyDomain ?? '',
 				// A login method without its ID and secret is hidden from the login page.
 				GOOGLE_CLIENT_ID: optional('GOOGLE_CLIENT_ID'),
 				GOOGLE_CLIENT_SECRET: optionalSecret('GOOGLE_CLIENT_SECRET'),
@@ -76,8 +90,8 @@ export default Alchemy.Stack(
 	{
 		providers: Cloudflare.providers(),
 		state: Layer.unwrap(
-			Effect.map(currentHost, (host) =>
-				host
+			Effect.map(currentSite, (site) =>
+				site
 					? Cloudflare.state({ workerName: 'photo-next-state', accountId })
 					: // On disk, in .alchemy/.
 						Alchemy.localState()
@@ -86,8 +100,8 @@ export default Alchemy.Stack(
 	},
 	Effect.gen(function* () {
 		// A plain `alchemy deploy` would otherwise put a site with the settings of this computer online.
-		if (!(yield* Alchemy.AlchemyContext).dev && !(yield* currentHost))
-			return yield* Effect.die(new Error(`Choose a stage: ${Object.keys(hosts).join(', ')}`));
+		if (!(yield* Alchemy.AlchemyContext).dev && !(yield* currentSite))
+			return yield* Effect.die(new Error(`Choose a stage: ${Object.keys(sites).join(', ')}`));
 		const site = yield* Website;
 		return { url: site.url };
 	})

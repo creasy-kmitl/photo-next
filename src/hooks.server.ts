@@ -37,6 +37,17 @@ const suspended: Handle = ({ event, resolve }) => {
 	return resolve(event);
 };
 
+/**
+ * Without this, Cloudflare adds scripts of its own to every page: one that counts visitors and one
+ * that looks for bots. The privacy policy says that the site does not follow people.
+ */
+const nothingAdded: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	if (response.headers.get('content-type')?.startsWith('text/html'))
+		response.headers.set('cache-control', 'private, no-transform');
+	return response;
+};
+
 /** Staging and the like stay out of search engines, whatever a page itself says. */
 const outOfSearch: Handle = ({ event, resolve }) => {
 	if (event.platform && !isSearchable(event.platform.env))
@@ -44,4 +55,4 @@ const outOfSearch: Handle = ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle = sequence(outOfSearch, language, currentUser, suspended);
+export const handle = sequence(nothingAdded, outOfSearch, language, currentUser, suspended);
