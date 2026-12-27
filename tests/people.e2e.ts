@@ -129,7 +129,17 @@ test('logs out another device', async ({ browser }) => {
 	await expect(devices.getByRole('listitem').first()).toContainText('เครื่องนี้');
 	await expect(fah.getByRole('button', { name: 'เลิกเชื่อม Creasy' })).toBeDisabled();
 
+	const ask = fah.getByRole('alertdialog');
+	await expect(async () => {
+		await devices.getByRole('button', { name: 'ออก' }).click({ timeout: 1000 });
+		await expect(ask).toBeVisible({ timeout: 1000 });
+	}).toPass();
+	await ask.getByRole('button', { name: 'ยกเลิก' }).click();
+	await expect(ask).toHaveCount(0);
+	await expect(devices.getByRole('listitem')).toHaveCount(2);
 	await devices.getByRole('button', { name: 'ออก' }).click();
+	await ask.getByRole('button', { name: 'ออก', exact: true }).click();
+	await expect(ask).toHaveCount(0);
 	await expect(devices.getByRole('listitem')).toHaveCount(1);
 	await other.goto('/account');
 	await expect(other).toHaveURL(/\/login/);

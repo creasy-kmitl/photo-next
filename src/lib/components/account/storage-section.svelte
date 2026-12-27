@@ -1,6 +1,9 @@
 <script lang="ts">
+	import UnlinkIcon from '@lucide/svelte/icons/unlink';
 	import { resolve } from '$app/paths';
 	import creasy from '#lib/assets/creasy.svg';
+	import disconnecting from '#lib/assets/disconnecting.svg';
+	import disconnectingStill from '#lib/assets/disconnecting-still.svg';
 	import nextcloud from '#lib/assets/nextcloud.svg';
 	import { connectProblemText } from '#lib/connect-problems.js';
 	import StorageSpace from '#lib/components/storage-space.svelte';
@@ -8,7 +11,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { OwnStorage } from '#lib/server/storage/own.js';
 	import type { ConnectProblem } from '#lib/server/storage/connect-creasy-file.js';
-	import DisconnectStorage from './disconnect-storage.svelte';
+	import AskFirst from './ask-first.svelte';
 
 	type Props = {
 		connection: OwnStorage | null;
@@ -73,7 +76,17 @@
 					{:else if connection.inUse}{m.storage_in_use_photos()}
 					{:else}{m.storage_unused()}{/if}
 				</p>
-				<DisconnectStorage disabled={connection.inUse} reason="{id}-reason" />
+				<AskFirst
+					button={m.storage_disconnect()}
+					icon={UnlinkIcon}
+					disabled={connection.inUse}
+					reason="{id}-reason"
+					picture={{ moving: disconnecting, still: disconnectingStill }}
+					title={m.storage_disconnect_title({ name: 'Creasy File' })}
+					text={m.storage_disconnect_what()}
+					problem={m.storage_disconnect_failed()}
+					action="?/disconnect"
+				/>
 			</div>
 		{/if}
 	</li>

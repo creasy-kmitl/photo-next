@@ -1694,3 +1694,183 @@ ${nodding(1.2)}
 		T(82, 148, 0.62, webCoder({ typing: true })) + keys
 	);
 }
+
+/** Taking an account off: two cards on one chain come apart, and the event photographer waves. */
+export function unlinking({ moving = false } = {}) {
+	reseed(104);
+	const cycle = 4.5;
+	const css = `
+.wave{animation:wave 1.1s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(12deg)}}
+.one{animation:one ${cycle}s ease-in-out infinite}
+@keyframes one{0%,22%,100%{transform:translateX(26px)}28%{transform:translateX(30px)}36%,90%{transform:none}}
+.two{animation:two ${cycle}s ease-in-out infinite}
+@keyframes two{0%,22%,100%{transform:translateX(-26px)}28%{transform:translateX(-30px)}36%{transform:translateX(5px) rotate(4deg)}46%,90%{transform:none}}
+.spark{animation:spark ${cycle}s ease-out infinite}
+@keyframes spark{0%,29%{opacity:0;transform:scale(.4)}37%{opacity:1;transform:none}56%,100%{opacity:0;transform:scale(1.25)}}`;
+	const card = (col, inside) =>
+		F(RR(-41, -47, 90, 104, 12), '#1c1b22', 0.12) +
+		P(RR(-45, -52, 90, 104, 12), col, { s: 28, z: 0.3 }) +
+		F(RR(-34, -41, 68, 62, 7), '#fff') +
+		inside +
+		F(RR(-26, 31, 52, 8, 4), '#fff', 0.9);
+	const link = S('M-20 -13H20C37 -13 37 13 20 13H-20C-37 13 -37 -13 -20 -13Z', metal, 9);
+	const person =
+		F(E(0, -18, 14, 15, 10), C.skin) +
+		F(
+			[
+				[-26, 21],
+				[-17, 2],
+				[17, 2],
+				[26, 21]
+			],
+			C.teal
+		);
+	const sparks = [-60, -90, -120, 60, 90, 120]
+		.map((angle) => {
+			const at = (r) =>
+				[Math.cos, Math.sin].map((f) => (f((angle * Math.PI) / 180) * r).toFixed(1)).join(' ');
+			return `M${at(30)}L${at(46)}`;
+		})
+		.join('');
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.94, 0.045, 80],
+			[0.94, 0.04, 20]
+		],
+		T(94, 292, 0.86, eventPhotographer({ farewell: true })) +
+			T(232, 112, 0.92, T(58, 0, 1, link) + card(C.teal, person), 0, 'one') +
+			T(
+				428,
+				112,
+				0.92,
+				T(-58, 0, 1, link) + card(C.butter, T(0, -10, 0.6, photo(1, 0, 0))),
+				0,
+				'two'
+			) +
+			(moving ? T(330, 112, 1, S(sparks, C.coral, 5), 0, 'spark') : '')
+	);
+}
+
+/** Deleting a passkey: one key drops off the ring, and the web coder is startled. */
+export function unkeying({ moving = false } = {}) {
+	reseed(105);
+	const cycle = 4.5;
+	const css = `
+${nodding(cycle / 2)}
+.sway{animation:sway 2.8s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.key{animation:key ${cycle}s ease-in infinite}
+@keyframes key{0%,24%{opacity:1;transform:none}30%{transform:rotate(-14deg)}36%{transform:rotate(-6deg)}58%{opacity:1;transform:translate(26px,190px) rotate(-70deg)}59%,92%{opacity:0;transform:translate(26px,190px)}93%{opacity:0;transform:none}100%{opacity:1;transform:none}}`;
+	// Hangs from the hole in its head.
+	const key = (col) =>
+		P(
+			[
+				[-7, 40],
+				[7, 40],
+				[7, 74],
+				[20, 74],
+				[20, 84],
+				[7, 84],
+				[7, 92],
+				[16, 92],
+				[16, 102],
+				[7, 102],
+				[0, 110],
+				[-7, 102]
+			],
+			col,
+			{ s: 16, z: 0.3 }
+		) +
+		P(E(0, 20, 27, 27, 10), col, { s: 18, z: 0.4 }) +
+		F(E(0, 9, 8, 8, 10), [0.95, 0.03, 260]);
+	const ring = S(
+		'M0 -40C22 -40 40 -22 40 0C40 22 22 40 0 40C-22 40 -40 22 -40 0C-40 -22 -22 -40 0 -40Z',
+		metal,
+		7
+	);
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.93, 0.04, 260],
+			[0.95, 0.04, 330]
+		],
+		T(112, 270, 0.86, webCoder({ alarmed: true, nodding: true })) +
+			T(
+				330,
+				0,
+				1,
+				S('M0 -10V26', C.lime, 9) +
+					T(0, 64, 1, ring) +
+					T(-26, 85, 1, key(C.teal), 24) +
+					T(27, 84, 1, key(C.coral), -24),
+				0,
+				'sway'
+			) +
+			T(330, moving ? 96 : 112, 1, T(0, 0, 1, key(C.butter), moving ? 0 : -10), 0, 'key')
+	);
+}
+
+/** Logging devices out: the network keeper watches a computer and a phone go dark. */
+export function loggingOut({ moving = false } = {}) {
+	reseed(106);
+	const cycle = 5;
+	const css = `
+${nodding(cycle / 2)}
+${[0, 1]
+	.map((i) => {
+		const start = 24 + i * 18;
+		return `.off-${i}{animation:off-${i} ${cycle}s linear infinite}
+@keyframes off-${i}{0%,${start}%{opacity:0}${start + 4}%,94%{opacity:1}100%{opacity:0}}
+.out-${i}{animation:out-${i} ${cycle}s ease-out infinite}
+@keyframes out-${i}{0%,${start}%{transform:translateX(-16px)}${start + 12}%,100%{transform:none}}`;
+	})
+	.join('\n')}`;
+	const person = (col) =>
+		F(E(0, -10, 13, 14, 10), C.skin) +
+		F(
+			[
+				[-25, 26],
+				[-16, 9],
+				[16, 9],
+				[25, 26]
+			],
+			col
+		);
+	const door =
+		S('M2 -20H-20V20H2', C.white, 6) + T(0, 0, 1, S('M-6 0H24M14 -10L24 0L14 10', C.lime, 6));
+	const off = (i, x, y, w, h, size) =>
+		`<g${moving ? ` class="off-${i}"` : i ? ' opacity="0"' : ''}>${F(RR(x, y, w, h, 5), [0.33, 0.03, 275])}${T(x + w / 2, y + h / 2, size, T(0, 0, 1, door, 0, `out-${i}`))}</g>`;
+	const computer =
+		P(R(-13, -40, 26, 32), [0.62, 0.02, 265], { s: 18 }) +
+		P(RR(-44, -12, 88, 12, 4), metal, { s: 22 }) +
+		P(RR(-86, -150, 172, 116, 9), [0.5, 0.03, 262], { s: 36, z: 0.3 }) +
+		F(RR(-77, -141, 154, 98, 5), [0.92, 0.06, 215]) +
+		T(0, -94, 1.15, person(C.teal)) +
+		off(0, -77, -141, 154, 98, 1.1);
+	const phone =
+		P(RR(-33, -112, 66, 112, 10), [0.42, 0.03, 280], { s: 24, z: 0.3 }) +
+		F(RR(-27, -103, 54, 90, 5), [0.93, 0.07, 95]) +
+		T(0, -60, 0.8, person(C.coral)) +
+		off(1, -27, -103, 54, 90, 0.8);
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.93, 0.04, 200],
+			[0.95, 0.04, 280]
+		],
+		T(104, 292, 0.86, networkKeeper(), 0, 'nod') +
+			table(196, 230) +
+			shade(296, 206, 74) +
+			T(296, 206, 1, computer) +
+			shade(430, 212, 36) +
+			T(430, 212, 1, phone)
+	);
+}
