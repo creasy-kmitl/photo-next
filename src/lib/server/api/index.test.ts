@@ -23,6 +23,22 @@ test('answers 500, not ok, when the database binding is broken', async () => {
 	expect((await get('/api/internal/health')).status).toBe(500);
 });
 
+test('says which versions there are when someone asks for another one', async () => {
+	for (const path of ['/api/v0/albums', '/api/v99/albums/a', '/api/v99']) {
+		const response = await get(path);
+		expect(response.status).toBe(404);
+		expect(await response.json()).toMatchObject({
+			code: 'unknown-api-version',
+			detail: 'Use one of these: /api/v1'
+		});
+	}
+	for (const path of ['/api/v1/nothing', '/api/nothing', '/api/version']) {
+		const response = await get(path);
+		expect(response.status).toBe(404);
+		expect(await response.json()).toMatchObject({ code: 'not-found' });
+	}
+});
+
 test('favorites need someone who is logged in and not suspended', async () => {
 	const ask = async (path: string, method: string, user: Partial<AuthUser> | null) => {
 		const request = new Request(`http://localhost:5173/api/v1/${path}`, { method });
