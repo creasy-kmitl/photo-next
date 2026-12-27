@@ -194,6 +194,10 @@ export const albums = new Elysia()
 							description:
 								'Whether only staff can see the album. Do not hand out links to it then, because they lead nowhere for anyone else.'
 						}),
+						listed: t.Boolean({
+							description:
+								'Whether the album is in lists and search. When it is not, keep links to it out of public places.'
+						}),
 						category: t.Union(
 							[
 								t.Object({

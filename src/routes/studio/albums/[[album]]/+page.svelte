@@ -28,6 +28,7 @@
 	import type { StorageChoice } from '#lib/server/storage/connection.js';
 	import { narrowest, writePanels } from '#lib/studio-panels.js';
 	import { uploads } from '#lib/uploads.svelte.js';
+	import { pageTitle } from '#lib/site-name.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -190,7 +191,7 @@
 />
 
 <svelte:head>
-	<title>{albumName ? `${albumName} · ` : ''}{m.studio()} · CreasyPhoto NEXT</title>
+	<title>{pageTitle(albumName, m.studio())}</title>
 </svelte:head>
 
 <!-- On phones in a row of its own. -->

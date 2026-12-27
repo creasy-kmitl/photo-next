@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { siteName } from '#lib/site-name.js';
+
 	let { class: className = 'h-8' }: { class?: string } = $props();
 
 	const rainbow = $props.id();
@@ -8,7 +10,7 @@
 	The lettering is outlined, so the logo needs no font. It takes the text colour around it.
 	On phones only the picture shows, to leave room for the rest of the header.
 -->
-<span class={['flex shrink-0', className]} role="img" aria-label="CreasyPhoto">
+<span class={['flex shrink-0', className]} role="img" aria-label={siteName}>
 	<svg viewBox="20 0 276 256" class="h-full w-auto" aria-hidden="true">
 		<linearGradient id={rainbow} gradientUnits="userSpaceOnUse" x1="186" y1="206" x2="128" y2="22">
 			<stop stop-color="#FF6467" />

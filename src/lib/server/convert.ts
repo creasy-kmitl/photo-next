@@ -28,14 +28,17 @@ const problems: Record<number, ConvertProblem> = {
 };
 
 /**
- * A JPEG of a picture that a browser cannot open, turned the right way and as large as the preview.
- * Cloudflare Images counts one transformation for it.
+ * A JPEG of any picture, turned the right way and as large as the preview, unless `size` says
+ * otherwise. It never gets larger than the picture. Cloudflare Images counts one transformation for it.
  */
-export async function toJpeg(picture: ReadableStream<Uint8Array>) {
+export async function toJpeg(
+	picture: ReadableStream<Uint8Array>,
+	size: { width: number; height?: number } = { width: previewSide, height: previewSide }
+) {
 	try {
 		const result = await getEnv()
 			.IMAGES.input(picture)
-			.transform({ width: previewSide, height: previewSide, fit: 'scale-down' })
+			.transform({ ...size, fit: 'scale-down' })
 			.output({ format: 'image/jpeg', quality: 85 });
 		return new Uint8Array(await result.response().arrayBuffer());
 	} catch (error) {

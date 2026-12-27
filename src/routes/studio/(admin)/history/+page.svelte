@@ -3,13 +3,14 @@
 	import Pagination from '#lib/components/pagination.svelte';
 	import HistoryEntries from '#lib/components/studio-admin/history-entries.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { pageTitle } from '#lib/site-name.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
-	<title>{m.studio_history()} · CreasyPhoto NEXT</title>
+	<title>{pageTitle(m.studio_history())}</title>
 </svelte:head>
 
 <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">

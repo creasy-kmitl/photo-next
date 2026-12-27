@@ -4,6 +4,7 @@ import { sequence } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { createAuth } from '#lib/server/auth.js';
+import { isSearchable } from '#lib/server/searchable.js';
 
 const language: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) =>
@@ -47,4 +48,11 @@ const nothingAdded: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle = sequence(nothingAdded, language, currentUser, suspended);
+/** Staging and the like stay out of search engines, whatever a page itself says. */
+const outOfSearch: Handle = ({ event, resolve }) => {
+	if (event.platform && !isSearchable(event.platform.env))
+		event.setHeaders({ 'x-robots-tag': 'noindex' });
+	return resolve(event);
+};
+
+export const handle = sequence(nothingAdded, outOfSearch, language, currentUser, suspended);

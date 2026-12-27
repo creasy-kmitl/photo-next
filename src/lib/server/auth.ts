@@ -4,6 +4,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { betterAuth } from 'better-auth';
 import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
+import { siteName } from '../site-name';
 import { createDb } from './db';
 import * as schema from './db/schema';
 import { promoteFirstSuperAdmin } from './super-admin';
@@ -33,7 +34,7 @@ export function createAuth(env: Env, { creasy = false, event }: Options = {}) {
 	const enabled = loginProviders(env);
 
 	return betterAuth({
-		appName: 'CreasyPhoto',
+		appName: siteName,
 		baseURL: env.BETTER_AUTH_URL,
 		secret: env.BETTER_AUTH_SECRET,
 		database: drizzleAdapter(db, { provider: 'sqlite', schema }),
@@ -72,7 +73,7 @@ export function createAuth(env: Env, { creasy = false, event }: Options = {}) {
 			ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] }
 		},
 		plugins: [
-			passkey({ rpName: 'CreasyPhoto', rpID: env.PASSKEY_DOMAIN || undefined }),
+			passkey({ rpName: siteName, rpID: env.PASSKEY_DOMAIN || undefined }),
 			genericOAuth({
 				config:
 					creasy && enabled.creasy

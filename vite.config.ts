@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { aot } from 'elysia/plugin/aot/vite';
 import { defineConfig } from 'vitest/config';
@@ -5,9 +6,35 @@ import { playwright } from '@vitest/browser-playwright';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import sirv from 'sirv';
+import type { Plugin } from 'vite';
+
+const wasmPath = createRequire(import.meta.url).resolve;
+const wasmPrefix = '\0wasm-file:';
+/**
+ * Workers only take WebAssembly that is deployed as a file of its own. The build leaves the import
+ * for Alchemy, which adds the file. The dev server and the tests run in Node, and open it themselves.
+ */
+const wasmFiles: Plugin = {
+	name: 'wasm-files',
+	enforce: 'pre',
+	resolveId(id) {
+		if (id.startsWith(wasmPrefix)) return id;
+		if (!id.endsWith('.wasm')) return;
+		return this.environment.mode === 'build'
+			? { id: wasmPath(id), external: true }
+			: wasmPrefix + id;
+	},
+	load(id) {
+		if (!id.startsWith(wasmPrefix)) return;
+		const path = JSON.stringify(wasmPath(id.slice(wasmPrefix.length)));
+		return `import { readFileSync } from 'node:fs';
+export default new WebAssembly.Module(readFileSync(${path}));`;
+	}
+};
 
 export default defineConfig({
 	plugins: [
+		wasmFiles,
 		// Pictures and logos of the sample albums. Only the dev server has them, not the build.
 		{
 			name: 'sample-photos',

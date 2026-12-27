@@ -22,7 +22,8 @@ export default defineConfig({
 				CREASY_CLIENT_SECRET: client.secret,
 				CREASY_DISCOVERY_URL: fakeCreasy,
 				CREASY_FILE_URL: fakeCreasyUrl,
-				SUPER_ADMIN_EMAIL: people.boss.email
+				SUPER_ADMIN_EMAIL: people.boss.email,
+				SEARCHABLE: 'yes'
 			},
 			gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }
 		}

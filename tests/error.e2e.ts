@@ -10,7 +10,7 @@ test('says the same about a missing page, a missing album and a hidden album', a
 		texts.push(await page.getByRole('main').innerText());
 	}
 	expect(new Set(texts).size).toBe(1);
-	await expect(page).toHaveTitle('ไม่พบหน้านี้ · CreasyPhoto NEXT');
+	await expect(page).toHaveTitle('ไม่พบหน้านี้ · Creasy Photo');
 	await expect(page.getByRole('link', { name: 'ลองใหม่' })).toBeHidden();
 	await expect(page.getByRole('link', { name: 'กลับหน้าแรก' })).toBeHidden();
 });

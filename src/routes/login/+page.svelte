@@ -16,6 +16,7 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { pageTitle } from '#lib/site-name.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -75,7 +76,8 @@
 </script>
 
 <svelte:head>
-	<title>{m.login_title()} · CreasyPhoto NEXT</title>
+	<title>{pageTitle(m.login_title())}</title>
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">

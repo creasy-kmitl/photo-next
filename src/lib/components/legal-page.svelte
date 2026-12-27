@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import PageHead from '#lib/components/page-head.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { contactEmail, type LegalSection } from '#lib/legal.js';
@@ -34,9 +36,7 @@
 	{/each}
 {/snippet}
 
-<svelte:head>
-	<title>{title} · Creasy Photo</title>
-</svelte:head>
+<PageHead {title} description={intro} path={page.url.pathname} />
 
 <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
 	<SiteHeader {user} />

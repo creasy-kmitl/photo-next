@@ -89,6 +89,7 @@ export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean, vie
 				coverUrl: cover.url,
 				logoUrl: logo.url,
 				hidden: eq(album.visibility, 'hide').mapWith(Boolean),
+				listed: eq(album.visibility, 'publish').mapWith(Boolean),
 				category: { slug: category.slug, name: category.name, nameEn: category.nameEn }
 			})
 			.from(album)
