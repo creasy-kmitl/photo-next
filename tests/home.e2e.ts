@@ -22,7 +22,7 @@ test('shows published albums, newest first, in pages', async ({ page }) => {
 
 	await pages(page).getByRole('link', { name: 'หน้า 2', exact: true }).click();
 	await expect(page).toHaveURL('/?page=2');
-	await expect(cards(page)).toHaveCount(10);
+	await expect(cards(page)).toHaveCount(12);
 	await expect(cards(page).first()).toContainText('Acoustic Afternoon');
 	await expect(page.getByRole('link', { name: 'หน้า 2', exact: true })).toHaveAttribute(
 		'aria-current',
@@ -62,7 +62,45 @@ test('sorts, keeps the order while searching, and starts again at page 1', async
 	await expect(pages(page)).toBeHidden();
 
 	await page.goto('/?sort=oldest');
-	await expect(cards(page).first()).toContainText('วันถ่ายภาพหมู่บัณฑิต');
+	await expect(cards(page).first()).toContainText('พิธีรับปริญญา 2567');
+});
+
+test('shows the albums posted in one year, together with the other choices', async ({ page }) => {
+	const pickYear = async (button: string, year: string) => {
+		await page.getByRole('button', { name: button }).click();
+		await page.getByRole('menuitemradio', { name: year }).click();
+	};
+	await page.goto('/?page=2');
+	await page.getByRole('button', { name: 'ปีที่ลงอัลบั้ม ทุกปี' }).click();
+	await expect(page.getByRole('menuitemradio')).toHaveText(['ทุกปี', '2569', '2568', '2567']);
+	await expect(page.getByRole('menuitemradio', { name: 'ทุกปี' })).toBeChecked();
+	await page.getByRole('menuitemradio', { name: '2568' }).click();
+	await expect(page).toHaveURL('/?year=2025');
+	await expect(cards(page)).toHaveCount(2);
+
+	await page.getByRole('link', { name: 'ค่ายและเวิร์กช็อป', exact: true }).click();
+	await expect(page).toHaveURL('/?category=workshop&year=2025');
+	await expect(cards(page)).toHaveCount(1);
+	await expect(cards(page)).toContainText('Hack Night 2025');
+
+	// The event was on 31 December 2025, and the album was posted in 2026.
+	await page.goto('/?q=countdown');
+	await expect(cards(page)).toHaveCount(1);
+	await pickYear('ปีที่ลงอัลบั้ม ทุกปี', '2569');
+	await expect(page).toHaveURL('/?q=countdown&year=2026');
+	await expect(cards(page)).toHaveCount(1);
+	await pickYear('ปีที่ลงอัลบั้ม 2569', '2568');
+	await expect(page.getByText('ไม่พบอัลบั้มที่ตรงกัน')).toBeVisible();
+	await pickYear('ปีที่ลงอัลบั้ม 2568', 'ทุกปี');
+	await expect(page).toHaveURL('/?q=countdown');
+
+	await page.goto('/?year=2026');
+	await pages(page).getByRole('link', { name: 'หน้า 2', exact: true }).click();
+	await expect(page).toHaveURL('/?year=2026&page=2');
+
+	await page.getByRole('banner').getByRole('button', { name: 'ภาษา ไทย' }).click();
+	await page.getByRole('menuitemradio', { name: 'English' }).click();
+	await expect(page.getByRole('button', { name: 'Year posted 2026' })).toBeVisible();
 });
 
 test('keeps every choice made while the page is still loading', async ({ page }) => {
@@ -124,7 +162,7 @@ test('keeps what is typed right after a click, before the page starts to change'
 
 test('goes to the last page when the address is past it', async ({ page }) => {
 	await page.goto('/?sort=oldest&page=99');
-	await expect(page).toHaveURL('/?sort=oldest&page=2');
+	await expect(page).toHaveURL('/?sort=oldest&page=3');
 	await expect(cards(page).last()).toContainText('Winter Market 2026');
 
 	await page.goto('/?page=nonsense&sort=nonsense');
@@ -195,7 +233,7 @@ test('searches without JavaScript', async ({ browser }) => {
 
 	await page.goto('/');
 	await pages(page).getByRole('link', { name: 'หน้าถัดไป' }).click();
-	await expect(cards(page)).toHaveCount(10);
+	await expect(cards(page)).toHaveCount(12);
 	await context.close();
 });
 
@@ -206,6 +244,8 @@ test('refuses broken queries', async ({ request }) => {
 		'page=0',
 		'page=x',
 		'sort=name',
+		'year=2569x',
+		'year=69',
 		`q=${'a'.repeat(101)}`
 	]) {
 		expect((await request.get(`/api/v1/albums?${query}`)).status(), query).toBe(422);

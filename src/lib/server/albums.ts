@@ -9,6 +9,7 @@ type Db = ReturnType<typeof createDb>;
 type AlbumFilter = {
 	q?: string;
 	category?: string;
+	year?: number;
 	sort?: AlbumSort;
 	page?: number;
 	limit?: number;
@@ -22,6 +23,9 @@ const listed = eq(album.visibility, 'publish');
 
 /** An album without an event date is placed by the day it was made, in Thai time. */
 const day = sql<string>`coalesce(${album.eventDate}, date(${album.createdAt} / 1000, 'unixepoch', '+7 hours'))`;
+
+/** The year an album was posted, in Thai time. Goes by the day it was made if that was not kept. */
+const year = sql<number>`cast(strftime('%Y', coalesce(${album.publishedAt}, ${album.createdAt}) / 1000, 'unixepoch', '+7 hours') as integer)`;
 
 const photos = sql<number>`(
 	select count(*) from ${albumPhoto}
@@ -51,6 +55,7 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 	const matches = and(
 		listed,
 		filter.category ? eq(category.slug, filter.category) : undefined,
+		filter.year ? eq(year, filter.year) : undefined,
 		// Not LIKE: D1 limits its pattern to 50 bytes, which is only 16 Thai letters.
 		...words.map((word) => sql`instr(${searchText}, ${word}) > 0`)
 	);
@@ -83,6 +88,12 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 			.where(matches)
 	]);
 	return { albums, total, pages: Math.ceil(total / limit) };
+}
+
+/** Years in which a published album was posted, latest first. */
+export async function listYears(db: Db) {
+	const rows = await db.selectDistinct({ year }).from(album).where(listed).orderBy(desc(year));
+	return rows.map((row) => row.year);
 }
 
 /** Categories with a published album. The others would lead to an empty page. */

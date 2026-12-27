@@ -1,0 +1,1 @@
+ALTER TABLE `album` ADD `published_at` integer;

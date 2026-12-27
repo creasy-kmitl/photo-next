@@ -61,10 +61,22 @@ const albums: Sample[] = [
 	['sunrise-run-2026', 'วิ่งรับอรุณ Mini Marathon', 'sport', ['outdoor'], '2026-05-17', 1088],
 	['songkran-2026', 'สงกรานต์ 2569', 'culture', ['outdoor'], '2026-04-13', 477],
 	['graduates-portrait-day', 'วันถ่ายภาพหมู่บัณฑิต', 'graduation', ['graduate', 'outdoor'], '2026-03-14', 233],
+	['countdown-2026', 'นับถอยหลังปีใหม่ 2569', 'campus', ['night'], '2025-12-31', 528],
+	['hack-night-2025', 'Hack Night 2025', 'workshop', ['night', 'tech'], '2025-11-01', 241],
+	['open-house-2025', 'Open House 2025', 'campus', ['outdoor', 'tech'], '2025-07-19', 688],
+	['graduation-2024', 'พิธีรับปริญญา 2567', 'graduation', ['graduate'], '2024-11-23', 1522],
 	// These two must never show up in the list or in a search.
 	['old-town-photo-walk', 'Photo Walk ย่านเมืองเก่า', 'workshop', ['outdoor'], '2026-12-20', 189, 'unlist'],
 	['valentine-market-2027', 'Valentine Market 2027', 'campus', ['night', 'shops'], '2026-12-21', 341, 'hide']
 ];
+
+/** Older albums share the picture of a newer one. */
+const pictures: Record<string, string> = {
+	'countdown-2026': 'winter-market-2026',
+	'hack-night-2025': 'hack-night-2026',
+	'open-house-2025': 'open-house-2026',
+	'graduation-2024': 'graduation-2026'
+};
 
 /** The rest have no description, as many real albums will. */
 const descriptions: Record<string, string> = {
@@ -155,7 +167,7 @@ export async function addSamples(db: Db) {
 			db.insert(file).values({
 				id,
 				key: `samples/photos/${slug}.webp`,
-				url: `/samples/photos/${slug}.webp`,
+				url: `/samples/photos/${pictures[slug] ?? slug}.webp`,
 				kind: 'album_thumbnail',
 				mimeType: 'image/webp',
 				size: 0,
@@ -177,6 +189,11 @@ export async function addSamples(db: Db) {
 				createdBy: owner
 			})
 		);
+		// Posted two days after the event, so the countdown is in the next year.
+		await db
+			.update(album)
+			.set({ publishedAt: visibility ? null : new Date(takenAt + 2 * 24 * 60 * 60 * 1000) })
+			.where(eq(album.id, id));
 		for (const tagSlug of tagSlugs) {
 			await add(db.insert(albumTag).values({ albumId: id, tagId: sampleId(tagSlug) }));
 		}

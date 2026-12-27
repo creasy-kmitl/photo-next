@@ -8,6 +8,8 @@
 	"albums_category": "หมวด",
 	"albums_all": "ทั้งหมด",
 	"album_photos": "{text} รูป",
+	"albums_year": "ปีที่ลงอัลบั้ม",
+	"albums_year_all": "ทุกปี",
 	"albums_sort": "เรียงตาม",
 	"albums_sort_newest": "ล่าสุด",
 	"albums_sort_oldest": "เก่าสุด",

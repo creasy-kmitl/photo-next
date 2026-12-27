@@ -17,6 +17,8 @@
 			}
 		}
 	],
+	"albums_year": "Year posted",
+	"albums_year_all": "All years",
 	"albums_sort": "Sort by",
 	"albums_sort_newest": "Newest",
 	"albums_sort_oldest": "Oldest",

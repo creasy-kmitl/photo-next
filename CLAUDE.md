@@ -58,7 +58,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 - No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer.
 - Only a control everyone knows may be an icon alone: close, clear, previous and next. Give it an `aria-label`. The sort menu also hides its text on phones, but keeps it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
-- Each option in the sort menu has an icon.
+- Each option in the sort and year menus has an icon, so that the two look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
 - The same action has the same icon everywhere. Look here first, and add new ones:
 
@@ -75,6 +75,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Copy            | `copy`              |
 | Open in browser | `external-link`     |
 | Sort            | `arrow-up-down`     |
+| Choose a year   | `calendar-days`     |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

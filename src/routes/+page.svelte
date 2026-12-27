@@ -10,6 +10,7 @@
 	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
 	import AlbumCard from '#lib/components/album-card.svelte';
 	import AlbumSortMenu from '#lib/components/album-sort-menu.svelte';
+	import AlbumYearMenu from '#lib/components/album-year-menu.svelte';
 	import LoadingScene from '#lib/components/loading-scene.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
@@ -40,7 +41,13 @@
 
 	/** The address of a search for what is in the box now. Any change starts again at page 1. */
 	const address = (change: Partial<Parameters<typeof albumAddress>[0]> = {}) =>
-		albumAddress({ q: query.trim(), category: latest.category, sort: latest.sort, ...change });
+		albumAddress({
+			q: query.trim(),
+			category: latest.category,
+			year: latest.year,
+			sort: latest.sort,
+			...change
+		});
 
 	function show(change: Parameters<typeof address>[0] = {}, delay = 0) {
 		clearTimeout(timer);
@@ -119,6 +126,9 @@
 					{#if data.category}
 						<input type="hidden" name="category" value={data.category} />
 					{/if}
+					{#if data.year}
+						<input type="hidden" name="year" value={data.year} />
+					{/if}
 					{#if data.sort !== albumSorts[0]}
 						<input type="hidden" name="sort" value={data.sort} />
 					{/if}
@@ -151,6 +161,14 @@
 						{/if}
 					</InputGroup.Root>
 				</form>
+				<!-- With only one year there is nothing to choose. -->
+				{#if data.years.length > 1 || data.year}
+					<AlbumYearMenu
+						years={data.years}
+						year={data.year}
+						onselect={(year: number | undefined) => show({ year })}
+					/>
+				{/if}
 				<AlbumSortMenu sort={data.sort} onselect={(sort: AlbumSort) => show({ sort })} />
 			</div>
 
