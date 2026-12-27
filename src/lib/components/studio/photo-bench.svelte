@@ -7,6 +7,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { flushSync, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import shooting from '#lib/assets/shooting.svg';
 	import shootingStill from '#lib/assets/shooting-still.svg';
 	import ShortcutsDialog from '#lib/components/album/shortcuts-dialog.svelte';
@@ -375,7 +376,15 @@
 					role="alert"
 					class="mb-3 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
 				>
-					{m.storage_disconnected()}
+					{album.ownStorage ? m.storage_disconnected_own() : m.storage_disconnected()}
+					{#if album.ownStorage}
+						<a
+							href={resolve('/account/[[section]]', { section: 'storage' })}
+							class="font-medium underline underline-offset-4"
+						>
+							{m.storage_open()}
+						</a>
+					{/if}
 				</p>
 			{/if}
 			{#if photos.total}

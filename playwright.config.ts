@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
 import { client, people } from './tests/support/fake-creasy';
 
-const fakeCreasy = 'http://localhost:4174/.well-known/openid-configuration';
+const fakeCreasyUrl = 'http://localhost:4174';
+const fakeCreasy = `${fakeCreasyUrl}/.well-known/openid-configuration`;
 
 // Runs against the production build in workerd, not the dev server.
 export default defineConfig({
@@ -20,6 +21,7 @@ export default defineConfig({
 				CREASY_CLIENT_ID: client.id,
 				CREASY_CLIENT_SECRET: client.secret,
 				CREASY_DISCOVERY_URL: fakeCreasy,
+				CREASY_FILE_URL: fakeCreasyUrl,
 				SUPER_ADMIN_EMAIL: people.boss.email
 			},
 			gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }

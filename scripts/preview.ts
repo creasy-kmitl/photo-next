@@ -30,7 +30,8 @@ const port = 4173;
 const storage = { directory: mkdtempSync(join(tmpdir(), 'photo-next-preview-')) };
 const client = '.svelte-kit/cloudflare';
 const defaults: Record<string, string> = {
-	CREASY_DISCOVERY_URL: 'https://api.creasy.club/api/auth/.well-known/openid-configuration'
+	CREASY_DISCOVERY_URL: 'https://api.creasy.club/api/auth/.well-known/openid-configuration',
+	CREASY_FILE_URL: 'https://file-api.creasy.club'
 };
 
 process.on('exit', () => rmSync(storage.directory, { recursive: true, force: true }));
@@ -52,6 +53,7 @@ const loginSettings = [
 	'CREASY_CLIENT_ID',
 	'CREASY_CLIENT_SECRET',
 	'CREASY_DISCOVERY_URL',
+	'CREASY_FILE_URL',
 	'SUPER_ADMIN_EMAIL'
 ].map((name) => Text.local(name, process.env[name] ?? defaults[name] ?? ''));
 

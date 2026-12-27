@@ -16,6 +16,7 @@ import {
 	tag,
 	user
 } from './db/schema';
+import { storageColumns } from './storage/columns';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -278,11 +279,7 @@ const original = {
 	mimeType: photo.mimeType,
 	size: photo.size,
 	ref: photo.storageRef,
-	storage: {
-		provider: storageConnection.provider,
-		accountId: storageConnection.accountId,
-		credentials: storageConnection.credentials
-	}
+	storage: storageColumns
 };
 
 /** Where a photo's original is kept. Undefined when it does not exist, or not for this viewer. */
