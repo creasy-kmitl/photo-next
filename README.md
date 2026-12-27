@@ -109,6 +109,8 @@ passkey ของเว็บจริงผูกกับ `photo.creasy.club` 
 
 - สิทธิ์ของ token ระดับบัญชี Creasy: Workers Scripts, Workers R2 Storage, D1 และ Secrets Store เป็น Edit กับ Account Settings เป็น Read ระดับโซน `creasy.club`: Workers Routes เป็น Edit และ Zone เป็น Read
 - Redirect URI ที่ต้องเพิ่มใน client คือ `<ที่อยู่>/api/auth/callback/google` และ `<ที่อยู่>/api/auth/callback/creasy` ของทั้งสอง stage
+- หลัง deploy `scripts/check-site.sh` เช็กว่าเว็บตอบ แต่ระบบกันบอทของ `creasy.club` มักไม่ให้เครื่องของ GitHub เข้า ถ้าขึ้นคำเตือนว่าเข้าไม่ได้ ให้เปิดเว็บดูเอง
+- ทุกหน้าส่ง `Cache-Control: no-transform` (`src/hooks.server.ts`) เพราะ Cloudflare จะแทรกสคริปต์นับผู้ชมและจับบอทเข้ามาเอง ซึ่งขัดกับนโยบายความเป็นส่วนตัว
 - เปลี่ยนค่าลับแล้วต้องกด Re-run ที่ deploy ล่าสุด ค่าใหม่จึงจะขึ้นเว็บ
 - `BETTER_AUTH_SECRET` สร้างเองตอน deploy ครั้งแรก
 - Alchemy จำว่า deploy อะไรไว้แล้วใน Worker `photo-next-state` ห้ามลบ และแยกจาก `alchemy-state-store` ที่โปรเจกต์อื่นในบัญชีใช้

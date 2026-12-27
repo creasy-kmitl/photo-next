@@ -36,4 +36,15 @@ const suspended: Handle = ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle = sequence(language, currentUser, suspended);
+/**
+ * Without this, Cloudflare adds scripts of its own to every page: one that counts visitors and one
+ * that looks for bots. The privacy policy says that the site does not follow people.
+ */
+const nothingAdded: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	if (response.headers.get('content-type')?.startsWith('text/html'))
+		response.headers.set('cache-control', 'private, no-transform');
+	return response;
+};
+
+export const handle = sequence(nothingAdded, language, currentUser, suspended);

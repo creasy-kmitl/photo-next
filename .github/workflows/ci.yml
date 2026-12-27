@@ -121,12 +121,8 @@ jobs:
           CREASY_CLIENT_ID: ${{ secrets.CREASY_CLIENT_ID }}
           CREASY_CLIENT_SECRET: ${{ secrets.CREASY_CLIENT_SECRET }}
           SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
-      # A new address needs a few minutes for its certificate.
       - name: Check that the site, database and storage answer
-        run: >
-          curl --fail --silent --show-error --max-time 20
-          --retry 30 --retry-delay 10 --retry-all-errors
-          https://next.stg-photo.creasy.club/api/internal/health
+        run: scripts/check-site.sh https://next.stg-photo.creasy.club
 
   production:
     name: Deploy to production
@@ -164,7 +160,4 @@ jobs:
           CREASY_CLIENT_SECRET: ${{ secrets.CREASY_CLIENT_SECRET }}
           SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
       - name: Check that the site, database and storage answer
-        run: >
-          curl --fail --silent --show-error --max-time 20
-          --retry 30 --retry-delay 10 --retry-all-errors
-          https://next.photo.creasy.club/api/internal/health
+        run: scripts/check-site.sh https://next.photo.creasy.club

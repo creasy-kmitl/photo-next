@@ -72,6 +72,11 @@ test('says whom to write to, and names the services that see visitors', async ({
 	}
 });
 
+test('lets Cloudflare add nothing to a page', async ({ request }) => {
+	for (const path of ['/', '/login', '/no-such-page'])
+		expect((await request.get(path)).headers()['cache-control'], path).toContain('no-transform');
+});
+
 test('serves Better Auth', async ({ request }) => {
 	expect(await (await request.get('/api/auth/ok')).json()).toEqual({ ok: true });
 });
