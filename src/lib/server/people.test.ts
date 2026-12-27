@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- the tests check what is in the answers */
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { openLocalD1 } from '../../../scripts/local-d1';
@@ -29,8 +30,7 @@ async function ask(as: string | null, method: string, path: string, json?: unkno
 	const viewer = as === null ? null : await person(as);
 	const response = await withEnv(env, () => app.handle(request), viewer);
 	const text = await response.text();
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tests check what is in it
-	return { status: response.status, body: (text ? JSON.parse(text) : null) as any };
+	return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 
 beforeAll(async () => {

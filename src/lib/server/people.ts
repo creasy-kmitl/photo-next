@@ -191,7 +191,7 @@ export async function listHistory(
 /** Why someone is suspended, and the last they said about it. Null when they are not. */
 export async function readSuspension(db: Db, userId: string, suspendedAt: Date | null | undefined) {
 	if (!suspendedAt) return null;
-	const [[why], [last]] = await Promise.all([
+	const [reasons, appeals] = await Promise.all([
 		db
 			.select({ reason: suspension.reason, by: actor.name })
 			.from(suspension)
@@ -210,6 +210,8 @@ export async function readSuspension(db: Db, userId: string, suspendedAt: Date |
 			.orderBy(desc(appeal.createdAt))
 			.limit(1)
 	]);
+	const why = reasons.at(0);
+	const last = appeals.at(0);
 	return {
 		at: suspendedAt.toISOString(),
 		// Both are missing when it was done in the database.
