@@ -240,7 +240,8 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(page.getByRole('dialog')).toBeHidden();
 	const concert = sections.getByRole('link', { name: 'Concert' });
 
-	await photos.last().dragTo(concert);
+	// By name: they are sent side by side, so either can be the first to arrive.
+	await photos.and(page.getByTitle('photo-1.jpg')).dragTo(concert);
 	await expect(concert).toContainText('1');
 
 	// One is in the album already, so only its section is new.
