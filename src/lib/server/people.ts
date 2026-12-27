@@ -227,6 +227,8 @@ export async function readSuspension(db: Db, userId: string, suspendedAt: Date |
 			: null
 	};
 }
+export type Suspension = NonNullable<Awaited<ReturnType<typeof readSuspension>>>;
+
 const nextAppeal = (answered: Date) =>
 	new Date(answered.getTime() + daysBetweenAppeals * 24 * 60 * 60 * 1000);
 

@@ -4,13 +4,14 @@
 	import type { Me } from '#lib/me.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import AccountRow from './account-row.svelte';
+	import CreditField from './credit-field.svelte';
 	import EditNameDialog from './edit-name-dialog.svelte';
 	import EditUsernameDialog from './edit-username-dialog.svelte';
 	import ProfilePicture from './profile-picture.svelte';
 
-	/** `username`: '' when there is none yet. `locked`: a suspended account cannot change anything. */
-	type Props = { user: Me; username: string; locked: boolean };
-	let { user, username, locked }: Props = $props();
+	/** `username`: '' when there is none yet. `showCredit`: null for people who do not upload. */
+	type Props = { user: Me; username: string; showCredit: boolean | null };
+	let { user, username, showCredit }: Props = $props();
 
 	let editing = $state<'name' | 'username'>();
 	const stop = () => (editing = undefined);
@@ -22,7 +23,7 @@
 			{value || m.account_not_set()}
 		</p>
 		{#snippet action()}
-			<Button variant="outline" size="sm" disabled={locked} onclick={() => (editing = what)}>
+			<Button variant="outline" size="sm" onclick={() => (editing = what)}>
 				<PencilIcon data-icon="inline-start" />
 				{m.edit()}
 				<span class="sr-only">{label}</span>
@@ -31,9 +32,10 @@
 	</AccountRow>
 {/snippet}
 
-<div class="pb-6"><ProfilePicture {user} {locked} /></div>
+<div class="pb-6"><ProfilePicture {user} /></div>
 {@render row('name', m.profile_name(), user.name)}
 {@render row('username', m.username(), username && `@${username}`)}
+{#if showCredit !== null}<CreditField {user} shown={showCredit} />{/if}
 
 <!-- Made anew each time, so that nothing typed earlier is left in them. -->
 {#if editing === 'name'}
