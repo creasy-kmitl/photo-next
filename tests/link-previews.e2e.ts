@@ -29,6 +29,14 @@ test('a link to the site shows its name and picture', async ({ request }) => {
 	expect((await read(request, '/?q=night')).robots).toBe('noindex');
 });
 
+test('a link to the terms or the privacy policy says what the page is', async ({ request }) => {
+	for (const path of ['/terms', '/privacy']) {
+		const legal = await read(request, path);
+		expect(legal.canonical).toBe(site + path);
+		expect(legal.og('description')).toContain('Creasy Photo');
+	}
+});
+
 test('a link to an album shows its name on a card', async ({ request }) => {
 	const album = await read(request, '/album/orientation-2026?section=');
 	expect(album.title).toBe('ปฐมนิเทศนักศึกษาใหม่ 2569 · Creasy Photo');
