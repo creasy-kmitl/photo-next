@@ -40,6 +40,12 @@ async function openPerson(page: Page, name: string) {
 test('a super admin makes someone an admin', async () => {
 	expect((await nid.goto('/studio/members'))?.status()).toBe(404);
 
+	await boss.goto('/studio/albums');
+	await boss
+		.getByRole('navigation', { name: 'สตูดิโอ' })
+		.getByRole('link', { name: 'สมาชิก' })
+		.click();
+	await expect(boss).toHaveURL('/studio/members');
 	await openPerson(boss, 'นิด');
 	await boss.getByLabel('Role ของ นิด').click();
 	await boss.getByRole('option', { name: 'แอดมิน' }).click();

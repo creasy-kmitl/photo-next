@@ -5,14 +5,16 @@
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
-	/** On phones an open person has the whole page. */
-	const deep = $derived(Boolean(page.params.person));
+	/** On phones an open album or person has the whole page. */
+	const deep = $derived(Boolean(page.params.album ?? page.params.person));
 </script>
 
 <div class="flex h-dvh flex-col">
 	<div class="border-b px-4"><SiteHeader user={data.user} /></div>
 	<div class="flex min-h-0 flex-1 max-md:flex-col">
-		<StudioMenu appeals={data.appeals ?? 0} class={{ 'max-md:hidden': deep }} />
+		{#if data.appeals !== null}
+			<StudioMenu appeals={data.appeals} class={{ 'max-md:hidden': deep }} />
+		{/if}
 		{@render children()}
 	</div>
 </div>

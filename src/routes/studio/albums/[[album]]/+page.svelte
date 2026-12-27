@@ -11,7 +11,6 @@
 	import building from '#lib/assets/building.svg';
 	import buildingStill from '#lib/assets/building-still.svg';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
-	import SiteHeader from '#lib/components/site-header.svelte';
 	import { AlbumDraft } from '#lib/components/studio/album-draft.svelte.js';
 	import AlbumDetails from '#lib/components/studio/album-details.svelte';
 	import AlbumList from '#lib/components/studio/album-list.svelte';
@@ -242,8 +241,7 @@
 	{/if}
 {/snippet}
 
-<div class="flex h-dvh flex-col">
-	<div class="border-b px-4"><SiteHeader user={data.user} /></div>
+<div class="flex min-h-0 min-w-0 flex-1 flex-col">
 	{#if data.list}
 		<div class="min-h-0 flex-1" bind:clientWidth={width} style:--list="{panels.list}px">
 			<Resizable.PaneGroup
