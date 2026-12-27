@@ -7,8 +7,10 @@ import {
 	farewell,
 	keepsake,
 	leaving,
+	lightsOut,
 	liking,
 	lost,
+	nameless,
 	shooting,
 	spoiledPrint,
 	wrongTurn
@@ -25,6 +27,8 @@ for (const [name, draw] of Object.entries({
 	keepsake,
 	leaving,
 	liking,
+	'lights-out': lightsOut,
+	nameless,
 	shooting,
 	unplugged: lost,
 	'wrong-turn': wrongTurn

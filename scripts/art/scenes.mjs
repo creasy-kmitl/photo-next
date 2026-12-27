@@ -720,3 +720,154 @@ ${[0, 1, 2]
 			T(316, 214, 0.62, bigBikeRider({ riding: true }), 0, 'bob')
 	);
 }
+
+/**
+ * What deleting an account does: the network keeper pulls the plug, and the name tags fall off the
+ * prints, which stay on the line. Has its own background, as in `liking`.
+ */
+export function nameless({ moving = false } = {}) {
+	reseed(63);
+	const cycle = 6;
+	const css = `
+.try{animation:try ${cycle}s ease-in-out infinite}
+@keyframes try{0%,6%,96%,100%{transform:translate(-16px,0)}12%{transform:translate(8px,-4px)}18%,90%{transform:none}}
+.puzzled{animation:puzzled ${cycle}s ease-in-out infinite}
+@keyframes puzzled{0%,6%,100%{transform:none}12%{transform:translateY(3px) rotate(3deg)}20%,90%{transform:rotate(2deg)}}
+.blink{animation:blink ${cycle}s linear infinite}
+@keyframes blink{0%,44%,50%,56%,100%{transform:none}47%,53%{transform:scaleY(.1)}}
+.hang-0,.hang-1,.hang-2{animation:hang 3s ease-in-out infinite}
+.hang-1{animation-delay:-1s}.hang-2{animation-delay:-2s}
+@keyframes hang{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+${[0, 1, 2]
+	.map((i) => {
+		const start = 16 + i * 9;
+		return `.tag-${i}{animation:tag-${i} ${cycle}s ease-in infinite}
+@keyframes tag-${i}{0%,${start}%{opacity:1;transform:none}${start + 4}%{transform:rotate(${[16, -14, 18][i]}deg)}${start + 16}%{opacity:1;transform:translateY(120px) rotate(${[50, -40, 34][i]}deg)}${start + 17}%,90%{opacity:0;transform:translateY(120px) rotate(${[50, -40, 34][i]}deg)}91%{opacity:0;transform:none}100%{opacity:1;transform:none}}`;
+	})
+	.join('\n')}`;
+	const tag = (i, r = 0) =>
+		T(
+			0,
+			103,
+			1,
+			P(RR(-29, -10, 58, 20, 4), [C.lime, C.butter, C.coral][i], { s: 14 }) +
+				F(E(-20, 0, 4.5, 4.5, 7), '#fff', 0.9) +
+				F(RR(-11, -2.5, 30, 5, 2), C.ink, 0.65),
+			r,
+			`tag-${i}`
+		);
+	const print = (x, y, i) =>
+		T(
+			x,
+			y,
+			1,
+			T(0, 44, 1.16, photo(1, 0, i)) +
+				P(RR(-5, -8, 10, 20, 2), C.teal, { s: 8 }) +
+				// In the still picture the first tag is still on, and the second is about to go.
+				(moving ? tag(i) : i === 0 ? tag(0) : i === 1 ? tag(1, 22) : ''),
+			0,
+			`hang-${i}`
+		);
+	return wrap(
+		480,
+		230,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, 250), grad([0.92, 0.04, 200], [0.95, 0.035, 130], 0, 230), {
+				s: 70,
+				z: 0,
+				j: 0.01
+			}) +
+			S('M196 24L254 38L338 44L422 38L490 22', [0.55, 0.08, 52], 3) +
+			print(254, 38, 0) +
+			print(338, 44, 1) +
+			print(422, 38, 2) +
+			T(104, 292, 0.86, networkKeeper({ unplugged: true })) +
+			S('M-20 287H-10', C.lime, 7)
+	);
+}
+
+/**
+ * The last question before an account is deleted: the web coder has packed, and the light goes
+ * out. Fills the top of a dialog, as in `liking`.
+ */
+export function lightsOut({ moving = false } = {}) {
+	reseed(71);
+	const cycle = 5;
+	const css = `
+.dark{animation:dark ${cycle}s linear infinite}
+@keyframes dark{0%,46%{opacity:0}47%{opacity:.62}49%{opacity:.1}51%,92%{opacity:.68}100%{opacity:0}}
+.glow{animation:glow ${cycle}s linear infinite}
+@keyframes glow{0%,46%{opacity:.55}47%{opacity:.05}49%{opacity:.45}51%,92%{opacity:0}100%{opacity:.55}}
+.cord{animation:cord ${cycle}s ease-in-out infinite}
+@keyframes cord{0%,36%,54%,100%{transform:none}45%{transform:translateY(13px)}}
+.lamp{animation:lamp ${cycle}s ease-in-out infinite}
+@keyframes lamp{0%,44%,100%{transform:none}50%{transform:rotate(4deg)}58%{transform:rotate(-3deg)}66%{transform:rotate(2deg)}74%{transform:rotate(-1deg)}82%{transform:none}}
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,30%,100%{transform:none}45%{transform:translateY(4px) rotate(2deg)}60%,90%{transform:translateY(5px) rotate(-3deg)}}`;
+	const card = [0.72, 0.075, 68];
+	const box =
+		T(-26, -84, 0.62, laptop(1), -12) +
+		T(28, -88, 0.86, photo(1, 12, 1)) +
+		P(R(-62, -76, 124, 76), card, { s: 28, k: 0.22 }) +
+		P(
+			[
+				[-62, -76],
+				[-88, -52],
+				[-82, -44],
+				[-62, -60]
+			],
+			[0.79, 0.07, 72],
+			{ s: 18 }
+		) +
+		P(
+			[
+				[62, -76],
+				[88, -52],
+				[82, -44],
+				[62, -60]
+			],
+			[0.66, 0.08, 66],
+			{ s: 18 }
+		) +
+		F(RR(-18, -56, 36, 11, 5), [0.5, 0.07, 60]);
+	const lamp =
+		S('M0 -40V26', C.dark, 4) +
+		F(E(0, 58, 13, 11, 10), C.butter) +
+		P(
+			[
+				[-13, 24],
+				[13, 24],
+				[42, 58],
+				[-42, 58]
+			],
+			C.coral,
+			{ s: 18 }
+		);
+	return wrap(
+		480,
+		230,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, 250), grad([0.9, 0.05, 80], [0.94, 0.045, 55], 0, 200), {
+				s: 70,
+				z: 0,
+				j: 0.01
+			}) +
+			P(R(-10, 198, 500, 42), [0.74, 0.06, 62], { s: 50, k: 0.16 }) +
+			F(
+				[
+					[212, 58],
+					[284, 58],
+					[420, 240],
+					[76, 240]
+				],
+				C.butter,
+				moving ? undefined : 0.45
+			).replace('<path', moving ? '<path class="glow"' : '<path') +
+			T(166, 268, 0.98, webCoder(), 0, 'nod') +
+			F(E(360, 212, 82, 8, 14), '#15131c', 0.16) +
+			T(360, 212, 1, box) +
+			T(270, 0, 1, S('M0 0V64', C.dark, 2.5) + F(E(0, 68, 5, 6, 8), C.coral), 0, 'cord') +
+			T(248, 0, 1, lamp, 0, 'lamp') +
+			(moving ? `<path class="dark" fill="#14122b" d="M0 0H480V230H0Z"/>` : '')
+	);
+}
