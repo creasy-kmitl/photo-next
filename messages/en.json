@@ -233,7 +233,7 @@
 	"album_delete_title": "Delete this album for good",
 	"album_delete_what": "Its {count} photos go too, and nothing can be brought back",
 	"album_delete_type": "Type the album name to confirm",
-	"album_delete_placeholder": "Type or paste the name",
+	"album_delete_placeholder": "Type “{name}”",
 	"album_delete_copy": "Copy name",
 	"album_delete_copied": "Copied",
 	"album_delete_wrong": "The name does not match yet",

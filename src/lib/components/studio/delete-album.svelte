@@ -109,7 +109,8 @@
 				<Input
 					id="{id}-name"
 					bind:value={typed}
-					placeholder={m.album_delete_placeholder()}
+					placeholder={m.album_delete_placeholder({ name: album.name })}
+					class="text-ellipsis"
 					autocomplete="off"
 					aria-invalid={Boolean(problem)}
 				/>
