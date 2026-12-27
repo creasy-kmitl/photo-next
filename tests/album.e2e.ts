@@ -26,6 +26,8 @@ async function listening(page: Page) {
 	}).toPass();
 	await page.keyboard.press('Escape');
 	await expect(choosing).toBeHidden();
+	// A key that came too early made the browser mark all the text.
+	await page.evaluate(() => getSelection()!.removeAllRanges());
 }
 
 test('opens from the home page, with its details and photos', async ({ page }) => {
