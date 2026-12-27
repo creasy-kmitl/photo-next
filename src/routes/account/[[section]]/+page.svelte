@@ -1,0 +1,76 @@
+<script lang="ts">
+	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import { resolve } from '$app/paths';
+	import ProfileSection from '#lib/components/account/profile-section.svelte';
+	import { accountSections } from '#lib/components/account/sections.js';
+	import SignInSection from '#lib/components/account/sign-in-section.svelte';
+	import SiteFooter from '#lib/components/site-footer.svelte';
+	import SiteHeader from '#lib/components/site-header.svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { PageProps } from './$types';
+
+	let { data, params }: PageProps = $props();
+
+	// The address without a section is the menu on phones. Wider screens have room for the first
+	// section beside it.
+	const onlyMenu = $derived(params.section === undefined);
+	const current = $derived(
+		accountSections.find(({ id }) => id === params.section) ?? accountSections[0]
+	);
+</script>
+
+<svelte:head>
+	<title>{onlyMenu ? m.account_title() : current.name()} · CreasyPhoto NEXT</title>
+</svelte:head>
+
+<div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
+	<SiteHeader user={data.user} />
+	<main class="flex-1 pt-4 pb-12 md:pt-8">
+		<h1 class={['text-2xl font-semibold', !onlyMenu && 'max-md:sr-only']}>{m.account_title()}</h1>
+		{#if data.account.suspended}
+			<p role="status" class="mt-3 text-destructive">{m.account_suspended()}</p>
+		{/if}
+		<div class="mt-4 grid grid-cols-1 gap-x-12 md:mt-6 md:grid-cols-[14rem_minmax(0,1fr)]">
+			<nav aria-label={m.account_title()} class={onlyMenu ? undefined : 'max-md:hidden'}>
+				<ul class="flex flex-col max-md:divide-y max-md:rounded-2xl max-md:border md:gap-1">
+					{#each accountSections as section (section.id)}
+						<li>
+							<a
+								href={resolve('/account/[[section]]', { section: section.id })}
+								aria-current={current === section ? 'page' : undefined}
+								class="flex h-14 items-center gap-3 rounded-2xl px-4 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-10 md:rounded-xl md:px-3 md:text-muted-foreground md:hover:bg-muted md:aria-[current]:bg-muted md:aria-[current]:font-medium md:aria-[current]:text-foreground"
+							>
+								<section.icon class="size-4 shrink-0" />
+								{section.name()}
+								<ChevronRightIcon class="ml-auto size-4 text-muted-foreground md:hidden" />
+							</a>
+						</li>
+					{/each}
+				</ul>
+			</nav>
+			<section aria-labelledby="section" class={['max-w-xl', onlyMenu && 'max-md:hidden']}>
+				<a
+					href={resolve('/account/[[section]]', {})}
+					class="mb-3 inline-flex items-center gap-1 rounded-sm py-1 text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"
+				>
+					<ChevronLeftIcon class="size-4" />
+					{m.account_title()}
+				</a>
+				<h2 id="section" class="mb-6 text-xl font-semibold">{current.name()}</h2>
+				{#if data.user}
+					{#if current.id === 'profile'}
+						<ProfileSection
+							user={data.user}
+							username={data.account.username}
+							locked={data.account.suspended}
+						/>
+					{:else}
+						<SignInSection user={data.user} passkeys={data.passkeys} />
+					{/if}
+				{/if}
+			</section>
+		</div>
+	</main>
+	<SiteFooter user={data.user} compact />
+</div>
