@@ -13,6 +13,7 @@ import {
 import { createAlbum } from '../album-edit';
 import { createDb } from '../db';
 import { account, album, photo, storageConnection, user } from '../db/schema';
+import { deleteAccount } from '../delete-account';
 import { withEnv } from '../env';
 import { cleanUp } from '../remove';
 import { albumStorage, uploadPhoto } from '../upload';
@@ -189,6 +190,22 @@ test('gives up the access when it is disconnected, and can be connected again', 
 	expect(await end()).toBe(true);
 	expect(await connect(people.mali)).toBeUndefined();
 	expect((await connection()).accountId).toBe(people.mali.sub);
+});
+
+test('gives up the access when the person deletes their account', async () => {
+	await connect();
+	const later: Promise<unknown>[] = [];
+	const bucket = {} as Parameters<typeof deleteAccount>[1];
+	await withEnv(
+		env,
+		() => deleteAccount(db, bucket, { id: 'u1', role: 'user' }),
+		null,
+		(work) => later.push(work)
+	);
+	await Promise.all(later);
+
+	expect((await connection()).credentials).toBeNull();
+	expect(creasy.files.revoked).toBe(1);
 });
 
 test('is not disconnected while albums or photos need it', async () => {

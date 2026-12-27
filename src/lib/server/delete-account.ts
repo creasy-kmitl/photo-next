@@ -12,7 +12,9 @@ import {
 	storageConnection,
 	user
 } from './db/schema';
+import { afterwards } from './env';
 import { removePicture } from './profile';
+import { revoke } from './storage/creasy-tokens';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -52,6 +54,10 @@ export async function deleteAccount(
 	if ((await storageInUse(db, id)).inUse) throw new StorageInUse();
 	// First, because it can fail, and then the person can try again.
 	await removePicture(db, bucket, id);
+	const connected = await db
+		.select({ credentials: storageConnection.credentials })
+		.from(storageConnection)
+		.where(eq(storageConnection.userId, id));
 	await db.batch([
 		db.delete(session).where(eq(session.userId, id)),
 		db.delete(account).where(eq(account.userId, id)),
@@ -80,4 +86,5 @@ export async function deleteAccount(
 			})
 			.where(eq(user.id, id))
 	]);
+	for (const { credentials } of connected) if (credentials) afterwards(() => revoke(credentials));
 }
