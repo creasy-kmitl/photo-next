@@ -61,6 +61,20 @@ test('a super admin makes someone an admin', async () => {
 	await expect(nid.getByRole('button', { name: 'ระงับบัญชี' })).toHaveCount(0);
 });
 
+test('the panels of an album fit beside the menu', async () => {
+	await boss.setViewportSize({ width: 1024, height: 768 });
+	await boss.goto('/studio/albums');
+	await boss.locator('a[href^="/studio/albums/"]').first().click();
+	const widths = () =>
+		boss
+			.locator('[data-pane]')
+			.evaluateAll((panes) => panes.map((pane) => Math.round(pane.clientWidth)));
+	await expect.poll(async () => (await widths()).length).toBe(4);
+	await expect.poll(async () => (await widths())[0]).toBeLessThan(260);
+	await expect.poll(async () => (await widths())[3]).toBeGreaterThan(290);
+	await boss.setViewportSize({ width: 1280, height: 720 });
+});
+
 test('an admin suspends someone, who appeals', async () => {
 	await openPerson(nid, 'ฟ้า');
 	await nid.getByRole('button', { name: 'ระงับบัญชี' }).click();
@@ -111,6 +125,8 @@ test('logs out another device', async ({ browser }) => {
 	const devices = fah.getByRole('region', { name: 'อุปกรณ์ที่เข้าสู่ระบบอยู่' });
 	await expect(devices.getByRole('listitem')).toHaveCount(2);
 	await expect(devices.getByText('เครื่องนี้')).toHaveCount(1);
+	// Although the other one logged in later.
+	await expect(devices.getByRole('listitem').first()).toContainText('เครื่องนี้');
 	await expect(fah.getByRole('button', { name: 'เลิกเชื่อม Creasy' })).toBeDisabled();
 
 	await devices.getByRole('button', { name: 'ออก' }).click();

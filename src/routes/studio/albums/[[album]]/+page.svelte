@@ -82,7 +82,9 @@
 	let panels = $state(untrack(() => data.panels));
 	let width = $state(0);
 	let workspaceWidth = $state(0);
-	const wide = $derived(width >= 1024);
+	// Of the window, like `lg:`, because the menu of the studio takes some of the page.
+	let windowWidth = $state(0);
+	const wide = $derived(windowWidth >= 1024);
 	/** The package wants percentages. */
 	const share = (size: number, of: number) => (wide && of ? (size / of) * 100 : undefined);
 	let outer: number[] = [];
@@ -179,6 +181,7 @@
 </script>
 
 <svelte:window
+	bind:innerWidth={windowWidth}
 	ondragenter={dragging.follow}
 	ondragover={dragging.follow}
 	ondragleave={dragging.leave}

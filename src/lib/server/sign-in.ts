@@ -38,7 +38,8 @@ export async function readSignIn(event: RequestEvent) {
 			.select({ id: session.id, userAgent: session.userAgent, usedAt: session.updatedAt })
 			.from(session)
 			.where(and(eq(session.userId, userId), gt(session.expiresAt, new Date())))
-			.orderBy(desc(session.updatedAt))
+			// The device in use first, however many there are.
+			.orderBy(desc(eq(session.id, id)), desc(session.updatedAt))
 	]);
 	const on = loginProviders(env);
 	const problem = event.url.searchParams.get('error');
