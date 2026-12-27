@@ -59,7 +59,9 @@ export const Website = Cloudflare.Website.SvelteKit(
 				CREASY_CLIENT_SECRET: optionalSecret('CREASY_CLIENT_SECRET'),
 				CREASY_DISCOVERY_URL: 'https://api.creasy.club/api/auth/.well-known/openid-configuration',
 				CREASY_FILE_URL: 'https://file-api.creasy.club',
-				SUPER_ADMIN_EMAIL: optional('SUPER_ADMIN_EMAIL')
+				SUPER_ADMIN_EMAIL: optional('SUPER_ADMIN_EMAIL'),
+				// Lets search engines list the site. See `src/lib/server/searchable.ts`.
+				SEARCHABLE: (yield* Alchemy.Stage) === 'production' ? 'yes' : ''
 			},
 			// Login works only on the port that Google knows, so never move to the next free one.
 			dev: { port: devPort, strictPort: true }

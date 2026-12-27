@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openLocalD1 } from '../../../scripts/local-d1';
-import { listAlbums, listCategories, listYears } from './albums';
+import { listAlbums, listCategories, listForSitemap, listYears } from './albums';
 import { createDb } from './db';
 import * as schema from './db/schema';
 
@@ -215,4 +215,34 @@ test('lists categories in order, without those that have nothing to show', async
 		{ slug: 'concert', name: 'คอนเสิร์ต', nameEn: null },
 		{ slug: 'sport', name: 'กีฬา', nameEn: 'Sports' }
 	]);
+});
+
+test('gives search engines published albums only, with their last change', async () => {
+	const before = await listForSitemap(db);
+	const slugs = before.map(({ slug }) => slug);
+	expect(slugs).toContain('sports-day');
+	expect(slugs).not.toContain('hidden');
+	expect(slugs).not.toContain('unlisted');
+
+	const added = new Date('2030-01-01T00:00:00Z');
+	await db.insert(schema.photo).values({
+		id: 'late',
+		storageConnectionId: 'storage',
+		uploadedBy: 'owner',
+		fileName: 'late.jpg',
+		mimeType: 'image/jpeg',
+		size: 1,
+		checksum: 'late',
+		takenAt: added
+	});
+	await db.insert(schema.albumPhoto).values({
+		albumId: 'freshy',
+		photoId: 'late',
+		checksum: 'late',
+		takenAt: added,
+		addedBy: 'owner',
+		createdAt: added
+	});
+	const changed = (await listForSitemap(db)).filter(({ changedAt }) => +changedAt === +added);
+	expect(changed.map(({ slug }) => slug)).toEqual(['freshy']);
 });

@@ -6,13 +6,14 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import type { Me } from '#lib/me.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { pageTitle } from '#lib/site-name.js';
 
 	/** Holds the address of a page until its text is written. */
 	let { title, user }: { title: string; user: Me | null } = $props();
 </script>
 
 <svelte:head>
-	<title>{title} · CreasyPhoto NEXT</title>
+	<title>{pageTitle(title)}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 

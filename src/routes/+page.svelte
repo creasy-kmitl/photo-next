@@ -6,13 +6,14 @@
 	import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
 	import unplugged from '#lib/assets/unplugged.svg';
 	import unpluggedStill from '#lib/assets/unplugged-still.svg';
-	import type { AlbumSort } from '#lib/album-sort.js';
+	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
 	import AlbumCard from '#lib/components/album-card.svelte';
 	import AlbumSearch from '#lib/components/album-search.svelte';
 	import AlbumSortMenu from '#lib/components/album-sort-menu.svelte';
 	import AlbumYearMenu from '#lib/components/album-year-menu.svelte';
 	import LoadingScene from '#lib/components/loading-scene.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import PageHead from '#lib/components/page-head.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
@@ -128,9 +129,17 @@
 
 <svelte:window onclickcapture={followLink} />
 
-<svelte:head>
-	<title>CreasyPhoto NEXT</title>
-</svelte:head>
+<!-- What someone searched for is not a page of its own. -->
+<PageHead
+	description={m.footer()}
+	path={albumAddress({
+		q: '',
+		category: data.category,
+		sort: albumSorts[0],
+		page: data.page
+	})}
+	listed={!data.q}
+/>
 
 {#snippet categoryLink(slug: string, name: string)}
 	<Button

@@ -4,7 +4,11 @@
 const folder = 'public/';
 
 export const publicKey = (path: string) => folder + path;
-export const publicUrl = (path: string) => `/files/${path}`;
+const address = '/files/';
+export const publicUrl = (path: string) => address + path;
+/** The reverse. Undefined for an address of something else. */
+export const publicPath = (url: string) =>
+	url.startsWith(address) ? url.slice(address.length) : undefined;
 
 export async function openPublicFile(bucket: App.Platform['env']['FILES'], path: string) {
 	const found = await bucket.get(publicKey(path));

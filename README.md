@@ -62,6 +62,9 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด แยกตามเวอร์ชัน เปิดได้เฉพาะตอน `bun run dev`
 - `src/lib/server/auth.ts`: Better Auth ที่ `/api/auth`
 - `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
+- `src/lib/components/page-head.svelte`: ชื่อหน้า คำอธิบาย และแท็กที่แอปอื่นใช้แสดงตัวอย่างลิงก์ ชื่อเว็บอยู่ใน `src/lib/site-name.ts`
+- `src/lib/server/link-card/`: วาดรูปตัวอย่างลิงก์ของอัลบั้ม ที่ `/album/<slug>/card.jpg` ถ้าเปลี่ยนหน้าตาให้เพิ่มเลข `look` แอปอื่นจะได้โหลดรูปใหม่ ส่วนรูปของทั้งเว็บวาดด้วย `scripts/draw-link-card.mjs`
+- `/robots.txt` และ `/sitemap.xml`: เปิดให้เครื่องมือค้นหาเฉพาะเมื่อ `SEARCHABLE` ใน `alchemy.run.ts` เป็น `yes` ซึ่งมีแค่ production ที่อื่นทุกหน้าบอกว่าไม่ให้เก็บ
 - `src/lib/server/albums.ts`: ดึงและค้นหาอัลบั้มสำหรับหน้ารวม ซึ่งมีเฉพาะอัลบั้มที่ publish
 - `src/lib/server/album.ts`: อัลบั้มเดียว ช่วงงาน และรูปในอัลบั้ม
 - `src/lib/server/storage/`: ที่เก็บต้นฉบับ มี Creasy File ของคนสร้างอัลบั้ม กับที่เก็บจำลองและตัวอย่างซึ่งใช้ได้เฉพาะบน localhost เพิ่มเจ้าใหม่ที่นี่
@@ -127,6 +130,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - Alchemy v2 รับเฉพาะ migration ของ Drizzle v1 จึงใช้ Drizzle รุ่น RC ตารางประกาศด้วย `snakeCase.table()` แทน option `casing` เดิม
 - Workers ไม่ยอมให้สร้างโค้ดระหว่างรับ request จึงคอมไพล์ route ของ Elysia ตอน build (`aot` ใน `vite.config.ts`) โค้ดใน `src/lib/server/api/` จึง import `$app/server` ไม่ได้ ให้ใช้ `getEnv()`
 - `patches/` แก้ D1 `batch` ใน Alchemy รุ่น beta.88 ซึ่งพังเฉพาะตอนรันในเครื่อง เมื่ออัปเกรด Alchemy ให้ลองลบ patch ออก ถ้า `src/lib/server/db/index.test.ts` ยังผ่านก็ไม่ต้องใช้แล้ว
+- WebAssembly ที่วาดรูปตัวอย่างลิงก์ต้องอยู่เป็นไฟล์แยก (`wasmFiles` ใน `vite.config.ts`) เพราะ Workers ไม่ยอมให้คอมไพล์ระหว่างรับ request
 - D1 จำกัด pattern ของ `LIKE` ไว้ที่ 50 bytes หรือราว 16 ตัวอักษรไทย การค้นหาจึงใช้ `instr`
 - `username` ใน `src/lib/server/db/schema.ts` กันซ้ำด้วย index แยก ไม่ใช้ `unique()` เพราะ Drizzle จะสร้างตาราง `user` ใหม่ แล้ว D1 จะลบ session ทั้งหมดตามไปด้วย
 - หน้านโยบายความเป็นส่วนตัวต้องระบุบริการภายนอกที่เบราว์เซอร์ของผู้ชมติดต่อโดยตรง: OpenFreeMap (แผนที่ในรายละเอียดรูป เห็น IP และบริเวณที่ดู) และที่เก็บรูปโปรไฟล์ของ Google หรือ Creasy (รูปช่างภาพและรูปของคนที่ login อยู่ เห็น IP)
