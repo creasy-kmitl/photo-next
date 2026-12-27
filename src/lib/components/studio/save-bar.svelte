@@ -3,15 +3,17 @@
 	import Undo2Icon from '@lucide/svelte/icons/undo-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import leavingPicture from '#lib/assets/leaving.svg';
 	import leavingStill from '#lib/assets/leaving-still.svg';
-	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import undoingPicture from '#lib/assets/undoing.svg';
+	import undoingStill from '#lib/assets/undoing-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { AlbumDraft } from './album-draft.svelte';
-	import { showNumber } from './format';
 
 	/** Make a new one for every album. */
 	type Props = {
@@ -22,11 +24,8 @@
 	let { draft, onproblem }: Props = $props();
 
 	let undoing = $state(false);
-	/** Set while people are asked if photos may be deleted. Goes on from there after saving. */
-	let deleting = $state.raw<{ then?: () => void }>();
 	/** Set while people are asked what to do with their changes. Goes to where they wanted. */
 	let leaving = $state.raw<() => void>();
-	const photosLeaving = $derived(draft.photos.leaving);
 	const status = $derived(
 		draft.saving
 			? m.save_running()
@@ -38,16 +37,11 @@
 	);
 
 	async function save(then?: () => void) {
-		deleting = undefined;
+		leaving = undefined;
 		if (draft.problem) return onproblem(draft.problem);
 		if (await draft.save()) then?.();
 		// Only the server knew that someone else has the slug.
 		else if (draft.problem) onproblem(draft.problem);
-	}
-	function askToSave(then?: () => void) {
-		leaving = undefined;
-		if (photosLeaving && !draft.problem) deleting = { then };
-		else void save(then);
 	}
 	function leave() {
 		const go = leaving;
@@ -72,8 +66,11 @@
 		cancel();
 		// The browser asks by itself when the tab is closed or loaded again.
 		if (type === 'leave' || !to) return;
+		const toItsPage = to.route.id === '/album/[album]' && album === slug;
 		leaving = () => {
-			if (willUnload) location.href = to.url.href;
+			// Its address may be another one, now that it is saved.
+			if (toItsPage) void goto(resolve('/album/[album]', { album: draft.album.slug }));
+			else if (willUnload) location.href = to.url.href;
 			else if (navigation.type === 'popstate') history.go(navigation.delta);
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- where they were going
 			else void goto(to.url);
@@ -105,7 +102,7 @@
 			<Undo2Icon data-icon="inline-start" />
 			{m.changes_undo()}
 		</Button>
-		<Button disabled={!draft.changed || draft.saving} onclick={() => askToSave()}>
+		<Button disabled={!draft.changed || draft.saving} onclick={() => void save()}>
 			<CheckIcon data-icon="inline-start" />
 			{m.changes_save()}
 		</Button>
@@ -113,12 +110,13 @@
 </div>
 
 <AlertDialog.Root bind:open={undoing}>
-	<AlertDialog.Content>
+	<AlertDialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
+		<DialogPicture picture={{ moving: undoingPicture, still: undoingStill }} />
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.changes_undo_title()}</AlertDialog.Title>
 			<AlertDialog.Description>{m.changes_undo_what()}</AlertDialog.Description>
 		</AlertDialog.Header>
-		<AlertDialog.Footer>
+		<AlertDialog.Footer class="sm:grid sm:grid-cols-2 sm:gap-3">
 			<AlertDialog.Cancel>
 				<XIcon data-icon="inline-start" />
 				{m.changes_keep()}
@@ -139,13 +137,7 @@
 
 <AlertDialog.Root bind:open={() => Boolean(leaving), (open) => !open && (leaving = undefined)}>
 	<AlertDialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
-		<!-- As wide as the dialog, up to its edges. -->
-		<div class="-mx-6 -mt-6">
-			<MovingPicture
-				picture={{ moving: leavingPicture, still: leavingStill }}
-				class="aspect-480/230 w-full"
-			/>
-		</div>
+		<DialogPicture picture={{ moving: leavingPicture, still: leavingStill }} />
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.changes_leave_title()}</AlertDialog.Title>
 			<AlertDialog.Description>{m.changes_leave_what()}</AlertDialog.Description>
@@ -159,30 +151,9 @@
 				<Undo2Icon data-icon="inline-start" />
 				{m.changes_leave()}
 			</AlertDialog.Action>
-			<AlertDialog.Action onclick={() => askToSave(leaving)}>
+			<AlertDialog.Action onclick={() => void save(leaving)}>
 				<CheckIcon data-icon="inline-start" />
 				{m.save()}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>
-
-<AlertDialog.Root bind:open={() => Boolean(deleting), (open) => !open && (deleting = undefined)}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>
-				{m.photos_delete_title({ count: showNumber(photosLeaving) })}
-			</AlertDialog.Title>
-			<AlertDialog.Description>{m.photos_delete_what()}</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>
-				<XIcon data-icon="inline-start" />
-				{m.changes_keep()}
-			</AlertDialog.Cancel>
-			<AlertDialog.Action variant="destructive" onclick={() => void save(deleting?.then)}>
-				<CheckIcon data-icon="inline-start" />
-				{m.photos_delete_save()}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

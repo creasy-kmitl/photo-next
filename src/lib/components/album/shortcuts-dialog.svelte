@@ -1,4 +1,7 @@
 <script lang="ts">
+	import pressing from '#lib/assets/pressing.svg';
+	import pressingStill from '#lib/assets/pressing-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Kbd from '#lib/components/ui/kbd/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -29,7 +32,8 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<Dialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-md">
+		<DialogPicture picture={{ moving: pressing, still: pressingStill }} low />
 		<Dialog.Header>
 			<Dialog.Title>{m.shortcuts()}</Dialog.Title>
 		</Dialog.Header>

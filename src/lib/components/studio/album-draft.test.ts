@@ -64,10 +64,9 @@ test('sends nothing until it is saved, and undoing goes back', async () => {
 	draft.set('visibility', 'publish');
 	draft.photos.put([photo('c'), photo('d')], draft.sections.add('New'), true);
 	draft.sections.move(2, -2);
-	draft.removePhotos([photo('d')]);
 	await draft.removeSection('stage');
-	expect(names(draft)).toBe('New 1, Crowd 0');
-	expect(draft.album).toMatchObject({ photos: 3, unsorted: 2 });
+	expect(names(draft)).toBe('New 2, Crowd 0');
+	expect(draft.album).toMatchObject({ photos: 4, unsorted: 2 });
 	expect([requests, draft.changed]).toEqual([[], true]);
 
 	draft.reset();
@@ -87,9 +86,8 @@ test('saves everything, and shows the album to people last', async () => {
 				...saved,
 				name: 'Two',
 				visibility: 'publish',
-				photos: 3,
 				sections: [
-					{ slug: 'made', name: 'New', nameEn: null, photos: 1 },
+					{ slug: 'made', name: 'New', nameEn: null, photos: 2 },
 					{ slug: 'crowd', name: 'Crowd', nameEn: null, photos: 0 }
 				]
 			};
@@ -100,7 +98,6 @@ test('saves everything, and shows the album to people last', async () => {
 	draft.set('visibility', 'publish');
 	draft.photos.put([photo('c'), photo('d')], draft.sections.add('New'), true);
 	draft.sections.move(2, -2);
-	draft.removePhotos([photo('d')]);
 	await draft.removeSection('stage');
 	expect(await draft.save()).toBe(true);
 	expect(requests).toEqual([
@@ -108,11 +105,10 @@ test('saves everything, and shows the album to people last', async () => {
 		'POST /sections {"name":"New","nameEn":null}',
 		'DELETE /sections/stage',
 		'PUT /sections {"sections":["made","crowd"]}',
-		'PATCH /sections/made/photos {"add":["c"],"remove":[]}',
-		'DELETE /photos {"photos":["d"]}',
+		'PATCH /sections/made/photos {"add":["c","d"],"remove":[]}',
 		'PATCH / {"visibility":"publish"}'
 	]);
-	expect([draft.changed, names(draft)]).toEqual([false, 'New 1, Crowd 0']);
+	expect([draft.changed, names(draft)]).toEqual([false, 'New 2, Crowd 0']);
 });
 
 test('keeps what was not saved, and does not show the album then', async () => {
@@ -146,4 +142,40 @@ test('keeps what was not saved, and does not show the album then', async () => {
 		'PATCH /sections/made/photos {"add":["c"],"remove":[]}',
 		'PATCH / {"visibility":"publish"}'
 	]);
+});
+
+test('deletes photos at once, and keeps everything else that is not saved', async () => {
+	let album = saved;
+	const draft = new AlbumDraft(
+		() => album,
+		() => {
+			album = { ...saved, photos: 3, unsorted: 1 };
+			return Promise.resolve();
+		}
+	);
+	draft.set('name', 'Two');
+	draft.photos.put([photo('c'), photo('d')], draft.sections.add('New'), true);
+	draft.useAsCover(photo('d'));
+	expect(draft.album.coverUrl).toBe('/d.jpg');
+	expect(await draft.deletePhotos(['d'])).toBe(true);
+	expect(requests).toEqual(['DELETE /photos {"photos":["d"]}']);
+	// The cover that was not saved yet went with its photo.
+	expect(draft.album).toMatchObject({ coverUrl: null, photos: 3 });
+	expect(draft.get('name')).toBe('Two');
+	expect([names(draft), draft.changed]).toEqual(['Stage 2, Crowd 0, New 1', true]);
+
+	draft.reset();
+	expect([draft.album.photos, draft.changed]).toEqual([3, false]);
+});
+
+test('says when photos could not be deleted, and keeps what was changed about them', async () => {
+	const draft = new AlbumDraft(
+		() => saved,
+		() => Promise.resolve()
+	);
+	draft.photos.put([photo('c')], draft.sections.add('New'), true);
+	draft.useAsCover(photo('c'));
+	failing = 'DELETE /photos';
+	expect(await draft.deletePhotos(['c'])).toBe(false);
+	expect([names(draft), draft.album.coverUrl]).toEqual(['Stage 2, Crowd 0, New 1', '/c.jpg']);
 });

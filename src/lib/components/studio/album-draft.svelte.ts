@@ -1,7 +1,7 @@
 import { createApi } from '#lib/api.js';
 import { slugify } from '#lib/slug.js';
 import type { UploadTarget } from '#lib/uploads.svelte.js';
-import { PhotoChanges, type Settle } from './photo-changes.svelte';
+import { most, PhotoChanges, type Settle } from './photo-changes.svelte';
 import { SectionChanges } from './section-changes.svelte';
 import { SlugDraft } from './slug-draft.svelte';
 import { savedPhotos } from './studio-photos.svelte';
@@ -130,15 +130,27 @@ export class AlbumDraft {
 		const { photos, coverUrl } = this.album;
 		const place = Math.floor(Math.random() * photos);
 		const all = await savedPhotos(this.#album().id, {}, ({ length }) => length > place + 1);
-		const fit = all.filter((photo) => this.photos.after(photo) && photo.thumbUrl !== coverUrl);
+		const fit = all.filter(({ thumbUrl }) => thumbUrl !== coverUrl);
 		const found = fit[Math.min(place, fit.length - 1)];
 		if (found) this.useAsCover(found);
 	}
 
-	removePhotos(photos: StudioPhoto[]) {
-		this.photos.remove(photos);
+	/** Deletes photos at once. Other changes stay unsaved. Returns whether all of them are gone. */
+	async deletePhotos(ids: string[]) {
+		const { photos } = createApi(location.origin).v1.albums({ album: this.#album().id });
+		const gone: string[] = [];
+		while (gone.length < ids.length) {
+			const part = ids.slice(gone.length, gone.length + most);
+			const { error } = await photos.delete({ photos: part }).catch(() => ({ error: true }));
+			if (error) break;
+			gone.push(...part);
+		}
+		// Also after a failure, because someone else may have deleted some.
+		await this.#refresh().catch(() => undefined);
+		this.photos.forget(gone);
 		const cover = this.#pictures.cover?.photo;
-		if (photos.some(({ id }) => id === cover)) this.#setPicture('cover');
+		if (cover && gone.includes(cover)) this.#setPicture('cover');
+		return gone.length === ids.length;
 	}
 	/** Its photos stay in the album. */
 	async removeSection(slug: string) {

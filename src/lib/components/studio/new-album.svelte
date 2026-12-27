@@ -1,10 +1,10 @@
 <script lang="ts">
-	import CloudIcon from '@lucide/svelte/icons/cloud';
 	import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import creasy from '#lib/assets/creasy.svg';
+	import nextcloud from '#lib/assets/nextcloud.svg';
 	import { connectProblemText } from '#lib/connect-problems.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -80,7 +80,7 @@
 				{/if}
 				<Field.Label for="storage-nextcloud" class="cursor-not-allowed text-muted-foreground">
 					<Field.Field orientation="horizontal" data-disabled="true">
-						<CloudIcon class="h-6 w-9 shrink-0 opacity-50" />
+						<img src={nextcloud} alt="" class="h-6 w-9 shrink-0 opacity-50 grayscale" />
 						<Field.Content class="min-w-0">
 							<Field.Title>Nextcloud</Field.Title>
 							<Field.Description>{m.storage_soon()}</Field.Description>

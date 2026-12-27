@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HardDriveIcon from '@lucide/svelte/icons/hard-drive';
 	import { createApi } from '#lib/api.js';
 	import StorageSpace from '#lib/components/storage-space.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -27,7 +28,9 @@
 
 <!-- Takes its place before the numbers are here. -->
 <div class="flex min-h-18 flex-col gap-2 text-sm">
-	<span class="font-medium">{m.storage_title()}</span>
+	<span class="flex items-center gap-2 font-medium">
+		<HardDriveIcon class="size-4 shrink-0 text-muted-foreground" />{m.storage_title()}
+	</span>
 	{#if space}
 		<StorageSpace {space} label={m.storage_title()} />
 	{/if}

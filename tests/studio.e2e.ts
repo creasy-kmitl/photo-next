@@ -146,6 +146,17 @@ test('people choose where the photos of an album go, and connect it on the way',
 	expect(original.status()).toBe(200);
 	expect((await original.body()).subarray(0, 2).toString('hex')).toBe('ffd8');
 
+	const disconnect = page.getByRole('button', { name: 'ยกเลิกการเชื่อมต่อ' });
+	await page.goto('/account/storage');
+	await expect(disconnect).toBeDisabled();
+	await expect(main.getByText('มี 1 อัลบั้มเก็บรูปไว้ที่นี่')).toBeVisible();
+	// The page in another tab can be older than the album.
+	const refused = await request.post('/account/storage?/disconnect', {
+		headers: { origin: new URL(page.url()).origin, accept: 'application/json' },
+		form: {}
+	});
+	expect(await refused.json()).toMatchObject({ type: 'failure', status: 409 });
+
 	await request.delete(`/api/internal/albums/${id}`, { data: { name: 'อัลบั้มใหม่' } });
 	await expect
 		.poll(async () => {
@@ -153,7 +164,19 @@ test('people choose where the photos of an album go, and connect it on the way',
 			return main.getByText('รูปจากเว็บนี้').textContent();
 		})
 		.toMatch(/รูปจากเว็บนี้ 0/);
-	await expect(main.getByText('เชื่อมต่อแล้ว')).toBeVisible();
+	const places = main.getByRole('listitem');
+	await expect(places.filter({ hasText: 'Creasy File' })).toContainText('เชื่อมต่อแล้ว');
+	await expect(places.filter({ hasText: 'Nextcloud' })).toContainText('กำลังพัฒนา');
+
+	await disconnect.click();
+	const dialog = page.getByRole('alertdialog');
+	await expect(dialog).toContainText('ไฟล์ใน Creasy File ไม่ถูกลบ');
+	await dialog.getByRole('button', { name: 'ยกเลิกการเชื่อมต่อ' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(disconnect).toHaveCount(0);
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'boss' }).click();
+	await expect(places.filter({ hasText: 'Creasy File' })).toContainText('boss@example.com');
 });
 
 // Its storage was connected in the test before.
@@ -202,6 +225,8 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(uploads.getByRole('heading')).toHaveText('อัปโหลดแล้ว 2 รูป');
 	await expect(uploads).toContainText('ข้ามไฟล์ที่ไม่ใช่รูป 1 ไฟล์');
 	await expect(photos).toHaveCount(2);
+	// It stays open, because one file was no photo.
+	await expect(uploads.getByRole('listitem')).toHaveCount(3);
 
 	await page.getByRole('button', { name: 'จัดการช่วงงาน' }).click();
 	await page.getByRole('textbox', { name: 'ช่วงงานใหม่' }).fill('Concert');
@@ -218,6 +243,8 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await dropFiles(concert, [files[1], await photoFile(page, 3)]);
 	await expect(uploads.getByRole('heading')).toHaveText('อัปโหลดแล้ว 1 รูป');
 	await expect(uploads).toContainText('ข้ามรูปซ้ำ 1 รูป');
+	// Nothing went wrong, so it folds by itself.
+	await expect(uploads.getByRole('listitem')).toHaveCount(0);
 	await expect(concert).toContainText('3');
 	await expect(photos).toHaveCount(3);
 	// New photos are there at once, the section is not.
@@ -300,11 +327,16 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(menu).toBeHidden();
 	await expect(photos.first().getByRole('checkbox')).toBeFocused();
 	await photos.first().click({ button: 'right' });
+	// Asks first, and does nothing when people change their mind.
+	const dialog = page.getByRole('alertdialog');
 	await menu.getByRole('menuitem', { name: 'ลบ' }).click();
-	await expect(photos).toHaveCount(2);
+	await expect(dialog).toHaveAccessibleName('ลบ 1 รูปถาวร');
+	await expect(dialog.locator('img')).toHaveJSProperty('complete', true);
+	await dialog.getByRole('button', { name: 'ยกเลิก' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(photos).toHaveCount(3);
 
 	// Going back to what was saved brings it all back.
-	const dialog = page.getByRole('alertdialog');
 	await undo.click();
 	await dialog.getByRole('button', { name: 'ยกเลิกการเปลี่ยนแปลง' }).click();
 	await expect(photos).toHaveCount(3);
@@ -312,10 +344,19 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(concert).toContainText('3');
 	await expect(save).toBeDisabled();
 
+	// Deleting does not wait for saving, and leaves other changes as they are.
+	await name.fill('Last Night');
 	await photos.first().click();
 	await page.keyboard.press('Delete');
+	await dialog.getByRole('button', { name: 'ลบ', exact: true }).click();
+	await expect(page.getByText('ลบแล้ว 1 รูป')).toBeVisible();
+	await expect(dialog).toBeHidden();
 	await expect(photos).toHaveCount(2);
-	expect(await saved()).toBe('3, Concert 3');
+	await expect(concert).toContainText('2');
+	await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+	await expect(name).toHaveValue('Last Night');
+	await expect(save).toBeEnabled();
+	expect(await saved()).toBe('2, Concert 2');
 
 	// Asks before the changes are lost, but not between sections.
 	await concert.click();
@@ -332,13 +373,11 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await question.dismiss();
 	await expect(photos).toHaveCount(2);
 
-	// Saving on the way out says that photos are deleted for good.
 	await view.click();
 	await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click();
-	const sure = page.getByRole('alertdialog', { name: 'ลบ 1 รูปถาวร' });
-	await sure.getByRole('button', { name: 'บันทึกและลบรูป' }).click();
-	await expect(page).toHaveURL('/album/bench-night');
-	expect(await saved()).toBe('2, Concert 2');
+	// Its address followed the new name.
+	await expect(page).toHaveURL('/album/last-night');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Last Night');
 
 	await page.getByRole('link', { name: 'แก้ไขในสตูดิโอ' }).click();
 	await details.getByRole('button', { name: 'ลบอัลบั้ม' }).click();
@@ -348,10 +387,86 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(typing.getByRole('status')).toHaveText('คัดลอกแล้ว');
 	await typing.getByRole('textbox').focus();
 	await page.keyboard.press('ControlOrMeta+v');
-	await expect(typing.getByRole('textbox')).toHaveValue('Bench Night');
+	await expect(typing.getByRole('textbox')).toHaveValue('Last Night');
 	await typing.getByRole('button', { name: 'ลบอัลบั้ม' }).click();
 	await expect(page).toHaveURL('/studio/albums');
-	await expect(page.getByRole('link', { name: /Bench Night/ })).toBeHidden();
+	await expect(page.getByRole('link', { name: /Last Night/ })).toBeHidden();
+});
+
+test('stays with the photos that people picked when another order loads', async ({ page }) => {
+	await page.goto('/login');
+	await logInWithCreasy(page, 'boss');
+	await expect(page.getByRole('button', { name: 'บอส' })).toBeVisible();
+	const data = { name: 'Race', storage: 'local' };
+	const made = await page.request.post('/api/v1/albums', { data });
+	const { id } = (await made.json()) as { id: string };
+	await page.goto(`/studio/albums/${id}`);
+	const photos = page.locator('[data-photo]');
+	const files = await Promise.all([1, 2, 3].map((mark) => photoFile(page, mark)));
+	await expect(async () => {
+		await dropFiles(page.getByRole('main'), files);
+		await expect(photos).toHaveCount(3, { timeout: 3000 });
+	}).toPass();
+	// The numbers follow a little later, with a request of their own.
+	const sortButton = page.getByRole('button', { name: 'เรียงรูปตาม' });
+	await expect(sortButton).toBeEnabled();
+	const ids = () => photos.evaluateAll((all) => all.map((one) => one.getAttribute('data-photo')));
+	const newestFirst = await ids();
+	const oldestFirst = newestFirst.toReversed();
+
+	/** Asks for another order on a slow connection. Returns the way to let it arrive. */
+	const sort = async (order: string) => {
+		let arrive!: () => void;
+		const wait = new Promise<void>((done) => (arrive = done));
+		await page.route(/__data\.json/, async (route) => {
+			await wait;
+			await route.continue();
+		});
+		await sortButton.click();
+		const asked = page.waitForRequest(/__data\.json/);
+		await page.getByRole('menuitemradio', { name: order }).click();
+		await asked;
+		await expect(page.getByRole('menu')).toHaveCount(0);
+		return async (expected: (string | null)[]) => {
+			arrive();
+			await expect.poll(ids).toEqual(expected);
+			await page.unroute(/__data\.json/);
+		};
+	};
+	const item = (name: string) => page.getByRole('menuitem', { name });
+
+	let arrive = await sort('เก่าสุดก่อน');
+	await photos.first().click({ button: 'right' });
+	await item('ช่วงงานใหม่').click();
+	const naming = page.getByRole('dialog');
+	await naming.getByRole('textbox').fill('Start');
+	await arrive(oldestFirst);
+	await naming.getByRole('button', { name: 'เพิ่ม' }).click();
+	const start = page.getByRole('navigation', { name: 'ช่วงงาน' }).getByRole('link', {
+		name: 'Start'
+	});
+	await start.click();
+	await expect.poll(ids).toEqual([newestFirst[0]]);
+	await page.getByRole('link', { name: 'ทั้งหมด' }).click();
+	await expect.poll(ids).toEqual(oldestFirst);
+
+	// The menu is about a photo that is somewhere else now, so it closes.
+	arrive = await sort('ใหม่สุดก่อน');
+	await photos.first().click({ button: 'right' });
+	await expect(item('ลบ')).toBeVisible();
+	await arrive(newestFirst);
+	await expect(page.getByRole('menu')).toBeHidden();
+
+	arrive = await sort('เก่าสุดก่อน');
+	await photos.first().click({ button: 'right' });
+	await item('ลบ').click();
+	const dialog = page.getByRole('alertdialog');
+	await expect(dialog).toBeVisible();
+	await arrive(oldestFirst);
+	await dialog.getByRole('button', { name: 'ลบ', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect.poll(ids).toEqual(oldestFirst.slice(0, 2));
+	await page.request.delete(`/api/internal/albums/${id}`, { data: { name: 'Race' } });
 });
 
 test('people can change how wide the panels are, and it stays that way', async ({ page }) => {

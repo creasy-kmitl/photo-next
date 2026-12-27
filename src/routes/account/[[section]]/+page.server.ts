@@ -10,7 +10,11 @@ import { readSuspension } from '#lib/server/people.js';
 import { requireUser } from '#lib/server/require-user.js';
 import { readSignIn, signInActions } from '#lib/server/sign-in.js';
 import { connectProblems } from '#lib/server/storage/connect-creasy-file.js';
-import { mayConnectStorage, startStorageConnection } from '#lib/server/storage/connect-page.js';
+import {
+	endStorageConnection,
+	mayConnectStorage,
+	startStorageConnection
+} from '#lib/server/storage/connect-page.js';
 import { ownCreasyFile } from '#lib/server/storage/own.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -64,6 +68,7 @@ export const load: PageServerLoad = async (event) => {
 export const actions: Actions = {
 	...signInActions,
 	connect: (event) => startStorageConnection(event, requireUser(event)),
+	disconnect: (event) => endStorageConnection(event, requireUser(event)),
 	// The account menu on every page sends its form here.
 	logout: async (event) => {
 		const auth = createAuth(event.platform!.env, { event });

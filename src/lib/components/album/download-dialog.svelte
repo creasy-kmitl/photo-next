@@ -2,6 +2,9 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import { SvelteSet } from 'svelte/reactivity';
+	import packing from '#lib/assets/packing.svg';
+	import packingStill from '#lib/assets/packing-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { mostPhotosInZip } from '#lib/download-photos.js';
@@ -34,7 +37,8 @@
 
 <!-- A button for each file, because browsers stop or ask about several downloads after one press. -->
 <Dialog.Root bind:open onOpenChange={(now) => !now && saved.size === files.length && ondone()}>
-	<Dialog.Content class="sm:max-w-sm">
+	<Dialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-sm">
+		<DialogPicture picture={{ moving: packing, still: packingStill }} low />
 		<Dialog.Header>
 			<Dialog.Title>{m.zip_files({ count: files.length })}</Dialog.Title>
 			<Dialog.Description>{m.zip_files_hint({ max: mostPhotosInZip })}</Dialog.Description>

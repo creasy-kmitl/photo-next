@@ -1,5 +1,4 @@
 <script lang="ts">
-	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import { parseDate, type DateValue } from '@internationalized/date';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Calendar } from '#lib/components/ui/calendar/index.js';
@@ -23,7 +22,6 @@
 	<Popover.Trigger {id} {disabled}>
 		{#snippet child({ props })}
 			<Button {...props} variant="outline" class="w-full justify-start bg-transparent font-normal">
-				<CalendarDaysIcon data-icon="inline-start" />
 				<span class={['truncate', !value && 'text-muted-foreground']}>
 					{value ? showDate(value) : m.album_date_pick()}
 				</span>

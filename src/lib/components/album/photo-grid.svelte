@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
 	import type { Favorites } from '#lib/favorites.svelte.js';
@@ -77,6 +77,14 @@
 	let showingShortcuts = $state(false);
 	let menuOpen = $state(false);
 	let menuPlaces = $state.raw<number[]>([]);
+
+	// Other photos are at these places now.
+	let before = untrack(() => photos);
+	$effect.pre(() => {
+		if (photos === before) return;
+		before = photos;
+		menuOpen = false;
+	});
 
 	const picker = new PhotoPicker({
 		list: () => list,

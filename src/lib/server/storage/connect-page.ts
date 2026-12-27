@@ -1,10 +1,11 @@
-import { error, redirect, type RequestEvent } from '@sveltejs/kit';
+import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { can, type Viewer } from '../access';
 import { createAuth, loginProviders } from '../auth';
 import { createDb } from '../db';
 import { withEnv } from '../env';
 import {
 	callbackPath,
+	disconnect,
 	findAttempt,
 	finishConnecting,
 	startConnecting,
@@ -41,6 +42,21 @@ export async function startStorageConnection(event: RequestEvent, viewer: Viewer
 	if (!started) redirect(303, back(from, 'failed'));
 	event.cookies.set(cookie, started.attempt, { path: callbackPath, maxAge: 60 * 10 });
 	redirect(303, started.url, { external: true });
+}
+
+/** Forgets the person's Creasy File, unless albums still need it. */
+export async function endStorageConnection(event: RequestEvent, viewer: Viewer & { id: string }) {
+	if (viewer.suspendedAt) error(403);
+	const { env, ctx } = event.platform!;
+	const done = await withEnv(
+		env,
+		() => disconnect(createDb(env.DB), viewer.id),
+		undefined,
+		(work) => ctx.waitUntil(work)
+	);
+	if (!done) return fail(409, { failed: true });
+	// The section was only there for the old connection.
+	if (!(await mayConnectStorage(event, viewer))) redirect(303, '/account');
 }
 
 /** Takes the answer from Creasy when it is about storage. Does nothing when it is about a login. */

@@ -131,7 +131,7 @@ test('Google login starts with the redirect address to register', async ({ reque
 test('a passkey added on the account page logs in and returns to page A', async ({ page }) => {
 	const devtools = await page.context().newCDPSession(page);
 	await devtools.send('WebAuthn.enable');
-	await devtools.send('WebAuthn.addVirtualAuthenticator', {
+	const { authenticatorId } = await devtools.send('WebAuthn.addVirtualAuthenticator', {
 		options: {
 			protocol: 'ctap2',
 			transport: 'internal',
@@ -145,7 +145,18 @@ test('a passkey added on the account page logs in and returns to page A', async 
 	await logInWithCreasy(page, 'unverified');
 	await expect(page.getByText('ยังไม่มีอีเมลที่ยืนยันแล้ว')).toBeVisible();
 	await page.getByRole('button', { name: 'เพิ่ม passkey' }).click();
-	await expect(page.getByText('เพิ่มเมื่อ')).toBeVisible();
+	const added = page.getByRole('listitem').filter({ hasText: 'เพิ่มเมื่อ' });
+	await expect(added).toHaveCount(1);
+	// Deleting asks first. The next one is for logging in.
+	await added.getByRole('button', { name: 'ลบ' }).click();
+	const ask = page.getByRole('alertdialog', { name: 'ลบ passkey นี้ไหม' });
+	await ask.getByRole('button', { name: 'ลบ' }).click();
+	await expect(ask).toHaveCount(0);
+	await expect(added).toHaveCount(0);
+	// The site cannot delete it from the device, which would offer it again.
+	await devtools.send('WebAuthn.clearCredentials', { authenticatorId });
+	await page.getByRole('button', { name: 'เพิ่ม passkey' }).click();
+	await expect(added).toHaveCount(1);
 	await logOut(page, 'EasyDonate');
 
 	await openLoginFromAlbumA(page);

@@ -3,6 +3,15 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { createApi } from '#lib/api.js';
+	import locking from '#lib/assets/locking.svg';
+	import lockingStill from '#lib/assets/locking-still.svg';
+	import promoting from '#lib/assets/promoting.svg';
+	import promotingStill from '#lib/assets/promoting-still.svg';
+	import refusing from '#lib/assets/refusing.svg';
+	import refusingStill from '#lib/assets/refusing-still.svg';
+	import unlocking from '#lib/assets/unlocking.svg';
+	import unlockingStill from '#lib/assets/unlocking-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -22,6 +31,12 @@
 	let { person, ask, ondone, onclose }: Props = $props();
 	const id = $props.id();
 
+	const pictures = {
+		role: { moving: promoting, still: promotingStill },
+		suspend: { moving: locking, still: lockingStill },
+		lift: { moving: unlocking, still: unlockingStill },
+		refuse: { moving: refusing, still: refusingStill }
+	};
 	const words = $derived.by(() => {
 		const name = person.name || m.person_no_name();
 		switch (ask.kind) {
@@ -100,8 +115,12 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={(open) => !open && onclose()}>
-	<Dialog.Content showCloseButton={false} class="sm:max-w-md">
+	<Dialog.Content
+		showCloseButton={false}
+		class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-md"
+	>
 		<form novalidate onsubmit={confirm} class="contents">
+			<DialogPicture picture={pictures[ask.kind]} />
 			<Dialog.Header>
 				<Dialog.Title class="wrap-anywhere">{words.title}</Dialog.Title>
 				<Dialog.Description>{words.text}</Dialog.Description>

@@ -5,6 +5,11 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash';
 	import XIcon from '@lucide/svelte/icons/x';
+	import sorting from '#lib/assets/sorting.svg';
+	import sortingStill from '#lib/assets/sorting-still.svg';
+	import unsorting from '#lib/assets/unsorting.svg';
+	import unsortingStill from '#lib/assets/unsorting-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -63,7 +68,8 @@
 {/snippet}
 
 <Dialog.Root bind:open onOpenChange={() => (failed = false)}>
-	<Dialog.Content>
+	<Dialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
+		<DialogPicture picture={{ moving: sorting, still: sortingStill }} low />
 		<Dialog.Header>
 			<Dialog.Title>{m.album_sections()}</Dialog.Title>
 			<Dialog.Description>{m.sections_hint()}</Dialog.Description>
@@ -134,7 +140,8 @@
 </Dialog.Root>
 
 <AlertDialog.Root bind:open={() => Boolean(leaving), (open) => !open && (leaving = undefined)}>
-	<AlertDialog.Content>
+	<AlertDialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
+		<DialogPicture picture={{ moving: unsorting, still: unsortingStill }} />
 		<AlertDialog.Header>
 			<AlertDialog.Title>
 				{m.sections_delete_title({ name: leaving?.name ?? '' })}
@@ -143,7 +150,7 @@
 				{m.sections_delete_what({ count: showNumber(leaving?.photos ?? 0) })}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
-		<AlertDialog.Footer>
+		<AlertDialog.Footer class="sm:grid sm:grid-cols-2 sm:gap-3">
 			<AlertDialog.Cancel>
 				<XIcon data-icon="inline-start" />
 				{m.cancel()}

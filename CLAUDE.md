@@ -59,6 +59,7 @@ The site tells its story with cute low-poly characters. The first four are the b
 - Use as many as suit the page, doing something that tells what is happening there. Vary them between pages.
 - You do not have to reuse the pictures we have. Draw new poses, actions and characters when they fit the story.
 - They may move, to make the site feel alive: for example, the web coder typing while a page loads. Keep them still for people who ask their device for less motion.
+- Every dialog has a moving picture at the top, `DialogPicture`, that shows what the dialog is about. Draw a scene for a new dialog, and use `low` when it has a form or a list. The photo viewer, the slideshow and side panels are not dialogs in this sense.
 - Draw them in `scripts/art/` and run `scripts/draw-characters.mjs`. Do not edit the SVG files by hand.
 
 ## Icons in buttons
@@ -71,6 +72,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
 - Each option in the sort, year, photo layout and slideshow settings menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
+- The names of the fields in the album details have a small grey icon before them. So the date field has none inside it.
 - The same action has the same icon everywhere. Look here first, and add new ones:
 
 | Action          | Icon                              |
@@ -123,6 +125,11 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Devices         | `monitor`, `smartphone`           |
 | Back to a list  | `arrow-left`                      |
 | Photo storage   | `hard-drive`                      |
+| Name            | `type`                            |
+| Date of event   | `calendar-days`                   |
+| Category        | `shapes`                          |
+| Description     | `text-align-start`                |
+| Cover, logo     | `image`, `stamp`                  |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

@@ -129,7 +129,17 @@ test('logs out another device', async ({ browser }) => {
 	await expect(devices.getByRole('listitem').first()).toContainText('เครื่องนี้');
 	await expect(fah.getByRole('button', { name: 'เลิกเชื่อม Creasy' })).toBeDisabled();
 
+	const ask = fah.getByRole('alertdialog');
+	await expect(async () => {
+		await devices.getByRole('button', { name: 'ออก' }).click({ timeout: 1000 });
+		await expect(ask).toBeVisible({ timeout: 1000 });
+	}).toPass();
+	await ask.getByRole('button', { name: 'ยกเลิก' }).click();
+	await expect(ask).toHaveCount(0);
+	await expect(devices.getByRole('listitem')).toHaveCount(2);
 	await devices.getByRole('button', { name: 'ออก' }).click();
+	await ask.getByRole('button', { name: 'ออก', exact: true }).click();
+	await expect(ask).toHaveCount(0);
 	await expect(devices.getByRole('listitem')).toHaveCount(1);
 	await other.goto('/account');
 	await expect(other).toHaveURL(/\/login/);
@@ -163,7 +173,11 @@ test('adds, renames and deletes a tag', async () => {
 	const name = dialog.getByRole('textbox', { name: 'ชื่อ', exact: true });
 	const save = dialog.getByRole('button', { name: 'บันทึก' });
 
-	await tags.getByRole('button', { name: 'เพิ่ม' }).click();
+	// The page may still be starting, and then it does not notice the press.
+	await expect(async () => {
+		await tags.getByRole('button', { name: 'เพิ่ม' }).click({ timeout: 1000 });
+		await expect(save).toBeVisible({ timeout: 1000 });
+	}).toPass();
 	await save.click();
 	await expect(dialog.getByText('ใส่ชื่อก่อน')).toBeVisible();
 	await name.fill('กลางคืน');

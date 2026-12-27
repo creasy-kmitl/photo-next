@@ -1,8 +1,8 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, notExists } from 'drizzle-orm';
 import type { createDb } from '../db';
 import { account, album, photo, storageConnection } from '../db/schema';
-import { getEnv } from '../env';
-import { decrypt, encrypt, endpoints, requestTokens, toCredentials } from './creasy-tokens';
+import { afterwards, getEnv } from '../env';
+import { decrypt, encrypt, endpoints, requestTokens, revoke, toCredentials } from './creasy-tokens';
 import { StorageError } from './provider';
 
 type Db = ReturnType<typeof createDb>;
@@ -134,6 +134,30 @@ async function save(
 	// The photos that are in the old account can only be reached through it.
 	if (old.accountId !== found.accountId && (await isUsed(db, old.id))) return 'other-account';
 	await db.update(storageConnection).set(values).where(eq(storageConnection.id, old.id));
+}
+
+/**
+ * Forgets this person's Creasy File and gives up the access to it. What is in it stays there.
+ * Returns false when photos or albums still need it.
+ */
+export async function disconnect(db: Db, userId: string) {
+	const mine = and(eq(storageConnection.userId, userId), eq(storageConnection.provider, provider));
+	const { id } = storageConnection;
+	// In one step, so that nobody can make an album in it between looking and deleting.
+	const [gone] = await db
+		.delete(storageConnection)
+		.where(
+			and(
+				mine,
+				notExists(db.select({ id: album.id }).from(album).where(eq(album.storageConnectionId, id))),
+				notExists(db.select({ id: photo.id }).from(photo).where(eq(photo.storageConnectionId, id)))
+			)
+		)
+		.returning({ credentials: storageConnection.credentials });
+	if (!gone) return !(await db.select({ id }).from(storageConnection).where(mine)).length;
+	const { credentials } = gone;
+	if (credentials) afterwards(() => revoke(credentials));
+	return true;
 }
 
 async function isUsed(db: Db, id: string) {

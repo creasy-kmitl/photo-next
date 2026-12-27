@@ -3,6 +3,11 @@
 	import TrashIcon from '@lucide/svelte/icons/trash';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { createApi } from '#lib/api.js';
+	import falling from '#lib/assets/label-falling.svg';
+	import fallingStill from '#lib/assets/label-falling-still.svg';
+	import labels from '#lib/assets/labels.svg';
+	import labelsStill from '#lib/assets/labels-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { showNumber } from '#lib/components/studio/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -76,8 +81,17 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={(open) => !open && onclose()}>
-	<Dialog.Content showCloseButton={false} class="sm:max-w-sm">
+	<Dialog.Content
+		showCloseButton={false}
+		class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-sm"
+	>
 		<form novalidate onsubmit={save} class="contents">
+			<DialogPicture
+				picture={removing
+					? { moving: falling, still: fallingStill }
+					: { moving: labels, still: labelsStill }}
+				low
+			/>
 			<Dialog.Header>
 				<Dialog.Title class="wrap-anywhere">
 					{removing && label
