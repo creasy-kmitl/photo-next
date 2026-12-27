@@ -14,6 +14,20 @@ const oldestFirst = (page: Page) =>
 		.context()
 		.addCookies([{ name: 'photo_sort', value: 'oldest', url: test.info().project.use.baseURL! }]);
 
+/**
+ * Waits until the page listens to the keyboard. The photos are there before its script is, and a key
+ * that is pressed in between does nothing.
+ */
+async function listening(page: Page) {
+	const choosing = page.getByRole('button', { name: 'กำลังเลือก' });
+	await expect(async () => {
+		await page.keyboard.press('Control+a');
+		await expect(choosing).toBeVisible({ timeout: 500 });
+	}).toPass();
+	await page.keyboard.press('Escape');
+	await expect(choosing).toBeHidden();
+}
+
 test('opens from the home page, with its details and photos', async ({ page }) => {
 	await page.goto('/');
 	await page.getByRole('link', { name: 'กีฬาสีสัมพันธ์ 2569' }).click();
@@ -229,7 +243,7 @@ for (const width of [360, 1280])
 	test(`more photos than a ZIP can have become several files at ${width} px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 740 });
 		await page.goto(`${album}?section=football`);
-		await expect(tiles(page).first()).toBeVisible();
+		await listening(page);
 		await page.keyboard.press('Control+a');
 		const button = page.getByRole('button', { name: 'ดาวน์โหลด 199' });
 		const { x, width: size } = (await button.boundingBox())!;
@@ -257,7 +271,7 @@ for (const width of [360, 1280])
 
 test('photos that cannot be loaded are not left out of a download in silence', async ({ page }) => {
 	await page.goto(`${album}?section=football`);
-	await expect(tiles(page).first()).toBeVisible();
+	await listening(page);
 	await page.keyboard.press('Control+a');
 	await page.route('**/api/v1/albums/*/photos?**', (route) => route.abort());
 	await page.getByRole('button', { name: 'ดาวน์โหลด 199 รูป' }).click();
@@ -285,7 +299,7 @@ const focused = (page: Page) =>
 
 test('Ctrl+A chooses every photo of the section, and none of the texts', async ({ page }) => {
 	await page.goto(album);
-	await expect(tiles(page).first()).toBeVisible();
+	await listening(page);
 	await page.keyboard.press('Control+a');
 	await choosing(page, '1,204');
 	expect(await marked(page)).toBe('');
@@ -367,7 +381,7 @@ for (const layout of ['grid', 'masonry'])
 			await context.addCookies([{ name: 'photo_layout', value: layout, url: baseURL! }]);
 			await page.setViewportSize({ width, height: 740 });
 			await page.goto(album);
-			await expect(tiles(page).first()).toBeVisible();
+			await listening(page);
 			// Up and down scroll the page as always, until a photo has the focus.
 			await page.keyboard.press('ArrowDown');
 			expect(await focused(page)).toBeNaN();
@@ -416,7 +430,7 @@ for (const layout of ['grid', 'masonry'])
 
 test('the keyboard alone chooses, opens and stops', async ({ page }) => {
 	await page.goto(album);
-	await expect(tiles(page).first()).toBeVisible();
+	await listening(page);
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('Space');
 	expect(await chosen(page)).toEqual([1]);
