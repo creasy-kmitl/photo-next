@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>CreasyPhoto</title>
+<defs>
+<linearGradient id="rainbow" gradientUnits="userSpaceOnUse" x1="186" y1="206" x2="128" y2="22">
+<stop stop-color="#FF6467" />
+<stop offset=".25" stop-color="#FDC700" />
+<stop offset=".5" stop-color="#05DF72" />
+<stop offset=".77" stop-color="#00D5BE" />
+<stop offset="1" stop-color="#51A2FF" />
+</linearGradient>
+</defs>
+<g fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="url(#rainbow)" d="M183 190L215.61 68.29A16 16 0 0 0 204.3 48.7L121.23 26.44A16 16 0 0 0 101.63 37.75L98.53 49.34" />
+<path stroke="#18181b" d="M46 84H134A16 16 0 0 1 150 100V216A16 16 0 0 1 134 232H46A16 16 0 0 1 30 216V100A16 16 0 0 1 46 84Z" />
+<path stroke="#18181b" d="M34 212L78 156L104 188L118 172L146 204" />
+</g>
+</svg>
