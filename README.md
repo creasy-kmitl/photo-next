@@ -83,26 +83,34 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 
 ## เทสต์และ deploy อัตโนมัติ
 
-`.github/workflows/ci.yml` ทำงานสองช่วง
+`.github/workflows/ci.yml` ทำงานสามช่วง
 
 - **Pull request**: ตรวจ type, lint, unit test และ e2e ยังไม่ขึ้นเว็บไหน
 - **เข้า `main`**: เทสต์ชุดเดิมอีกรอบ ถ้าผ่านจึง deploy ขึ้น staging ในบัญชี Cloudflare ชื่อ Creasy แล้วเช็กว่าเว็บ ฐานข้อมูล และที่เก็บไฟล์ตอบ
+- **กดเอง**: ที่ GitHub เลือก Actions > CI > Run workflow บน `main` จะเทสต์และขึ้น staging อีกรอบ ถ้าผ่านจึงขึ้นเว็บจริง
 
-เว็บจริงยังไม่มี เมื่อถึงเวลาให้เพิ่ม stage และโดเมนใน `hosts` ของ `alchemy.run.ts` กับ job ใหม่ใน workflow และให้ข้อมูลไม่ถูกลบตาม stack ด้วย `RemovalPolicy.retain()`
+| stage        | ที่อยู่                                |
+| ------------ | ---------------------------------- |
+| `staging`    | https://next.stg-photo.creasy.club |
+| `production` | https://next.photo.creasy.club     |
 
-ค่าลับอยู่ใน GitHub ที่ Settings > Environments > `staging`
+ที่อยู่อยู่ใน `sites` ของ `alchemy.run.ts` แต่ละ stage มีฐานข้อมูล ที่เก็บไฟล์ และ `BETTER_AUTH_SECRET` ของตัวเอง ของเว็บจริงตั้ง `RemovalPolicy.protect()` ไว้ ถ้า deploy ไหนจะลบหรือสร้างใหม่ จะหยุดก่อนแตะอะไร
 
-| ชื่อ                                         | ใช้ทำอะไร                                                     |
-| ------------------------------------------ | ------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`                     | ต้องมี ไม่อย่างนั้น deploy ไม่ได้ สิทธิ์อยู่ด้านล่าง                        |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ปุ่ม login ด้วย Google                                          |
-| `CREASY_CLIENT_ID`, `CREASY_CLIENT_SECRET` | ปุ่ม login ด้วย Creasy และที่เก็บรูป ถ้าไม่มีจะสร้างอัลบั้มบน staging ไม่ได้ |
-| `SUPER_ADMIN_EMAIL`                        | อีเมลของ super admin คนแรก                                    |
+passkey ของเว็บจริงผูกกับ `photo.creasy.club` ตั้งแต่แรก เมื่อย้ายเว็บไปที่นั่นจึงใช้ต่อได้ ห้ามเปลี่ยน `passkeyDomain` ไม่อย่างนั้น passkey ที่มีอยู่จะใช้ไม่ได้ทั้งหมด
+
+ค่าลับอยู่ใน GitHub ที่ Settings > Environments > `staging` และ `production` ชื่อเหมือนกันทั้งสองที่
+
+| ชื่อ                                         | ใช้ทำอะไร                                          |
+| ------------------------------------------ | ------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`                     | ต้องมี ไม่อย่างนั้น deploy ไม่ได้ สิทธิ์อยู่ด้านล่าง             |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ปุ่ม login ด้วย Google                               |
+| `CREASY_CLIENT_ID`, `CREASY_CLIENT_SECRET` | ปุ่ม login ด้วย Creasy และที่เก็บรูป ถ้าไม่มีจะสร้างอัลบั้มไม่ได้ |
+| `SUPER_ADMIN_EMAIL`                        | อีเมลของ super admin คนแรก                         |
 
 - สิทธิ์ของ token ระดับบัญชี Creasy: Workers Scripts, Workers R2 Storage, D1 และ Secrets Store เป็น Edit กับ Account Settings เป็น Read ระดับโซน `creasy.club`: Workers Routes เป็น Edit และ Zone เป็น Read
-- Redirect URI ของ staging ที่ต้องเพิ่มใน client คือ `https://next.stg-photo.creasy.club/api/auth/callback/google` และ `.../callback/creasy`
+- Redirect URI ที่ต้องเพิ่มใน client คือ `<ที่อยู่>/api/auth/callback/google` และ `<ที่อยู่>/api/auth/callback/creasy` ของทั้งสอง stage
 - เปลี่ยนค่าลับแล้วต้องกด Re-run ที่ deploy ล่าสุด ค่าใหม่จึงจะขึ้นเว็บ
-- `BETTER_AUTH_SECRET` ของ staging สร้างเองตอน deploy ครั้งแรก
+- `BETTER_AUTH_SECRET` สร้างเองตอน deploy ครั้งแรก
 - Alchemy จำว่า deploy อะไรไว้แล้วใน Worker `photo-next-state` ห้ามลบ และแยกจาก `alchemy-state-store` ที่โปรเจกต์อื่นในบัญชีใช้
 
 ## ตรวจความปลอดภัย

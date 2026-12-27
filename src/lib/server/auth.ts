@@ -72,7 +72,7 @@ export function createAuth(env: Env, { creasy = false, event }: Options = {}) {
 			ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] }
 		},
 		plugins: [
-			passkey({ rpName: 'CreasyPhoto' }),
+			passkey({ rpName: 'CreasyPhoto', rpID: env.PASSKEY_DOMAIN || undefined }),
 			genericOAuth({
 				config:
 					creasy && enabled.creasy
