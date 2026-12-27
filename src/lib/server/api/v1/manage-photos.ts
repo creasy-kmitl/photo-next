@@ -83,7 +83,8 @@ export const managePhotos = new Elysia()
 					'A value has the wrong form, or `no-such-section`, or `photo-damaged` when the file does not match its size or `checksum`'
 				),
 				500: problem('The database cannot be reached'),
-				502: problem('The storage did not take the file. Trying again may work.')
+				502: problem('The storage did not take the file. Trying again may work.'),
+				507: problem("`storage-full`: the file does not fit in the storage of the album's creator")
 			}
 		},
 		async ({ params, query, request, status }) => {

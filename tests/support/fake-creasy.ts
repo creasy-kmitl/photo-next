@@ -1,8 +1,8 @@
-// A stand-in for creasy.club login: OpenID Connect with PKCE and signed ID tokens.
+// A stand-in for creasy.club: login with OpenID Connect, PKCE and signed ID tokens, and Creasy File.
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { text } from 'node:stream/consumers';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { buffer, text } from 'node:stream/consumers';
+import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 
 export type Profile = { sub: string; email: string; email_verified: boolean; name: string };
 
@@ -30,7 +30,8 @@ export function approve(authorizationUrl: URL, issuer: string, profile: Profile)
 		profile,
 		nonce: query.get('nonce'),
 		challenge: query.get('code_challenge'),
-		redirectUri: back.href
+		redirectUri: back.href,
+		scope: query.get('scope') ?? ''
 	};
 	back.searchParams.set('code', JSON.stringify(grant));
 	back.searchParams.set('state', query.get('state')!);
@@ -50,6 +51,41 @@ export async function startFakeCreasy(port = 0) {
 	const jwk = { ...(await exportJWK(publicKey)), kid: 'test', alg: 'EdDSA' };
 	let issuer = '';
 
+	/** Tests change these. */
+	const files = {
+		/** By person, app folder and name. */
+		stored: new Map<string, { type: string; bytes: Uint8Array }>(),
+		limit: 5 * 1024 ** 3,
+		/** Creasy File says that an upload went well, but does not list it. */
+		unlisted: false,
+		/** How long a token works, in seconds. */
+		tokenLife: 900,
+		renewals: 0
+	};
+	/** What can be renewed, by token. Using one twice cuts the connection, like the real one does. */
+	const renewable = new Map<string, { profile: Profile; scope: string; used: boolean }>();
+
+	const tokensFor = async (profile: Profile, scope: string, resource: string | null) => {
+		if (!resource) return { access_token: 'fake', expires_in: 300 };
+		const access_token = await new SignJWT({ scope, azp: client.id })
+			.setProtectedHeader({ alg: 'EdDSA', kid: 'test' })
+			.setSubject(profile.sub)
+			.setIssuer(issuer)
+			.setAudience([resource, `${issuer}/userinfo`])
+			.setJti(crypto.randomUUID())
+			.setIssuedAt()
+			.setExpirationTime(`${files.tokenLife}s`)
+			.sign(privateKey);
+		const refresh_token = crypto.randomUUID();
+		if (scope.includes('offline_access'))
+			renewable.set(refresh_token, { profile, scope, used: false });
+		return {
+			access_token,
+			expires_in: files.tokenLife,
+			...(scope.includes('offline_access') && { refresh_token })
+		};
+	};
+
 	const server = createServer((request, response) => {
 		const url = new URL(request.url!, issuer);
 		const json = (body: unknown, status = 200) =>
@@ -61,11 +97,24 @@ export async function startFakeCreasy(port = 0) {
 			const authenticated =
 				request.headers.authorization === `Basic ${basic}` ||
 				(form.get('client_id') === client.id && form.get('client_secret') === client.secret);
+			if (form.get('grant_type') === 'refresh_token') {
+				const found = renewable.get(form.get('refresh_token') ?? '');
+				if (!authenticated || !found || found.used) {
+					for (const [token, { profile }] of renewable)
+						if (profile.sub === found?.profile.sub) renewable.delete(token);
+					return json({ error: 'invalid_grant' }, 400);
+				}
+				found.used = true;
+				files.renewals++;
+				const tokens = await tokensFor(found.profile, found.scope, form.get('resource'));
+				return json({ ...tokens, token_type: 'Bearer', scope: found.scope });
+			}
 			const grant = JSON.parse(form.get('code')!) as {
 				profile: Profile;
 				nonce: string | null;
 				challenge: string;
 				redirectUri: string;
+				scope: string;
 			};
 			const challenge = createHash('sha256')
 				.update(form.get('code_verifier') ?? '')
@@ -87,14 +136,55 @@ export async function startFakeCreasy(port = 0) {
 				.setExpirationTime('5m')
 				.sign(privateKey);
 			json({
-				access_token: 'fake',
+				...(await tokensFor(grant.profile, grant.scope, form.get('resource'))),
 				token_type: 'Bearer',
-				expires_in: 300,
-				scope: 'openid profile email',
+				scope: grant.scope,
 				id_token: idToken
 			});
 		};
 
+		const creasyFile = async () => {
+			const body = request.method === 'PUT' ? await buffer(request) : undefined;
+			const [, token] = (request.headers.authorization ?? '').split(' ');
+			const { payload } = await jwtVerify(token ?? '', publicKey, {
+				issuer,
+				audience: issuer
+			}).catch(() => ({ payload: undefined }));
+			const refuse = (status: number, code: string, message = code) =>
+				json({ error: { code, message } }, status);
+			if (!payload) return refuse(401, 'Unauthorized');
+			const own = `${payload.sub}/`;
+			const mine = [...files.stored].filter(([key]) => key.startsWith(own)).reverse();
+			const used = mine.reduce((sum, [, { bytes }]) => sum + bytes.length, 0);
+			if (url.pathname === '/api/apps/usage') return json({ used, limit: files.limit });
+			if (url.pathname === '/api/apps/files')
+				return json({
+					items: files.unlisted ? [] : mine.map(([key]) => ({ name: key.split('/').at(-1) })),
+					nextCursor: null
+				});
+			if (request.method === 'POST') {
+				const { op, key } = JSON.parse(await text(request)) as { op: string; key: string };
+				if (op !== 'delete') return refuse(422, 'Validation');
+				files.stored.delete(own + key);
+				return json({ ok: true });
+			}
+			const key = url.searchParams.get('key')!;
+			if (body) {
+				if (used + body.length > files.limit)
+					return refuse(
+						409,
+						'Conflict',
+						'Your storage has hit its limit. Please contact us if you need more storage.'
+					);
+				files.stored.set(own + key, { type: request.headers['content-type']!, bytes: body });
+				return json({ ok: true, file: { key, size: body.length } });
+			}
+			const found = files.stored.get(own + key);
+			if (!found) return refuse(404, 'NotFound');
+			return response.writeHead(200, { 'content-type': found.type }).end(found.bytes);
+		};
+
+		if (url.pathname.startsWith('/api/')) return void creasyFile().catch(() => response.destroy());
 		switch (url.pathname) {
 			case '/.well-known/openid-configuration':
 				return json({
@@ -128,5 +218,5 @@ export async function startFakeCreasy(port = 0) {
 	const address = server.address();
 	if (!address || typeof address === 'string') throw new Error('No port.');
 	issuer = `http://localhost:${address.port}`;
-	return { issuer, close: () => server.close() };
+	return { issuer, files, close: () => server.close() };
 }

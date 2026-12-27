@@ -32,6 +32,7 @@ export const Website = Cloudflare.Website.SvelteKit('Website', {
 		CREASY_CLIENT_ID: optional('CREASY_CLIENT_ID'),
 		CREASY_CLIENT_SECRET: optionalSecret('CREASY_CLIENT_SECRET'),
 		CREASY_DISCOVERY_URL: 'https://api.creasy.club/api/auth/.well-known/openid-configuration',
+		CREASY_FILE_URL: 'https://file-api.creasy.club',
 		SUPER_ADMIN_EMAIL: optional('SUPER_ADMIN_EMAIL')
 	},
 	// Login works only on the port that Google knows, so never move to the next free one.

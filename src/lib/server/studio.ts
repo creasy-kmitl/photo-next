@@ -35,7 +35,7 @@ const inAnySection = (db: Db) =>
 		);
 
 /** Everything about an album that can be changed. Undefined when it does not exist. */
-export async function getStudioAlbum(db: Db, slugOrId: string) {
+export async function getStudioAlbum(db: Db, slugOrId: string, viewerId: string) {
 	const id = await findAlbumId(db, slugOrId, true);
 	if (!id) return;
 	const photosWhere = (condition?: ReturnType<typeof exists>) =>
@@ -58,7 +58,8 @@ export async function getStudioAlbum(db: Db, slugOrId: string) {
 				visibility: album.visibility,
 				coverUrl: cover.url,
 				logoUrl: logo.url,
-				storage: storageConnection.status
+				storage: storageConnection.status,
+				storageOwner: storageConnection.userId
 			})
 			.from(album)
 			.innerJoin(storageConnection, eq(storageConnection.id, album.storageConnectionId))
@@ -88,7 +89,10 @@ export async function getStudioAlbum(db: Db, slugOrId: string) {
 			.groupBy(section.id)
 			.orderBy(asc(section.position), asc(section.name))
 	]);
-	return found && { ...found, photos, unsorted, tags: tags.map(({ name }) => name), sections };
+	if (!found) return;
+	const { storageOwner, ...rest } = found;
+	const ownStorage = storageOwner === viewerId;
+	return { ...rest, ownStorage, photos, unsorted, tags: tags.map(({ name }) => name), sections };
 }
 
 type PhotoFilter = {

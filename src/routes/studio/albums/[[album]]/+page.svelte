@@ -5,6 +5,7 @@
 	import LogInIcon from '@lucide/svelte/icons/log-in';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { createApi } from '#lib/api.js';
 	import building from '#lib/assets/building.svg';
@@ -94,12 +95,13 @@
 		document.cookie = writePanels(panels);
 	}
 
-	let message = $state.raw<{ text: string; failed: boolean }>();
+	/** `connect`: it leads to where people connect their storage. */
+	let message = $state.raw<{ text: string; failed: boolean; connect?: boolean }>();
 	let messageTimer: ReturnType<typeof setTimeout> | undefined;
-	function say(text: string, failed = false) {
+	function say(text: string, failed = false, connect = false) {
 		clearTimeout(messageTimer);
-		message = { text, failed };
-		messageTimer = setTimeout(() => (message = undefined), failed ? 5000 : 2500);
+		message = { text, failed, connect };
+		messageTimer = setTimeout(() => (message = undefined), connect ? 10_000 : failed ? 5000 : 2500);
 	}
 
 	const refresh = () => Promise.all([invalidate('studio:album'), invalidate('studio:albums')]);
@@ -135,7 +137,8 @@
 			details?.typeName();
 		} else {
 			const code = (error as { value?: { code?: string } } | null)?.value?.code;
-			say(code === 'storage-needed' ? m.studio_storage_needed() : m.studio_create_failed(), true);
+			if (code === 'storage-needed') say(m.studio_storage_needed(), true, true);
+			else say(m.studio_create_failed(), true);
 		}
 		creating = false;
 	}
@@ -411,6 +414,14 @@
 			]}
 		>
 			{message.text}
+			{#if message.connect}
+				<a
+					href={resolve('/account/[[section]]', { section: 'storage' })}
+					class="pointer-events-auto font-medium underline underline-offset-4"
+				>
+					{m.storage_open()}
+				</a>
+			{/if}
 		</p>
 	{/if}
 </div>

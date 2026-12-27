@@ -320,3 +320,47 @@ test('people can change how wide the panels are, and it stays that way', async (
 	expect(await widths()).toEqual([48, 82]);
 	await page.request.delete(`/api/internal/albums/${id}`, { data: { name: 'Panels' } });
 });
+
+// Last, because from here on the new albums of this person go to their Creasy File.
+test('people connect their Creasy File, and their photos go there', async ({ page }) => {
+	await page.goto('/login');
+	await logInWithCreasy(page, 'boss');
+	await page.getByRole('button', { name: 'บอส' }).click();
+	await page.getByRole('menuitem', { name: 'บัญชีของฉัน' }).click();
+	await page.getByRole('link', { name: 'ที่เก็บรูป' }).click();
+	const main = page.getByRole('main');
+
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'cancel' }).click();
+	await expect(page.getByRole('alert')).toContainText('ยังไม่ได้เชื่อมต่อ');
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'mali' }).click();
+	await expect(page.getByRole('alert')).toContainText('คนละบัญชี');
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'boss' }).click();
+	await expect(page).toHaveURL('/account/storage');
+	await expect(main.getByText('เชื่อมต่อแล้ว')).toBeVisible();
+	await expect(main.getByText('boss@example.com')).toBeVisible();
+	await expect(main.getByText('เหลือ 5 GB จาก 5 GB')).toBeVisible();
+
+	const { request } = page;
+	const made = await request.post('/api/v1/albums', { data: { name: 'Real Storage' } });
+	const { id } = (await made.json()) as { id: string };
+	await page.goto(`/studio/albums/${id}`);
+	await dropFiles(page.getByRole('main'), [await photoFile(page, 1), await photoFile(page, 2)]);
+	await expect(page.getByText('อัปโหลดแล้ว 2 รูป')).toBeVisible();
+
+	const listed = await request.get(`/api/internal/albums/${id}/photos`);
+	const { photos } = (await listed.json()) as { photos: { id: string }[] };
+	const original = await request.get(`/api/v1/photos/${photos[0].id}/download`);
+	expect(original.status()).toBe(200);
+	expect((await original.body()).subarray(0, 2).toString('hex')).toBe('ffd8');
+
+	await request.delete(`/api/internal/albums/${id}`, { data: { name: 'Real Storage' } });
+	await expect
+		.poll(async () => {
+			await page.goto('/account/storage');
+			return main.getByText('รูปจากเว็บนี้').textContent();
+		})
+		.toMatch(/รูปจากเว็บนี้ 0/);
+});

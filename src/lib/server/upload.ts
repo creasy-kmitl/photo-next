@@ -4,7 +4,8 @@ import { HTTPError } from 'elysia';
 import { findAlbumId } from './album';
 import type { createDb } from './db';
 import { album, albumPhoto, photo, photoSection, section, storageConnection } from './db/schema';
-import { openStorage } from './storage';
+import { openStorage, storageUsage, StorageDisconnected, StorageFull } from './storage';
+import { storageColumns } from './storage/columns';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -34,6 +35,7 @@ export class NoSize extends HTTPError.id('content-length-needed', 411) {}
 export class NoSection extends HTTPError.id('no-such-section', 422) {}
 export class Disconnected extends HTTPError.id('storage-disconnected', 409) {}
 export class Damaged extends HTTPError.id('photo-damaged', 422) {}
+export class Full extends HTTPError.id('storage-full', 507) {}
 export class NotStored extends HTTPError.id('storage-failed', 502) {}
 
 type NewPhoto = {
@@ -96,15 +98,10 @@ export async function uploadPhoto(
 
 	const albumId = await findAlbumId(db, slugOrId, true);
 	if (!albumId) return;
-	const [{ connectionId, status, storage }] = await db
+	const [{ status, storage }] = await db
 		.select({
-			connectionId: storageConnection.id,
 			status: storageConnection.status,
-			storage: {
-				provider: storageConnection.provider,
-				accountId: storageConnection.accountId,
-				credentials: storageConnection.credentials
-			}
+			storage: storageColumns
 		})
 		.from(album)
 		.innerJoin(storageConnection, eq(storageConnection.id, album.storageConnectionId))
@@ -158,7 +155,7 @@ export async function uploadPhoto(
 	const [, added] = await db.batch([
 		db.insert(photo).values({
 			id,
-			storageConnectionId: connectionId,
+			storageConnectionId: storage.id,
 			uploadedBy: userId,
 			fileName: file.name,
 			mimeType: file.type,
@@ -211,6 +208,8 @@ export async function uploadPhoto(
 	} catch (error) {
 		await drop();
 		if (result.damaged) throw new Damaged();
+		if (error instanceof StorageFull) throw new Full();
+		if (error instanceof StorageDisconnected) throw new Disconnected();
 		console.error(`Photo ${id} was not stored`, error);
 		throw new NotStored();
 	}
@@ -221,13 +220,8 @@ export async function uploadPhoto(
 export async function albumStorage(db: Db, slugOrId: string) {
 	const albumId = await findAlbumId(db, slugOrId, true);
 	if (!albumId) return;
-	const [{ connectionId, ...storage }] = await db
-		.select({
-			connectionId: storageConnection.id,
-			provider: storageConnection.provider,
-			accountId: storageConnection.accountId,
-			credentials: storageConnection.credentials
-		})
+	const [storage] = await db
+		.select(storageColumns)
 		.from(album)
 		.innerJoin(storageConnection, eq(storageConnection.id, album.storageConnectionId))
 		.where(eq(album.id, albumId));
@@ -235,8 +229,8 @@ export async function albumStorage(db: Db, slugOrId: string) {
 		db
 			.select({ photos: sql<number>`coalesce(sum(${photo.size}), 0)` })
 			.from(photo)
-			.where(eq(photo.storageConnectionId, connectionId)),
-		openStorage(storage).usage()
+			.where(eq(photo.storageConnectionId, storage.id)),
+		storageUsage(storage)
 	]);
 	return { photos, used: usage?.used ?? null, total: usage?.total ?? null, uploadsAtOnce };
 }
