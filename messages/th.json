@@ -1,6 +1,7 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"albums_title": "อัลบั้ม",
+	"loading": "กำลังโหลด",
 	"search": "ค้นหา",
 	"albums_search": "ค้นหาอัลบั้ม",
 	"albums_search_clear": "ล้างคำค้นหา",
