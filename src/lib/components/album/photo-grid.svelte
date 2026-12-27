@@ -1,12 +1,13 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
-	import { tick } from 'svelte';
 	import type { AlbumPhoto, AlbumPhotos } from '#lib/album-photos.svelte.js';
 	import type { Favorites } from '#lib/favorites.svelte.js';
+	import PhotoMenu from '#lib/components/photo-menu.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { isArrowKey, neighbour, type ArrowKey } from '#lib/neighbour.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { masonry, type PhotoLayout } from '#lib/photo-layout.js';
+	import { nearEnd, PhotoPicker } from '#lib/photo-picker.js';
 	import type { PhotoSelection } from '#lib/photo-selection.js';
 	import PhotoTile from './photo-tile.svelte';
 	import ShortcutsDialog from './shortcuts-dialog.svelte';
@@ -25,6 +26,8 @@
 		/** Shows the heart on every photo. */
 		showHearts: boolean;
 		onfavorite: (photo: AlbumPhoto) => void;
+		/** What a right click offers for the photos at these places, while people are choosing. */
+		menu: Snippet<[number[]]>;
 	};
 	let {
 		photos,
@@ -36,7 +39,8 @@
 		onstop,
 		favorites,
 		showHearts,
-		onfavorite
+		onfavorite,
+		menu
 	}: Props = $props();
 
 	/** Very long panoramas and screenshots would be too thin or too high in a column. */
@@ -70,156 +74,68 @@
 			.join(', ')})`;
 
 	let list: HTMLElement;
-	const tiles = () => [...list.querySelectorAll<HTMLElement>('[data-photo]')];
-	/** The place of the photo that this element belongs to. */
-	export function placeOf(element: Element | null) {
-		const tile = element?.closest<HTMLElement>('[data-photo]');
-		return tile && list.contains(tile) ? tiles().indexOf(tile) : undefined;
-	}
-	export function focus(place: number) {
-		const tile = tiles()[place];
-		// While people choose, the photo is a label and its checkbox has the focus.
-		(tile?.querySelector<HTMLElement>('[role=checkbox]') ?? tile)?.focus({ preventScroll: true });
-		return tile;
-	}
-
-	/** The photo that was used last. A range starts here, and so do the arrow keys. */
-	let last: number | undefined;
-
-	function toggle(place: number) {
-		(selection ?? onstart()).toggle(place);
-		last = place;
-	}
-	function press(place: number, event: MouseEvent) {
-		const one = event.metaKey || event.ctrlKey;
-		// The browser has its own use for this one.
-		if (event.altKey && !selection) return;
-		event.preventDefault();
-		event.stopPropagation();
-		if (!selection && !one && !event.shiftKey) onopen(place);
-		else {
-			const chosen = selection ?? onstart();
-			if (event.shiftKey) chosen.extendTo(place, last);
-			else chosen.toggle(place);
-			// The arrow keys go on from here. Safari does not do this by itself.
-			void tick().then(() => focus(place));
-		}
-		last = place;
-	}
-
-	const boxes = () => tiles().map((tile) => tile.getBoundingClientRect());
-
-	async function move(from: number | undefined, key: ArrowKey, extend: boolean) {
-		let next: number | undefined;
-		if (from === undefined) {
-			// From the last photo if it is in view, or else the first one that is, below the bar.
-			const inView = boxes().map(({ top, bottom }) => top >= 116 && bottom <= innerHeight);
-			next = last !== undefined && inView[last] ? last : Math.max(0, inView.indexOf(true));
-		} else {
-			next = neighbour(boxes(), from, key);
-			if (next === undefined && key === 'ArrowDown' && photos.shown.length < photos.total) {
-				await photos.more();
-				await tick();
-				if (placeOf(document.activeElement) !== from) return;
-				next = neighbour(boxes(), from, key);
-			}
-		}
-		if (next === undefined) return;
-		if (extend) (selection ?? onstart()).extendTo(next, from);
-		else selection?.startAt(next);
-		last = next;
-		await tick();
-		focus(next)?.scrollIntoView({ block: 'nearest' });
-	}
-
 	let showingShortcuts = $state(false);
+	let menuOpen = $state(false);
+	let menuPlaces = $state.raw<number[]>([]);
 
-	/** Whether this is the key with that letter or sign. With Thai letters on, only its place on the keyboard tells. */
-	const isKey = (event: KeyboardEvent, key: string, code: string) =>
-		/^[ -~]$/.test(event.key) ? event.key.toLowerCase() === key : event.code === code;
-
-	function onkeydown(event: KeyboardEvent) {
-		const { key, shiftKey, altKey, repeat } = event;
-		const target = event.target instanceof Element ? event.target : document.body;
-		if (event.isComposing || !photos.total) return;
-		if (target.closest('input, textarea, [contenteditable]')) return;
-		if (document.querySelector('[role=dialog], [role=menu]')) return;
-
-		if ((event.metaKey || event.ctrlKey) && !shiftKey && !altKey && isKey(event, 'a', 'KeyA')) {
-			// Not the texts of the page.
-			event.preventDefault();
-			if (!repeat) (selection ?? onstart()).all(photos.total);
-			return;
-		}
-		if (event.metaKey || event.ctrlKey || altKey) return;
-
-		const place = placeOf(target);
-		if (key === 'Enter' && selection && place !== undefined) {
-			// A checkbox does nothing with this key.
-			event.preventDefault();
-			last = place;
-			onopen(place);
-		} else if (event.defaultPrevented) return;
-		else if (key === 'Escape' && selection) onstop();
-		else if (key === ' ' && !selection && place !== undefined) {
-			// The checkbox does this by itself, once there is one.
-			event.preventDefault();
-			toggle(place);
-		} else if (isArrowKey(key)) {
-			// Until people have come to the photos, up and down scroll the page.
-			const sideways = key === 'ArrowLeft' || key === 'ArrowRight';
-			if (place === undefined && !selection && (!sideways || target !== document.body)) return;
-			event.preventDefault();
-			void move(place, key, shiftKey);
-		} else if (shiftKey && isKey(event, '?', 'Slash')) {
-			event.preventDefault();
-			showingShortcuts = true;
-		}
-	}
-
-	// Starts well before the end comes into view, so that people rarely see it.
-	function loadMore(end: HTMLElement) {
-		const observer = new IntersectionObserver(
-			([{ isIntersecting }]) => isIntersecting && void photos.more(),
-			{ rootMargin: '1600px' }
-		);
-		observer.observe(end);
-		return () => observer.disconnect();
-	}
+	const picker = new PhotoPicker({
+		list: () => list,
+		photos: () => photos,
+		selection: () => selection,
+		start: () => onstart(),
+		stop: () => onstop(),
+		open: (place) => onopen(place),
+		help: () => (showingShortcuts = true),
+		// Below the bar.
+		view: () => ({ top: 116, bottom: innerHeight })
+	});
+	export const placeOf = (element: Element | null) => picker.placeOf(element);
+	export const focus = (place: number) => picker.focus(place);
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window onkeydown={picker.onkeydown} />
 
-<!-- With Shift, a click would also mark the texts from the last one to here. -->
-<div
-	bind:this={list}
-	class="@container"
-	role="presentation"
-	onmousedown={(event) => event.shiftKey && event.preventDefault()}
->
-	<div
-		class={placed ? 'columns' : 'squares'}
-		style:--narrow-height={height('narrow')}
-		style:--wide-height={height('wide')}
-	>
-		{#each photos.shown as photo, index (photo.id)}
-			<PhotoTile
-				{photo}
-				{index}
-				href={href(photo)}
-				style={style(photo, index)}
-				class="tile rounded-album"
-				selecting={Boolean(selection)}
-				selected={selection?.has(index) ?? false}
-				favorite={favorites.has(photo)}
-				showHeart={showHearts}
-				onfavorite={() => onfavorite(photo)}
-				onpress={(event: MouseEvent) => press(index, event)}
-				ontoggle={() => toggle(index)}
-			/>
-		{/each}
-	</div>
-</div>
+<!-- While nobody is choosing, a right click is the browser's, to save or open the picture. -->
+<PhotoMenu {picker} bind:open={menuOpen} bind:places={menuPlaces} disabled={!selection}>
+	{#snippet items()}{@render menu(menuPlaces)}{/snippet}
+	{#snippet children(trigger)}
+		<!-- With Shift, a click would also mark the texts from the last one to here. -->
+		<div
+			{...trigger}
+			{@attach (element: HTMLElement) => void (list = element)}
+			class="@container"
+			role="presentation"
+			onmousedown={(event) => event.shiftKey && event.preventDefault()}
+		>
+			<div
+				class={placed ? 'columns' : 'squares'}
+				style:--narrow-height={height('narrow')}
+				style:--wide-height={height('wide')}
+			>
+				{#each photos.shown as photo, index (photo.id)}
+					<PhotoTile
+						{photo}
+						{index}
+						href={href(photo)}
+						style={style(photo, index)}
+						class="tile rounded-album"
+						selecting={Boolean(selection)}
+						selected={selection?.has(index) ?? false}
+						aimed={menuOpen &&
+							menuPlaces.length === 1 &&
+							menuPlaces[0] === index &&
+							!selection?.has(index)}
+						favorite={favorites.has(photo)}
+						showHeart={showHearts}
+						onfavorite={() => onfavorite(photo)}
+						onpress={(event: MouseEvent) => picker.press(index, event)}
+						ontoggle={() => picker.toggle(index)}
+					/>
+				{/each}
+			</div>
+		</div>
+	{/snippet}
+</PhotoMenu>
 {#if photos.shown.length < photos.total}
 	{#if photos.failed}
 		<div class="mt-6 flex flex-col items-center gap-3" role="alert">
@@ -232,7 +148,7 @@
 	{:else}
 		<!-- A new one for every page, so that it looks again if the end is still close. -->
 		{#key photos.shown.length}
-			<div class="h-px" {@attach loadMore}></div>
+			<div class="h-px" {@attach nearEnd(photos.more)}></div>
 		{/key}
 	{/if}
 {/if}

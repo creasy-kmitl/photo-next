@@ -85,6 +85,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Add, delete     | `plus`, `trash`                   |
 | Edit            | `pencil`                          |
 | Save, cancel    | `check`, `x`                      |
+| Undo changes    | `undo-2`                          |
 | Upload a photo  | `image-up`                        |
 | Passkey         | `key-round`                       |
 | Copy            | `copy`                            |
@@ -99,10 +100,19 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Time per photo  | `timer`                           |
 | Show the badge  | `panel-bottom`                    |
 | Favorite        | `heart`                           |
+| Remove favorite | `heart-off`                       |
+| Full screen     | `maximize`                        |
 | Choose photos   | `list-checks`                     |
 | Photo layout    | `layout-grid`, `layout-dashboard` |
 | Open a map      | `map-pin`                         |
 | Zoom a map      | `plus`, `minus`                   |
+| Studio          | `images`                          |
+| Who can see it  | `eye-off`, `link`, `globe`        |
+| View a page     | `eye`                             |
+| Arrange photos  | `layers`                          |
+| Shuffle         | `shuffle`                         |
+| Move up, down   | `arrow-up`, `arrow-down`          |
+| Add English     | `languages`                       |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

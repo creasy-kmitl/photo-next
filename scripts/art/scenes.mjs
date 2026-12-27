@@ -568,3 +568,155 @@ ${[0, 1, 2, 3]
 			small(450, 128, 0.32, 3, -8)
 	);
 }
+
+/**
+ * Deleting an album: the event photographer waves goodbye to the prints, which drop into a bin.
+ * Fills the top of a dialog, as in `liking`.
+ */
+export function farewell({ moving = false } = {}) {
+	reseed(47);
+	const cycle = 5;
+	const css = `
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,100%{transform:none}20%,70%{transform:translateY(3px) rotate(4deg)}45%{transform:translateY(1px) rotate(1deg)}}
+.wave{animation:wave 1s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}
+.lid{animation:lid ${cycle}s ease-in infinite}
+@keyframes lid{0%,68%{transform:none}76%{transform:rotate(-104deg)}79%{transform:rotate(-94deg)}82%,92%{transform:rotate(-104deg)}100%{transform:none}}
+.bin{animation:bin ${cycle}s ease-out infinite}
+@keyframes bin{0%,75%{transform:none}77%{transform:scale(1.05,.94)}80%{transform:scale(.98,1.03)}84%,100%{transform:none}}
+${[0, 1, 2]
+	.map((i) => {
+		const start = 2 + i * 18;
+		const y = [44, 104, 200][i];
+		return `.drop-${i}{animation:drop-${i} ${cycle}s ease-in infinite}
+@keyframes drop-${i}{0%,${start}%{transform:translateY(${-80 - y}px) rotate(${[-24, 20, -16][i]}deg)}${start + 24}%,100%{transform:translateY(${166 - y}px) rotate(${[8, -10, 6][i]}deg)}}`;
+	})
+	.join('\n')}`;
+	const metal = [0.7, 0.035, 250];
+	const print = (x, y, i, r) => T(x, y, 0.92, photo(1, r, i), 0, `drop-${i}`);
+	const bin =
+		P(
+			[
+				[-56, -112],
+				[56, -112],
+				[46, 0],
+				[-46, 0]
+			],
+			metal,
+			{ s: 26, z: 0.5, k: 0.26 }
+		) +
+		S('M-28 -92L-23 -14M0 -92L0 -14M28 -92L23 -14', [0.56, 0.035, 250], 5) +
+		P(RR(-62, -120, 124, 14, 4), [0.78, 0.03, 250], { s: 16 });
+	// Drawn from its hinge, standing open.
+	const lid = T(
+		62,
+		-120,
+		1,
+		T(
+			0,
+			0,
+			1,
+			P(
+				[
+					[-128, -2],
+					[-116, -16],
+					[-14, -16],
+					[0, -2]
+				],
+				[0.78, 0.03, 250],
+				{ s: 18 }
+			) + P(RR(-78, -26, 28, 11, 4), [0.56, 0.035, 250], { s: 10 }),
+			104
+		),
+		0,
+		'lid'
+	);
+	return wrap(
+		480,
+		230,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, 250), grad([0.9, 0.04, 255], [0.95, 0.03, 310], 0, 230), {
+				s: 70,
+				z: 0,
+				j: 0.01
+			}) +
+			T(140, 330, 1.02, eventPhotographer({ farewell: true })) +
+			F(E(346, 222, 74, 8, 14), '#15131c', 0.16) +
+			T(346, 222, 1, lid) +
+			F(E(346, 104, 54, 7, 12), C.dark) +
+			print(340, 44, 0, -14) +
+			print(354, 104, 1, 10) +
+			(moving ? print(344, 200, 2, -6) : '') +
+			T(346, 222, 1, bin, 0, 'bin')
+	);
+}
+
+/**
+ * Leaving without saving: the big-bike rider is off, and the sheets with the changes blow away.
+ * Not prints, because photos that were uploaded stay. Fills the top of a dialog, as in `liking`.
+ */
+export function leaving({ moving = false } = {}) {
+	reseed(29);
+	const W = 480;
+	const css = `
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bob{animation:bob .45s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-2px)}}
+.trees{animation:pass 6s linear infinite}
+.road{animation:pass 1.8s linear infinite}
+@keyframes pass{to{transform:translateX(-${W}px)}}
+${[0, 1, 2]
+	.map((i) => {
+		const [x, y] = [
+			[110, 50],
+			[64, 20],
+			[150, 78]
+		][i];
+		return `.sheet-${i}{animation:sheet-${i} 3.6s linear ${-1.2 * i}s infinite}
+@keyframes sheet-${i}{0%{opacity:0;transform:translate(${x}px,${y}px) scale(.3) rotate(50deg)}14%{opacity:1}50%{transform:translate(${x * 0.35}px,${y * 0.1}px) rotate(-12deg)}86%{opacity:1}100%{opacity:0;transform:translate(-90px,-34px) rotate(-70deg)}}`;
+	})
+	.join('\n')}`;
+	// Drawn twice, one width apart, so that the second takes over where the first ends.
+	const twice = (body, cls) => T(0, 0, 1, body + T(W, 0, 1, body), 0, cls);
+	const sheet = (x, y, size, i, r) =>
+		T(
+			x,
+			y,
+			size,
+			F(RR(-21, -27, 48, 60, 3), '#1c1b22', 0.12) +
+				F(RR(-24, -30, 48, 60, 3), '#fff') +
+				F(RR(-17, -22, 22, 6, 2), [C.limeD, C.coral, C.teal][i]) +
+				F(RR(-17, -10, 34, 5, 2), C.grey) +
+				F(RR(-17, 0, 34, 5, 2), C.grey) +
+				F(RR(-17, 10, 34, 5, 2), C.grey) +
+				F(RR(-17, 20, 20, 5, 2), C.grey),
+			r,
+			`sheet-${i}`
+		);
+	return wrap(
+		W,
+		230,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, 250), grad([0.86, 0.075, 232], [0.95, 0.045, 95], 0, 200), {
+				s: 70,
+				z: 0,
+				j: 0.01
+			}) +
+			twice(
+				pine(46, 206, 0.95) +
+					pine(120, 206, 0.7, [0.62, 0.13, 140]) +
+					pine(236, 206, 1.05) +
+					pine(330, 206, 0.75, [0.62, 0.13, 140]) +
+					pine(420, 206, 0.9),
+				'trees'
+			) +
+			F(R(0, 200, W, 30), [0.52, 0.015, 270]) +
+			twice([0, 120, 240, 360].map((x) => F(RR(x + 25, 217, 62, 5, 2), '#fff')).join(''), 'road') +
+			sheet(120, 84, 0.84, 0, -14) +
+			sheet(52, 48, 0.7, 1, 16) +
+			sheet(66, 142, 0.76, 2, 24) +
+			T(316, 214, 0.62, bigBikeRider({ riding: true }), 0, 'bob')
+	);
+}

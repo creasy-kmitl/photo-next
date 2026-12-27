@@ -5,8 +5,14 @@
 	import { pageNumbers } from '#lib/page-numbers.js';
 	import { m } from '#lib/paraglide/messages.js';
 
-	type Props = { page: number; pages: number; address: (page: number) => string };
-	let { page, pages, address }: Props = $props();
+	/** `small`: no numbers to press, for a narrow place. */
+	type Props = {
+		page: number;
+		pages: number;
+		address: (page: number) => string;
+		small?: boolean;
+	};
+	let { page, pages, address, small = false }: Props = $props();
 </script>
 
 <nav aria-label={m.pages()} class="flex items-center justify-center gap-1">
@@ -21,8 +27,8 @@
 		<ChevronLeftIcon />
 	</Button>
 	<!-- Seven numbers do not fit on a phone. -->
-	<span class="px-3 text-sm sm:hidden">{m.pages_current({ page, pages })}</span>
-	<ol class="hidden items-center gap-1 sm:flex">
+	<span class={['px-3 text-sm', !small && 'sm:hidden']}>{m.pages_current({ page, pages })}</span>
+	<ol class={['hidden items-center gap-1', !small && 'sm:flex']}>
 		{#each pageNumbers(page, pages) as number, index (number ?? `gap-${index}`)}
 			<li>
 				{#if number}

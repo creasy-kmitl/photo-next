@@ -1,13 +1,19 @@
 import { error, redirect } from '@sveltejs/kit';
 import { photosPerPage, type PhotoFilter } from '#lib/album-photos.svelte.js';
 import { createApi } from '#lib/api.js';
+import { canSeeHidden } from '#lib/server/access.js';
 import { photoLayoutCookie, readPhotoLayout } from '#lib/photo-layout.js';
+import { photoSortCookie, readPhotoSort } from '#lib/photo-sort.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ cookies, fetch, locals, params, url }) => {
 	const read = (name: string) => url.searchParams.get(name)?.slice(0, 100) || undefined;
 	const favorites = url.searchParams.has('favorites');
-	const filter: PhotoFilter = favorites ? { favorites } : { section: read('section') };
+	const sort = readPhotoSort(cookies.get(photoSortCookie));
+	const filter: PhotoFilter = {
+		sort,
+		...(favorites ? { favorites } : { section: read('section') })
+	};
 	const { section } = filter;
 	const photo = read('photo');
 	/** Why this person has no favorites to show. The page then says so in place of the photos. */
@@ -48,7 +54,10 @@ export const load: PageServerLoad = async ({ cookies, fetch, locals, params, url
 		section: section ?? '',
 		favorites,
 		locked,
+		/** Opens in the studio. */
+		studioId: canSeeHidden(locals.user) ? album.data.id : null,
 		layout: readPhotoLayout(cookies.get(photoLayoutCookie)),
+		sort,
 		first: first.data,
 		opened:
 			opened?.data && place >= 0

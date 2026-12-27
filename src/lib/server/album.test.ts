@@ -157,14 +157,19 @@ test('lists photos by time, in pages, and finds the page of one photo', async ()
 		const list = await listPhotos(db, 'open-slug', false, filter);
 		return list && [list.page, list.pages, ...list.photos.map(({ id }) => id)];
 	};
-	expect(await ids({})).toEqual([1, 1, 'a', 'b', 'c', 'd']);
-	expect(await ids({ limit: 3, page: 2 })).toEqual([2, 2, 'd']);
-	expect(await ids({ section: 'late' })).toEqual([1, 1, 'a', 'c']);
+	expect(await ids({})).toEqual([1, 1, 'd', 'c', 'b', 'a']);
+	expect(await ids({ sort: 'newest' })).toEqual([1, 1, 'd', 'c', 'b', 'a']);
+	expect(await ids({ sort: 'oldest' })).toEqual([1, 1, 'a', 'b', 'c', 'd']);
+	expect(await ids({ limit: 3, page: 2 })).toEqual([2, 2, 'a']);
+	expect(await ids({ limit: 3, page: 2, sort: 'oldest' })).toEqual([2, 2, 'd']);
+	expect(await ids({ section: 'late' })).toEqual([1, 1, 'c', 'a']);
 	expect(await ids({ section: 'nothing' })).toEqual([1, 0]);
 	// a and b were taken at the same time.
-	expect(await ids({ limit: 1, photo: 'a' })).toEqual([1, 4, 'a']);
-	expect(await ids({ limit: 1, photo: 'b' })).toEqual([2, 4, 'b']);
-	expect(await ids({ limit: 1, photo: 'c', section: 'late' })).toEqual([2, 2, 'c']);
+	expect(await ids({ limit: 1, photo: 'a' })).toEqual([4, 4, 'a']);
+	expect(await ids({ limit: 1, photo: 'b' })).toEqual([3, 4, 'b']);
+	expect(await ids({ limit: 1, photo: 'a', sort: 'oldest' })).toEqual([1, 4, 'a']);
+	expect(await ids({ limit: 1, photo: 'b', sort: 'oldest' })).toEqual([2, 4, 'b']);
+	expect(await ids({ limit: 1, photo: 'c', section: 'late' })).toEqual([1, 2, 'c']);
 	expect(await ids({ photo: 'd', section: 'late' })).toBeUndefined();
 	expect(await ids({ photo: 'hidden' })).toBeUndefined();
 });
@@ -196,7 +201,7 @@ test('keeps the favorites of each person apart', async () => {
 		const list = await listPhotos(db, 'open-slug', false, { favorites: true, ...filter }, viewer);
 		return list?.photos.map(({ id }) => id);
 	};
-	expect(await favorites('shy')).toEqual(['a', 'd']);
+	expect(await favorites('shy')).toEqual(['d', 'a']);
 	expect(await favorites('shy', { section: 'late' })).toEqual(['a']);
 	expect(await favorites('shy', { photo: 'b' })).toBeUndefined();
 	expect(await favorites('owner')).toEqual(['b']);

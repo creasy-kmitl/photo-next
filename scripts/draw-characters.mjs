@@ -4,7 +4,9 @@ import {
 	brokenLaptop,
 	building,
 	crew,
+	farewell,
 	keepsake,
+	leaving,
 	liking,
 	lost,
 	shooting,
@@ -19,7 +21,9 @@ writeFileSync(new URL('broken-laptop.svg', assets), brokenLaptop());
 // The still ones are for people who ask their device for less motion.
 for (const [name, draw] of Object.entries({
 	building,
+	farewell,
 	keepsake,
+	leaving,
 	liking,
 	shooting,
 	unplugged: lost,
