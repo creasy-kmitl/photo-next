@@ -118,7 +118,11 @@ test('serves our routes and the login routes as two documents', async () => {
 		return (await response.json<{ paths: Record<string, Record<string, Operation>> }>()).paths;
 	};
 
-	expect(Object.keys(await read('/api/openapi/json'))).toEqual(['/api/internal/health']);
+	expect(Object.keys(await read('/api/openapi/json'))).toEqual([
+		'/api/internal/health',
+		'/api/v1/albums',
+		'/api/v1/categories'
+	]);
 
 	const login = await read('/api/openapi/login.json');
 	expect(Object.keys(login)).toContain('/sign-in/social');

@@ -1,0 +1,101 @@
+import { and, asc, count, desc, eq, exists, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import type { AlbumSort } from '../album-sort';
+import type { createDb } from './db';
+import { album, albumPhoto, albumTag, category, file, photo, tag } from './db/schema';
+
+type Db = ReturnType<typeof createDb>;
+
+type AlbumFilter = {
+	q?: string;
+	category?: string;
+	sort?: AlbumSort;
+	page?: number;
+	limit?: number;
+};
+
+const cover = alias(file, 'cover');
+const logo = alias(file, 'logo');
+
+/** The only albums that lists and search may show. Unlisted ones are for people with the link. */
+const listed = eq(album.visibility, 'publish');
+
+/** An album without an event date is placed by the day it was made, in Thai time. */
+const day = sql<string>`coalesce(${album.eventDate}, date(${album.createdAt} / 1000, 'unixepoch', '+7 hours'))`;
+
+const photos = sql<number>`(
+	select count(*) from ${albumPhoto}
+	inner join ${photo} on ${photo.id} = ${albumPhoto.photoId}
+	where ${albumPhoto.albumId} = ${album.id} and ${photo.status} = 'ready'
+)`;
+
+const searchText = sql`lower(concat_ws(' ', 
+	${album.name}, ${album.nameEn}, ${album.slug}, ${album.description}, ${album.descriptionEn},
+	${category.name}, ${category.nameEn}, (
+	select group_concat(concat_ws(' ', ${tag.name}, ${tag.nameEn}), ' ') from ${albumTag}
+	inner join ${tag} on ${tag.id} = ${albumTag.tagId}
+	where ${albumTag.albumId} = ${album.id}
+)))`;
+
+// The ID settles ties, so that no album shows up on two pages.
+const orders = {
+	newest: [desc(day), desc(album.id)],
+	oldest: [asc(day), asc(album.id)],
+	photos: [desc(photos), desc(day), desc(album.id)]
+} satisfies Record<AlbumSort, unknown>;
+
+/** One page of published albums. */
+export async function listAlbums(db: Db, filter: AlbumFilter) {
+	const { q = '', sort = 'newest', page = 1, limit = 12 } = filter;
+	const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+	const matches = and(
+		listed,
+		filter.category ? eq(category.slug, filter.category) : undefined,
+		// Not LIKE: D1 limits its pattern to 50 bytes, which is only 16 Thai letters.
+		...words.map((word) => sql`instr(${searchText}, ${word}) > 0`)
+	);
+
+	const [albums, [{ total }]] = await Promise.all([
+		db
+			.select({
+				slug: album.slug,
+				name: album.name,
+				nameEn: album.nameEn,
+				description: album.description,
+				descriptionEn: album.descriptionEn,
+				date: album.eventDate,
+				photos,
+				coverUrl: cover.url,
+				logoUrl: logo.url
+			})
+			.from(album)
+			.leftJoin(category, eq(category.id, album.categoryId))
+			.leftJoin(cover, eq(cover.id, album.thumbnailFileId))
+			.leftJoin(logo, eq(logo.id, album.logoFileId))
+			.where(matches)
+			.orderBy(...orders[sort])
+			.limit(limit)
+			.offset((page - 1) * limit),
+		db
+			.select({ total: count() })
+			.from(album)
+			.leftJoin(category, eq(category.id, album.categoryId))
+			.where(matches)
+	]);
+	return { albums, total, pages: Math.ceil(total / limit) };
+}
+
+/** Categories with a published album. The others would lead to an empty page. */
+export const listCategories = (db: Db) =>
+	db
+		.select({ slug: category.slug, name: category.name, nameEn: category.nameEn })
+		.from(category)
+		.where(
+			exists(
+				db
+					.select({ id: album.id })
+					.from(album)
+					.where(and(listed, eq(album.categoryId, category.id)))
+			)
+		)
+		.orderBy(asc(category.position), asc(category.name));

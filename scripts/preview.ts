@@ -1,7 +1,8 @@
 // Serves the production build in workerd, the Cloudflare Workers runtime, with a throwaway
 // local D1 and R2. Run `bun run build` first. Nothing here reaches Cloudflare.
+// It has the sample albums, unless started with --empty.
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime';
@@ -20,6 +21,8 @@ import {
 import * as Effect from 'effect/Effect';
 import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as Layer from 'effect/Layer';
+import { addSamples } from '../samples/albums';
+import { createDb } from '../src/lib/server/db';
 import { openLocalD1 } from './local-d1';
 
 const port = 4173;
@@ -30,7 +33,16 @@ const defaults: Record<string, string> = {
 };
 
 process.on('exit', () => rmSync(storage.directory, { recursive: true, force: true }));
-await (await openLocalD1(storage)).close();
+const d1 = await openLocalD1(storage);
+if (!process.argv.includes('--empty')) await addSamples(createDb(d1.DB));
+await d1.close();
+
+// The build itself must not hold the sample pictures, so they go into a copy.
+const assets = join(storage.directory, 'site');
+cpSync(client, assets, { recursive: true });
+for (const folder of ['photos', 'logos']) {
+	cpSync(join('samples', folder), join(assets, 'samples', folder), { recursive: true });
+}
 
 // Bun reads these from .env. The end-to-end tests set their own.
 const loginSettings = [
@@ -67,7 +79,7 @@ const preview = Effect.gen(function* () {
 			type: 'ESModule' as const,
 			content: content.toString()
 		})),
-		assets: { directory: client, headers: readFileSync(`${client}/_headers`, 'utf8') },
+		assets: { directory: assets, headers: readFileSync(`${client}/_headers`, 'utf8') },
 		logging: { verbose: true }
 	});
 	yield* proxy.set(upstream);

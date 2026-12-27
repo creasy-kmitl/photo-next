@@ -1,0 +1,213 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The preview server starts with the sample albums in samples/albums.ts.
+const cards = (page: Page) => page.getByRole('main').locator('a[href^="/album/"]');
+const pages = (page: Page) => page.getByRole('navigation', { name: 'หน้า', exact: true });
+const search = (page: Page) => page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
+
+test('shows published albums, newest first, in pages', async ({ page }) => {
+	await page.goto('/');
+	await expect(cards(page)).toHaveCount(12);
+	await expect(cards(page).first()).toContainText('Winter Market 2026');
+	await expect(cards(page).first()).toContainText('ตลาดนัดกลางคืนส่งท้ายปี');
+	await expect(cards(page).first()).toContainText('412 รูป');
+	const widths = () =>
+		cards(page)
+			.first()
+			.locator('img')
+			.evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.naturalWidth));
+	// The cover, then the album's logo.
+	await expect.poll(widths).toEqual([960, 200]);
+	await expect(cards(page).filter({ hasText: 'ลอยกระทง' }).locator('img')).toHaveCount(1);
+
+	await pages(page).getByRole('link', { name: 'หน้า 2', exact: true }).click();
+	await expect(page).toHaveURL('/?page=2');
+	await expect(cards(page)).toHaveCount(10);
+	await expect(cards(page).first()).toContainText('Acoustic Afternoon');
+	await expect(page.getByRole('link', { name: 'หน้า 2', exact: true })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+	await expect(page.getByText('Photo Walk')).toBeHidden();
+	await expect(page.getByText('Valentine Market')).toBeHidden();
+
+	await page.goBack();
+	await expect(cards(page).first()).toContainText('Winter Market 2026');
+});
+
+test('gives every cover the same size, whatever text is below it', async ({ page }) => {
+	await page.goto('/');
+	const sizes = await cards(page).evaluateAll((links) =>
+		links.map((link) => {
+			const { width, height } = link.firstElementChild!.getBoundingClientRect();
+			return `${Math.round(width)}x${Math.round(height)}`;
+		})
+	);
+	expect(sizes).toHaveLength(12);
+	expect(new Set(sizes).size).toBe(1);
+});
+
+test('sorts, keeps the order while searching, and starts again at page 1', async ({ page }) => {
+	await page.goto('/?page=2');
+	await page.getByRole('button', { name: 'เรียงตาม' }).click();
+	await page.getByRole('menuitemradio', { name: 'รูปเยอะสุด' }).click();
+	await expect(page).toHaveURL('/?sort=photos');
+	await expect(cards(page).first()).toContainText('พิธีรับปริญญา 2569');
+
+	await page.getByRole('link', { name: 'คอนเสิร์ต', exact: true }).click();
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+	await expect(cards(page).first()).toContainText('Freshy Night 2026');
+	// Everything fits on one page.
+	await expect(pages(page)).toBeHidden();
+
+	await page.goto('/?sort=oldest');
+	await expect(cards(page).first()).toContainText('วันถ่ายภาพหมู่บัณฑิต');
+});
+
+test('keeps every choice made while the page is still loading', async ({ page }) => {
+	await page.goto('/');
+	const concert = page.getByRole('link', { name: 'คอนเสิร์ต', exact: true });
+	const pickMostPhotos = async () => {
+		await page.getByRole('button', { name: 'เรียงตาม' }).click();
+		await page.getByRole('menuitemradio', { name: 'รูปเยอะสุด' }).click();
+	};
+	// Every new list takes a second, so the next choice always comes before it.
+	await page.route('**/__data.json*', async (route) => {
+		await new Promise((done) => setTimeout(done, 1000));
+		await route.continue().catch(() => {});
+	});
+
+	await concert.click();
+	await pickMostPhotos();
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+
+	await page.goto('/');
+	await pickMostPhotos();
+	await concert.click();
+	await expect(page).toHaveURL('/?category=concert&sort=photos');
+
+	await page.goto('/');
+	await concert.click();
+	await search(page).pressSequentially('music');
+	await expect(page).toHaveURL('/?q=music&category=concert');
+	await expect(search(page)).toHaveValue('music');
+});
+
+test('keeps what is typed right after a click, before the page starts to change', async ({
+	page
+}) => {
+	await page.goto('/');
+	const type = (text: string) =>
+		search(page).evaluate((box: HTMLInputElement, value) => {
+			// In one go, because SvelteKit waits a moment between a click and the change of page.
+			document.querySelector<HTMLAnchorElement>('nav a[href*="category=concert"]')!.click();
+			box.value = value;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+		}, text);
+
+	await type('music');
+	await expect(page).toHaveURL('/?q=music&category=concert');
+	await expect(search(page)).toHaveValue('music');
+
+	// A search that was about to start does not come back after a link that clears it.
+	await search(page).evaluate((box: HTMLInputElement) => {
+		box.value = 'sport';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		document.querySelector<HTMLAnchorElement>('header a[href="/"]')!.click();
+	});
+	await expect(page).toHaveURL('/');
+	await page.waitForTimeout(400);
+	await expect(page).toHaveURL('/');
+	await expect(search(page)).toHaveValue('');
+});
+
+test('goes to the last page when the address is past it', async ({ page }) => {
+	await page.goto('/?sort=oldest&page=99');
+	await expect(page).toHaveURL('/?sort=oldest&page=2');
+	await expect(cards(page).last()).toContainText('Winter Market 2026');
+
+	await page.goto('/?page=nonsense&sort=nonsense');
+	await expect(cards(page).first()).toContainText('Winter Market 2026');
+});
+
+test('searches while typing, together with a category', async ({ page }) => {
+	await page.goto('/');
+	await search(page).pressSequentially('เฟรชชี่', { delay: 60 });
+	await expect(page).toHaveURL(/\?q=/);
+	await expect(cards(page)).toHaveCount(8);
+	await expect(search(page)).toBeFocused();
+	await expect(search(page)).toHaveValue('เฟรชชี่');
+
+	const sport = page.getByRole('link', { name: 'กีฬา', exact: true });
+	await sport.click();
+	await expect(cards(page)).toHaveCount(3);
+	await expect(sport).toHaveAttribute('aria-current', 'true');
+
+	await page.reload();
+	await expect(search(page)).toHaveValue('เฟรชชี่');
+	await expect(cards(page)).toHaveCount(3);
+
+	await page.goBack();
+	await expect(cards(page)).toHaveCount(8);
+	await expect(search(page)).toHaveValue('เฟรชชี่');
+});
+
+test('offers the way back when nothing matches, and never finds hidden albums', async ({
+	page
+}) => {
+	await page.goto('/?q=valentine');
+	await expect(page.getByText('ไม่พบอัลบั้มที่ตรงกัน')).toBeVisible();
+	await expect(cards(page)).toHaveCount(0);
+
+	await page.getByRole('link', { name: 'ดูอัลบั้มทั้งหมด' }).click();
+	await expect(cards(page)).toHaveCount(12);
+	await expect(search(page)).toHaveValue('');
+});
+
+test('shows English names on the English page, or the Thai ones if there are none', async ({
+	page
+}) => {
+	await page.goto('/');
+	await expect(cards(page).nth(1)).toContainText('ดนตรีในสวน ครั้งที่ 8');
+	await page.getByRole('banner').getByRole('button', { name: 'ภาษา ไทย' }).click();
+	await page.getByRole('menuitemradio', { name: 'English' }).click();
+
+	await expect(cards(page).nth(1)).toContainText('Music in the Park #8');
+	await expect(cards(page).nth(1)).toContainText('Six student bands on the lawn');
+	await page.getByRole('link', { name: 'Traditions' }).click();
+	await expect(cards(page)).toHaveCount(3);
+	await expect(cards(page).nth(0)).toContainText('Loy Krathong 2026');
+	await expect(cards(page).nth(1)).toContainText('พิธีไหว้ครู 2569');
+	// An English name with only a Thai description.
+	await expect(cards(page).nth(2)).toContainText('Songkran 2026');
+	await expect(cards(page).nth(2)).toContainText('สรงน้ำพระ');
+});
+
+test('searches without JavaScript', async ({ browser }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+	await page.goto('/?category=concert&sort=oldest');
+	await search(page).fill('Rooftop');
+	await search(page).press('Enter');
+	await expect(cards(page)).toHaveCount(1);
+	await expect(page).toHaveURL('/?category=concert&sort=oldest&q=Rooftop');
+
+	await page.goto('/');
+	await pages(page).getByRole('link', { name: 'หน้าถัดไป' }).click();
+	await expect(cards(page)).toHaveCount(10);
+	await context.close();
+});
+
+test('refuses broken queries', async ({ request }) => {
+	for (const query of [
+		'limit=0',
+		'limit=51',
+		'page=0',
+		'page=x',
+		'sort=name',
+		`q=${'a'.repeat(101)}`
+	]) {
+		expect((await request.get(`/api/v1/albums?${query}`)).status(), query).toBe(422);
+	}
+});

@@ -1,7 +1,25 @@
+import { error, redirect } from '@sveltejs/kit';
+import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
 import { createApi } from '#lib/api.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ fetch, url }) => {
-	const { data } = await createApi(url.origin, fetch).internal.health.get();
-	return { health: data };
+	const filter = readAlbumAddress(url);
+	const { v1 } = createApi(url.origin, fetch);
+	const [albums, categories] = await Promise.all([
+		v1.albums.get({ query: filter }),
+		v1.categories.get()
+	]);
+	if (albums.error || categories.error) error(500, 'The albums could not be loaded.');
+
+	// An old link can point past the last page when albums were removed since.
+	const { pages } = albums.data;
+	if (pages && filter.page > pages) redirect(307, albumAddress({ ...filter, page: pages }));
+
+	return {
+		...filter,
+		...albums.data,
+		filtered: Boolean(filter.q || filter.category),
+		categories: categories.data.categories
+	};
 };
