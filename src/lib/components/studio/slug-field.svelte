@@ -1,14 +1,16 @@
 <script lang="ts">
-	import CheckIcon from '@lucide/svelte/icons/check';
 	import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SlugDraft } from './slug-draft.svelte';
 
-	type Props = { draft: SlugDraft; disabled: boolean; onsave: () => void };
-	let { draft, disabled, onsave }: Props = $props();
+	type Props = { draft: SlugDraft; disabled: boolean };
+	let { draft, disabled }: Props = $props();
 	const id = $props.id();
+
+	let input = $state<HTMLInputElement | null>(null);
+	export const focus = () => input?.focus();
 
 	const problems = {
 		missing: m.album_slug_missing,
@@ -21,11 +23,7 @@
 	const error = $derived(draft.problem && !early ? problems[draft.problem]() : undefined);
 
 	function onkeydown(event: KeyboardEvent) {
-		if (event.isComposing) return;
-		if (event.key === 'Enter') {
-			event.preventDefault();
-			onsave();
-		} else if (event.key === 'Escape' && draft.changed) draft.reset();
+		if (event.key === 'Escape' && !event.isComposing && draft.changed) draft.reset();
 	}
 </script>
 
@@ -34,6 +32,7 @@
 	<InputGroup.Root>
 		<InputGroup.Addon class="pr-0"><InputGroup.Text>/album/</InputGroup.Text></InputGroup.Addon>
 		<InputGroup.Input
+			bind:ref={input}
 			{id}
 			bind:value={draft.value}
 			class="pl-0.5!"
@@ -46,7 +45,6 @@
 			oninput={() => (typing = true)}
 			onblur={() => {
 				typing = false;
-				// Leaving the field is not a yes to breaking links, but a wrong one must not stay either.
 				if (!draft.value) draft.reset();
 			}}
 			{onkeydown}
@@ -54,11 +52,6 @@
 		<InputGroup.Addon align="inline-end">
 			{#if draft.checking}
 				<LoaderCircleIcon class="animate-spin motion-reduce:animate-none" />
-			{:else if draft.changed && !draft.problem}
-				<InputGroup.Button variant="default" size="xs" onclick={onsave}>
-					<CheckIcon data-icon="inline-start" />
-					{m.save()}
-				</InputGroup.Button>
 			{/if}
 		</InputGroup.Addon>
 	</InputGroup.Root>

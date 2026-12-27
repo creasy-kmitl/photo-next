@@ -1,4 +1,5 @@
 import { createApi } from './api';
+import type { PhotoSort } from './photo-sort';
 
 export type AlbumPhoto = {
 	id: string;
@@ -12,8 +13,8 @@ export type AlbumPhoto = {
 };
 export type PhotoPage = { photos: AlbumPhoto[]; page: number; total: number };
 
-/** Which photos of the album. All of them when both are left out. */
-export type PhotoFilter = { section?: string; favorites?: boolean };
+/** Which photos of the album, and in which order. All of them when `section` and `favorites` are left out. */
+export type PhotoFilter = { section?: string; favorites?: boolean; sort?: PhotoSort };
 
 /** Photos per request. The page's own load asks for the same number. */
 export const photosPerPage = 60;

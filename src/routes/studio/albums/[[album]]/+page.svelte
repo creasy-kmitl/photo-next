@@ -3,7 +3,7 @@
 	import ImageUpIcon from '@lucide/svelte/icons/image-up';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import LogInIcon from '@lucide/svelte/icons/log-in';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createApi } from '#lib/api.js';
@@ -11,23 +11,40 @@
 	import buildingStill from '#lib/assets/building-still.svg';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
+	import { AlbumDraft } from '#lib/components/studio/album-draft.svelte.js';
 	import AlbumDetails from '#lib/components/studio/album-details.svelte';
 	import AlbumList from '#lib/components/studio/album-list.svelte';
 	import { Dragging } from '#lib/components/studio/dragging.svelte.js';
 	import PhotoBench from '#lib/components/studio/photo-bench.svelte';
+	import SaveBar from '#lib/components/studio/save-bar.svelte';
 	import UploadButton from '#lib/components/studio/upload-button.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
+	import * as Resizable from '#lib/components/ui/resizable/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import { localized } from '#lib/localized.js';
 	import { loginPath } from '#lib/login-path.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { narrowest, writePanels } from '#lib/studio-panels.js';
 	import { uploads } from '#lib/uploads.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const album = $derived(data.album);
+	const albumId = $derived(album?.id);
+	/** What people changed and did not save, for the open album. Stays when the album loads again. */
+	const draft = $derived.by(() => {
+		if (!albumId) return;
+		return untrack(() => {
+			// While this one goes away, the page has the next album already.
+			let mine = album!;
+			return new AlbumDraft(
+				() => (album?.id === mine.id ? (mine = album) : mine),
+				() => Promise.all([refresh(), bench?.reload()])
+			);
+		});
+	});
 	const albumName = $derived(album && localized(album.name, album.nameEn));
 	const asked = $derived(data.photos);
 	const section = $derived(asked?.filter.section);
@@ -51,8 +68,31 @@
 
 	/** Below 1024px there is room for the photos or the details, not both. */
 	let side = $state('photos');
-	let details = $state<{ typeName: () => void }>();
-	let bench = $state<{ dropOn: (section: string) => void }>();
+	let details = $state<{ typeName: () => void; correct: (field: 'name' | 'slug') => void }>();
+	let bench = $state<{ dropOn: (section: string) => void; reload: () => Promise<void> }>();
+	let saveBar = $state<{ whenSaved: (go: () => void) => void }>();
+	async function correct(field: 'name' | 'slug') {
+		side = 'details';
+		await tick();
+		details?.correct(field);
+	}
+
+	// From 1024px on, people can drag the borders between the panels.
+	let panels = $state(untrack(() => data.panels));
+	let width = $state(0);
+	let workspaceWidth = $state(0);
+	const wide = $derived(width >= 1024);
+	/** The package wants percentages. */
+	const share = (size: number, of: number) => (wide && of ? (size / of) * 100 : undefined);
+	let outer: number[] = [];
+	let inner: number[] = [];
+	function keepPanels() {
+		panels = {
+			list: outer.length ? (outer[0] / 100) * width : panels.list,
+			details: inner.length ? (inner[1] / 100) * workspaceWidth : panels.details
+		};
+		document.cookie = writePanels(panels);
+	}
 
 	let message = $state.raw<{ text: string; failed: boolean }>();
 	let messageTimer: ReturnType<typeof setTimeout> | undefined;
@@ -100,6 +140,7 @@
 		creating = false;
 	}
 	async function deleted() {
+		draft?.reset();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
 		await goto(address({}), { invalidate: ['studio:albums'] });
 	}
@@ -109,7 +150,7 @@
 		return found ? localized(found.name, found.nameEn) : '';
 	};
 	const sectionName = (slug?: string) => {
-		const found = album?.sections.find((section) => section.slug === slug);
+		const found = draft?.album.sections.find((section) => section.slug === slug);
 		return found && localized(found.name, found.nameEn);
 	};
 	const dragging = new Dragging({
@@ -117,11 +158,7 @@
 		onfiles: (files, place) => {
 			if (place?.kind === 'album')
 				void uploads.add({ album: { id: place.id, name: nameOf(place.id) } }, files);
-			else if (album)
-				void uploads.add(
-					{ album: { id: album.id, name: album.name }, section: place?.id ?? section },
-					files
-				);
+			else if (draft) void uploads.add(draft.target(place?.id ?? section), files);
 		},
 		onphotos: (section) => bench?.dropOn(section)
 	});
@@ -131,7 +168,7 @@
 			? nameOf(dragging.over.id)
 			: [albumName, sectionName(dragging.over?.id ?? section)].filter(Boolean).join(' › ')
 	);
-	const target = $derived(album && { album: { id: album.id, name: album.name }, section });
+	const target = $derived(draft?.target(section));
 </script>
 
 <svelte:window
@@ -172,6 +209,16 @@
 	</Button>
 {/snippet}
 
+{#snippet handle(panel: string)}
+	<Resizable.Handle
+		withHandle
+		class="z-10 after:w-2 max-lg:hidden"
+		aria-label={m.studio_resize({ panel })}
+		onDraggingChange={(dragging: boolean) => !dragging && keepPanels()}
+		onkeyup={keepPanels}
+	/>
+{/snippet}
+
 <!-- The list and the sections stay in sight, so that people see where they can drop. -->
 {#snippet cover()}
 	{#if dragging.what}
@@ -179,7 +226,7 @@
 			class="pointer-events-none absolute inset-x-2 top-0 bottom-2 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-foreground bg-background/85 p-6 text-center font-medium text-balance"
 		>
 			{#if dragging.what === 'photos'}
-				{album?.sections.length ? m.drop_section() : m.drop_no_sections()}
+				{draft?.album.sections.length ? m.drop_section() : m.drop_no_sections()}
 			{:else if dragging.over?.kind !== 'album' && album?.storage !== 'active'}
 				{m.storage_disconnected()}
 			{:else}
@@ -195,86 +242,140 @@
 <div class="flex h-dvh flex-col">
 	<div class="border-b px-4"><SiteHeader user={data.user} /></div>
 	{#if data.list}
-		<div class="flex min-h-0 flex-1">
-			<AlbumList
-				list={data.list}
-				query={data.query}
-				page={data.page}
-				open={album?.id}
-				isAdmin={data.isAdmin}
-				{creating}
-				{dragging}
-				address={(place: Place) => address({ album: album?.id, ...place })}
-				onsearch={(query: string) =>
-					// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
-					void goto(address({ album: album?.id, ...asked?.filter, query, page: 1 }), {
-						replace: true,
-						reset: false
-					})}
-				oncreate={() => void create()}
-				class={`w-full shrink-0 md:w-72 md:border-r ${album ? 'max-md:hidden' : ''}`}
-			/>
-			{#if album && asked && target}
-				<main
-					class={['flex min-w-0 flex-1 flex-col', side === 'details' && 'max-lg:hidden']}
-					aria-label={albumName}
-				>
-					<div class="flex flex-wrap items-center gap-2 px-4 py-3">
-						{@render back()}
-						<h1 class="min-w-0 flex-1 truncate text-lg font-semibold">{albumName}</h1>
-						{@render sides()}
-						<UploadButton to={target} disabled={album.storage !== 'active'} />
-					</div>
-					{#key album.id}
-						<PhotoBench
-							bind:this={bench}
-							{album}
-							photos={asked}
-							isAdmin={data.isAdmin}
-							{dragging}
-							address={(place: Place) => address({ album: album.id, ...place })}
-							onchange={refresh}
-							{say}
-							{cover}
-						/>
-					{/key}
-				</main>
-				<aside
-					aria-label={m.studio_details()}
+		<div class="min-h-0 flex-1" bind:clientWidth={width} style:--list="{panels.list}px">
+			<Resizable.PaneGroup
+				direction="horizontal"
+				keyboardResizeBy={2}
+				onLayoutChange={(layout: number[]) => void (outer = layout)}
+			>
+				<!-- Its own width until the page knows how wide it is, so that nothing moves then. -->
+				<Resizable.Pane
+					defaultSize={share(panels.list, width)}
+					minSize={share(narrowest.list, width)}
 					class={[
-						'relative min-w-0 flex-col lg:flex lg:w-88 lg:shrink-0 lg:border-l',
-						side === 'details' ? 'flex max-lg:flex-1' : 'hidden'
+						'flex md:max-lg:w-72 md:max-lg:flex-none! md:max-lg:border-r',
+						!width && 'lg:w-(--list) lg:flex-none!',
+						album && 'max-md:hidden'
 					]}
 				>
-					<div class="flex flex-wrap items-center gap-2 px-4 py-3 lg:hidden">
-						{@render back()}
-						<h2 class="min-w-0 flex-1 truncate text-lg font-semibold">{albumName}</h2>
-						{@render sides()}
-					</div>
-					<div class="min-h-0 flex-1 overflow-y-auto">
-						{#key album.id}
-							<AlbumDetails
-								bind:this={details}
-								{album}
-								categories={data.categories}
-								isAdmin={data.isAdmin}
-								onchange={refresh}
-								ondeleted={() => void deleted()}
+					<AlbumList
+						list={data.list}
+						query={data.query}
+						page={data.page}
+						open={album?.id}
+						isAdmin={data.isAdmin}
+						{creating}
+						{dragging}
+						address={(place: Place) => address({ album: album?.id, ...place })}
+						onsearch={(query: string) =>
+							// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+							void goto(address({ album: album?.id, ...asked?.filter, query, page: 1 }), {
+								replace: true,
+								reset: false
+							})}
+						oncreate={() => (saveBar ? saveBar.whenSaved(() => void create()) : void create())}
+						class="w-full min-w-0"
+					/>
+				</Resizable.Pane>
+				{@render handle(m.studio_all_albums())}
+				<Resizable.Pane
+					minSize={share(narrowest.photos + narrowest.details, width)}
+					class={['flex min-w-0 flex-col', !album && 'max-md:hidden']}
+				>
+					{#if album && draft && asked && target}
+						<div
+							class="min-h-0 flex-1"
+							bind:clientWidth={workspaceWidth}
+							style:--details="{panels.details}px"
+						>
+							<Resizable.PaneGroup
+								direction="horizontal"
+								keyboardResizeBy={2}
+								onLayoutChange={(layout: number[]) => void (inner = layout)}
+							>
+								<Resizable.Pane
+									minSize={share(narrowest.photos, workspaceWidth)}
+									class={['flex min-w-0', side === 'details' && 'max-lg:hidden']}
+								>
+									<main class="flex min-w-0 flex-1 flex-col" aria-label={albumName}>
+										<div class="flex flex-wrap items-center gap-2 px-4 py-3">
+											{@render back()}
+											<h1 class="min-w-0 flex-1 truncate text-lg font-semibold">{albumName}</h1>
+											{@render sides()}
+											<UploadButton to={target} disabled={album.storage !== 'active'} />
+										</div>
+										{#key draft}
+											<PhotoBench
+												bind:this={bench}
+												{draft}
+												photos={asked}
+												isAdmin={data.isAdmin}
+												{dragging}
+												address={(place: Place) => address({ album: album.id, ...place })}
+												{say}
+												{cover}
+											/>
+										{/key}
+									</main>
+								</Resizable.Pane>
+								{@render handle(m.studio_details())}
+								<Resizable.Pane
+									defaultSize={share(panels.details, workspaceWidth)}
+									minSize={share(narrowest.details, workspaceWidth)}
+									class={[
+										'flex min-w-0',
+										!workspaceWidth && 'lg:w-(--details) lg:flex-none!',
+										side !== 'details' && 'max-lg:hidden'
+									]}
+								>
+									<aside
+										aria-label={m.studio_details()}
+										class="relative flex min-w-0 flex-1 flex-col"
+									>
+										<div class="flex flex-wrap items-center gap-2 px-4 py-3 lg:hidden">
+											{@render back()}
+											<h2 class="min-w-0 flex-1 truncate text-lg font-semibold">{albumName}</h2>
+											{@render sides()}
+										</div>
+										<div
+											class="min-h-0 flex-1 overflow-y-auto"
+											style:padding-bottom="{uploads.covers}px"
+										>
+											{#key draft}
+												<AlbumDetails
+													bind:this={details}
+													{album}
+													{draft}
+													categories={data.categories}
+													isAdmin={data.isAdmin}
+													ondeleted={() => void deleted()}
+												/>
+											{/key}
+										</div>
+										<div class="lg:hidden">{@render cover()}</div>
+									</aside>
+								</Resizable.Pane>
+							</Resizable.PaneGroup>
+						</div>
+						{#key draft}
+							<SaveBar
+								bind:this={saveBar}
+								{draft}
+								onproblem={(field: 'name' | 'slug') => void correct(field)}
 							/>
 						{/key}
-					</div>
-					<div class="lg:hidden">{@render cover()}</div>
-				</aside>
-			{:else}
-				<main class="relative flex min-w-0 flex-1 max-md:hidden">
-					<Empty.Root>
-						<Empty.Header>
-							<Empty.Media variant="icon"><ImagesIcon /></Empty.Media>
-							<Empty.Title>{m.studio_pick()}</Empty.Title>
-						</Empty.Header>
-					</Empty.Root>
-				</main>
-			{/if}
+					{:else}
+						<main class="relative flex min-w-0 flex-1">
+							<Empty.Root>
+								<Empty.Header>
+									<Empty.Media variant="icon"><ImagesIcon /></Empty.Media>
+									<Empty.Title>{m.studio_pick()}</Empty.Title>
+								</Empty.Header>
+							</Empty.Root>
+						</main>
+					{/if}
+				</Resizable.Pane>
+			</Resizable.PaneGroup>
 		</div>
 	{:else}
 		<main class="flex flex-1 items-center justify-center p-4">

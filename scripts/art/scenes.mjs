@@ -568,3 +568,86 @@ ${[0, 1, 2, 3]
 			small(450, 128, 0.32, 3, -8)
 	);
 }
+
+/**
+ * Deleting an album: the event photographer waves goodbye to the prints, which drop into a bin.
+ * Fills the top of a dialog, as in `liking`.
+ */
+export function farewell({ moving = false } = {}) {
+	reseed(47);
+	const cycle = 5;
+	const css = `
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,100%{transform:none}20%,70%{transform:translateY(3px) rotate(4deg)}45%{transform:translateY(1px) rotate(1deg)}}
+.wave{animation:wave 1s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}
+.lid{animation:lid ${cycle}s ease-in infinite}
+@keyframes lid{0%,68%{transform:none}76%{transform:rotate(-104deg)}79%{transform:rotate(-94deg)}82%,92%{transform:rotate(-104deg)}100%{transform:none}}
+.bin{animation:bin ${cycle}s ease-out infinite}
+@keyframes bin{0%,75%{transform:none}77%{transform:scale(1.05,.94)}80%{transform:scale(.98,1.03)}84%,100%{transform:none}}
+${[0, 1, 2]
+	.map((i) => {
+		const start = 2 + i * 18;
+		const y = [44, 104, 200][i];
+		return `.drop-${i}{animation:drop-${i} ${cycle}s ease-in infinite}
+@keyframes drop-${i}{0%,${start}%{transform:translateY(${-80 - y}px) rotate(${[-24, 20, -16][i]}deg)}${start + 24}%,100%{transform:translateY(${200 - y}px) rotate(${[8, -10, 6][i]}deg)}}`;
+	})
+	.join('\n')}`;
+	const metal = [0.7, 0.035, 250];
+	const print = (x, y, i, r) => T(x, y, 0.92, photo(1, r, i), 0, `drop-${i}`);
+	const bin =
+		P(
+			[
+				[-56, -112],
+				[56, -112],
+				[46, 0],
+				[-46, 0]
+			],
+			metal,
+			{ s: 26, z: 0.5, k: 0.26 }
+		) +
+		S('M-28 -92L-23 -14M0 -92L0 -14M28 -92L23 -14', [0.56, 0.035, 250], 5) +
+		P(RR(-62, -120, 124, 14, 4), [0.78, 0.03, 250], { s: 16 });
+	// Drawn from its hinge, standing open.
+	const lid = T(
+		62,
+		-120,
+		1,
+		T(
+			0,
+			0,
+			1,
+			P(
+				[
+					[-128, -2],
+					[-116, -16],
+					[-14, -16],
+					[0, -2]
+				],
+				[0.78, 0.03, 250],
+				{ s: 18 }
+			) + P(RR(-78, -26, 28, 11, 4), [0.56, 0.035, 250], { s: 10 }),
+			104
+		),
+		0,
+		'lid'
+	);
+	return wrap(
+		480,
+		230,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, 250), grad([0.9, 0.04, 255], [0.95, 0.03, 310], 0, 230), {
+				s: 70,
+				z: 0,
+				j: 0.01
+			}) +
+			T(140, 330, 1.02, eventPhotographer({ farewell: true })) +
+			F(E(346, 222, 74, 8, 14), '#15131c', 0.16) +
+			T(346, 222, 1, lid) +
+			F(E(346, 104, 54, 7, 12), C.dark) +
+			print(340, 44, 0, -14) +
+			print(354, 104, 1, 10) +
+			(moving ? print(344, 200, 2, -6) : '') +
+			T(346, 222, 1, bin, 0, 'bin')
+	);
+}

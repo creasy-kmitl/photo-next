@@ -220,7 +220,7 @@ export const albums = new Elysia()
 								nameEn: textOrNull('Name in English, or null if it has none'),
 								photos: t.Integer({ description: 'How many photos in it are ready to view' }),
 								thumbUrl: textOrNull(
-									'Address of a small copy of its first photo, or null if there is none'
+									'Address of a small copy of the earliest photo in it, or null if there is none'
 								)
 							}),
 							{

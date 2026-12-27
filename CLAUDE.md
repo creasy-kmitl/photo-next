@@ -85,6 +85,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Add, delete     | `plus`, `trash`                   |
 | Edit            | `pencil`                          |
 | Save, cancel    | `check`, `x`                      |
+| Undo changes    | `undo-2`                          |
 | Upload a photo  | `image-up`                        |
 | Passkey         | `key-round`                       |
 | Copy            | `copy`                            |

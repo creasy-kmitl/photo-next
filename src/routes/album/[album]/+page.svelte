@@ -28,6 +28,7 @@
 	import ShareButton from '#lib/components/album/share-button.svelte';
 	import Slideshow from '#lib/components/album/slideshow.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import PhotoSortMenu from '#lib/components/photo-sort-menu.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -41,6 +42,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { photoLayoutCookie, type PhotoLayout } from '#lib/photo-layout.js';
 	import { PhotoSelection } from '#lib/photo-selection.js';
+	import { keepPhotoSort, type PhotoSort } from '#lib/photo-sort.js';
 	import { share } from '#lib/share.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
@@ -54,7 +56,10 @@
 	const photos = $derived(
 		new AlbumPhotos(
 			album.slug,
-			data.favorites ? { favorites: true } : { section: data.section || undefined },
+			{
+				sort: data.sort,
+				...(data.favorites ? { favorites: true } : { section: data.section || undefined })
+			},
 			data.first,
 			...(data.opened ? [data.opened.page] : [])
 		)
@@ -177,6 +182,14 @@
 		topBar.ignoreScroll();
 	}
 
+	async function changeSort(sort: PhotoSort) {
+		keepPhotoSort(sort);
+		await invalidateAll();
+		selection = undefined;
+		await tick();
+		toFirstPhoto();
+	}
+
 	let grid = $state<{
 		placeOf: (element: Element | null) => number | undefined;
 		focus: (place: number) => HTMLElement | undefined;
@@ -244,14 +257,18 @@
 		showCurrentChoice();
 		return () => (choices = undefined);
 	};
+	/** Right below the bar, for people who are further down. */
+	function toFirstPhoto() {
+		if (!results) return;
+		const top = results.getBoundingClientRect().top - 128;
+		if (top < 0) scrollBy({ top, behavior: 'instant' });
+	}
 	afterNavigate(({ shallow, type, from, to }) => {
 		if (shallow) return;
 		showCurrentChoice();
 		selection = undefined;
-		if (type !== 'link' || from?.route.id !== to?.route.id || !results) return;
-		// Another section starts at its first photo, right below the bar.
-		const top = results.getBoundingClientRect().top - 128;
-		if (top < 0) scrollBy({ top, behavior: 'instant' });
+		// Another section starts at its first photo.
+		if (type === 'link' && from?.route.id === to?.route.id) toFirstPhoto();
 	});
 </script>
 
@@ -357,7 +374,9 @@
 							class="bg-transparent"
 						>
 							<PencilIcon data-icon="inline-start" />
-							{m.studio_edit()}
+							<!-- Phones have no room for all of it. -->
+							<span class="sm:hidden" aria-hidden="true">{m.edit()}</span>
+							<span class="max-sm:sr-only">{m.studio_edit()}</span>
 						</Button>
 					{/if}
 					{#if album.photos}
@@ -387,7 +406,7 @@
 			<div
 				data-top-bar
 				class={[
-					'sticky z-30 -my-3 flex items-center gap-3 py-3 transition-[top] duration-200 ease-out full-width-background motion-reduce:transition-none',
+					'sticky z-30 -my-3 flex items-center gap-2 py-3 transition-[top] duration-200 ease-out full-width-background motion-reduce:transition-none sm:gap-3',
 					rowAtTop && 'full-width-line',
 					topBar.away ? 'top-0 motion-reduce:top-12' : 'top-12'
 				]}
@@ -435,6 +454,14 @@
 						{/each}
 					</nav>
 				{/if}
+				<!-- On phones only the icon shows, as in the layout menu. -->
+				<PhotoSortMenu
+					sort={data.sort}
+					onselect={(sort: PhotoSort) => void changeSort(sort)}
+					disabled={!photos.total}
+					class="h-11 rounded-album"
+					labelClass="max-sm:sr-only"
+				/>
 				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
 				{#if selection}
 					<DownloadButton

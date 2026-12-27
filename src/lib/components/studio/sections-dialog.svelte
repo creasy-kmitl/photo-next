@@ -5,25 +5,20 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import TrashIcon from '@lucide/svelte/icons/trash';
 	import XIcon from '@lucide/svelte/icons/x';
-	import { createApi } from '#lib/api.js';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { AlbumDraft } from './album-draft.svelte';
 	import { showNumber } from './format';
 	import type { StudioAlbum } from './types';
 
 	type Section = StudioAlbum['sections'][number];
-	type Props = {
-		album: StudioAlbum;
-		open: boolean;
-		/** Loads the album again. */
-		onchange: () => Promise<unknown>;
-		ondeleted: (section: string) => void;
-	};
-	let { album, open = $bindable(), onchange, ondeleted }: Props = $props();
+	type Props = { draft: AlbumDraft; open: boolean };
+	let { draft, open = $bindable() }: Props = $props();
+	const album = $derived(draft.album);
 
 	let name = $state('');
 	let busy = $state(false);
@@ -31,38 +26,25 @@
 	let leaving = $state.raw<Section>();
 	let showEnglish = $state(false);
 	const english = $derived(showEnglish || album.sections.some(({ nameEn }) => nameEn));
-	const route = () => createApi(location.origin).v1.albums({ album: album.id }).sections;
 
-	async function change(work: () => Promise<{ error: unknown }>) {
-		busy = true;
-		failed = false;
-		const { error } = await work().catch((error: unknown) => ({ error }));
-		failed = Boolean(error);
-		// Also after a failure, because someone else may have changed the sections.
-		await onchange();
-		busy = false;
-		return !error;
-	}
-	async function add(event: SubmitEvent) {
+	function add(event: SubmitEvent) {
 		event.preventDefault();
-		const added = name.trim();
-		if (added && !busy && (await change(() => route().post({ name: added })))) name = '';
-	}
-	function move(from: number, by: number) {
-		const slugs = album.sections.map(({ slug }) => slug);
-		slugs.splice(from + by, 0, ...slugs.splice(from, 1));
-		void change(() => route().put({ sections: slugs }));
+		if (!name.trim()) return;
+		draft.sections.add(name.trim());
+		name = '';
 	}
 	function rename(section: Section, key: 'name' | 'nameEn', input: HTMLInputElement) {
 		const value = input.value.trim();
 		// A section always has a name.
-		if (value === (section[key] ?? '') || (!value && key === 'name'))
-			return void (input.value = section[key] ?? '');
-		void change(() => route()({ section: section.slug }).patch({ [key]: value || null }));
+		if (!value && key === 'name') input.value = section.name;
+		else draft.sections.rename(section.slug, { [key]: value || null });
 	}
 	async function remove(section: Section) {
 		leaving = undefined;
-		if (await change(() => route()({ section: section.slug }).delete())) ondeleted(section.slug);
+		busy = true;
+		failed = false;
+		await draft.removeSection(section.slug).catch(() => (failed = true));
+		busy = false;
 	}
 </script>
 
@@ -98,8 +80,8 @@
 							variant="ghost"
 							size="icon"
 							aria-label={m.sections_up({ name: section.name })}
-							disabled={!index || busy}
-							onclick={() => move(index, -1)}
+							disabled={!index}
+							onclick={() => draft.sections.move(index, -1)}
 						>
 							<ArrowUpIcon />
 						</Button>
@@ -107,8 +89,8 @@
 							variant="ghost"
 							size="icon"
 							aria-label={m.sections_down({ name: section.name })}
-							disabled={index === album.sections.length - 1 || busy}
-							onclick={() => move(index, 1)}
+							disabled={index === album.sections.length - 1}
+							onclick={() => draft.sections.move(index, 1)}
 						>
 							<ArrowDownIcon />
 						</Button>
@@ -134,7 +116,7 @@
 						placeholder={m.sections_new_example()}
 						aria-label={m.sections_new()}
 					/>
-					<Button type="submit" variant="outline" disabled={!name.trim() || busy}>
+					<Button type="submit" variant="outline" disabled={!name.trim()}>
 						<PlusIcon data-icon="inline-start" />
 						{m.sections_add()}
 					</Button>

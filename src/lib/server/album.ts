@@ -1,5 +1,6 @@
-import { and, asc, count, eq, exists, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
+import type { PhotoSort } from '../photo-sort';
 import type { createDb } from './db';
 import {
 	album,
@@ -17,6 +18,19 @@ import {
 } from './db/schema';
 
 type Db = ReturnType<typeof createDb>;
+
+/** How the photos of an album are sorted. Where the time is the same, the ID decides. */
+export const photoOrder = (sort: PhotoSort = 'newest') =>
+	[albumPhoto.takenAt, albumPhoto.photoId].map(sort === 'newest' ? desc : asc);
+/** The photos that this order has before or after one of them. */
+export function besidePhoto(
+	side: 'before' | 'after',
+	{ takenAt, id }: { takenAt: number; id: string },
+	sort: PhotoSort = 'newest'
+) {
+	const earlier = (side === 'before') === (sort === 'oldest');
+	return sql`(${albumPhoto.takenAt}, ${albumPhoto.photoId}) ${sql.raw(earlier ? '<' : '>')} (${takenAt}, ${id})`;
+}
 
 const cover = alias(file, 'cover');
 const logo = alias(file, 'logo');
@@ -118,20 +132,21 @@ type PhotoFilter = {
 	section?: string;
 	/** Only the viewer's favorites. */
 	favorites?: boolean;
+	sort?: PhotoSort;
 	photo?: string;
 	page?: number;
 	limit?: number;
 };
 
 /**
- * One page of an album's photos, in the order they were taken. With `photo`, the page that photo is on.
+ * One page of an album's photos, the newest first unless `sort` says otherwise. With `photo`, the page that photo is on.
  * Undefined when the album or that photo is not there for this viewer.
  */
 export async function listPhotos(
 	db: Db,
 	slugOrId: string,
 	seeHidden: boolean,
-	{ section: sectionSlug, favorites, photo: photoId, page = 1, limit = 60 }: PhotoFilter,
+	{ section: sectionSlug, favorites, sort, photo: photoId, page = 1, limit = 60 }: PhotoFilter,
 	viewerId?: string
 ) {
 	const id = await findAlbumId(db, slugOrId, seeHidden);
@@ -172,10 +187,8 @@ export async function listPhotos(
 			.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
 			.where(and(matches, eq(albumPhoto.photoId, photoId)));
 		if (!target) return;
-		// The same order as the list: by time, and by ID where the time is the same.
-		const before = await countWhere(
-			sql`(${albumPhoto.takenAt}, ${albumPhoto.photoId}) < (${target.takenAt.getTime()}, ${photoId})`
-		);
+		const place = { takenAt: target.takenAt.getTime(), id: photoId };
+		const before = await countWhere(besidePhoto('before', place, sort));
 		page = Math.floor(before / limit) + 1;
 	}
 
@@ -198,7 +211,7 @@ export async function listPhotos(
 			.leftJoin(thumb, eq(thumb.id, photo.thumbFileId))
 			.leftJoin(preview, eq(preview.id, photo.previewFileId))
 			.where(matches)
-			.orderBy(asc(albumPhoto.takenAt), asc(albumPhoto.photoId))
+			.orderBy(...photoOrder(sort))
 			.limit(limit)
 			.offset((page - 1) * limit),
 		countWhere()

@@ -11,36 +11,23 @@
 		open: boolean;
 		/** How many photos go into it. */
 		count: number;
-		/** Makes the section. Returns whether it worked. */
-		oncreate: (name: string) => Promise<boolean>;
+		oncreate: (name: string) => void;
 	};
 	let { open = $bindable(), count, oncreate }: Props = $props();
 	const id = $props.id();
 
 	let name = $state('');
-	let busy = $state(false);
-	let failed = $state(false);
 
-	async function create(event: SubmitEvent) {
+	function create(event: SubmitEvent) {
 		event.preventDefault();
-		const wanted = name.trim();
-		if (!wanted || busy) return;
-		busy = true;
-		failed = !(await oncreate(wanted));
-		busy = false;
-		if (failed) return;
+		if (!name.trim()) return;
+		oncreate(name.trim());
 		open = false;
 		name = '';
 	}
 </script>
 
-<Dialog.Root
-	bind:open
-	onOpenChange={() => {
-		name = '';
-		failed = false;
-	}}
->
+<Dialog.Root bind:open onOpenChange={() => (name = '')}>
 	<Dialog.Content>
 		<form onsubmit={create} class="contents">
 			<Dialog.Header>
@@ -49,19 +36,12 @@
 					{m.sections_new_with({ count: showNumber(count) })}
 				</Dialog.Description>
 			</Dialog.Header>
-			<Field.Field data-invalid={failed}>
+			<Field.Field>
 				<Field.Label for="{id}-name">{m.sections_name()}</Field.Label>
-				<Input
-					id="{id}-name"
-					bind:value={name}
-					maxlength={120}
-					autocomplete="off"
-					aria-invalid={failed}
-				/>
-				{#if failed}<Field.Error>{m.photos_change_failed()}</Field.Error>{/if}
+				<Input id="{id}-name" bind:value={name} maxlength={120} autocomplete="off" />
 			</Field.Field>
 			<Dialog.Footer>
-				<Button type="submit" disabled={!name.trim() || busy}>
+				<Button type="submit" disabled={!name.trim()}>
 					<PlusIcon data-icon="inline-start" />
 					{m.sections_add()}
 				</Button>

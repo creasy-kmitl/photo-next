@@ -4,7 +4,7 @@ import { getPhoto, listPhotos, setFavorite } from '../../album';
 import { createDb } from '../../db';
 import { downloadPhoto, downloadPhotos } from '../../download';
 import { getEnv, getUser } from '../../env';
-import { text, textOrNull } from '../fields';
+import { photoSort, text, textOrNull } from '../fields';
 import { problem } from '../problem';
 import { found, requireUserId, seeHidden } from '../request';
 import { albumParams } from './albums';
@@ -36,7 +36,7 @@ export const photos = new Elysia()
 			detail: {
 				summary: "List an album's photos",
 				description:
-					'One page at a time, in the order they were taken. Only photos that are ready to view.',
+					'One page at a time, the newest first unless `sort` says otherwise. Only photos that are ready to view.',
 				tags: ['Photos']
 			},
 			params: albumParams,
@@ -53,6 +53,7 @@ export const photos = new Elysia()
 							'`true` to show only the favorites of the person who asks, who must be logged in'
 					})
 				),
+				sort: t.Optional(photoSort),
 				photo: t.Optional(
 					t.String({
 						maxLength: 100,

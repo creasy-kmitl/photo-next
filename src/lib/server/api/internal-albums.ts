@@ -7,7 +7,7 @@ import { afterwards, getEnv } from '../env';
 import { cleanUp, deleteAlbum } from '../remove';
 import { getStudioAlbum, listStudioPhotos } from '../studio';
 import { albumStorage } from '../upload';
-import { text, textOrNull } from './fields';
+import { photoSort, text, textOrNull } from './fields';
 import { problem } from './problem';
 import { found, requireScope } from './request';
 
@@ -140,7 +140,7 @@ export const internalAlbums = new Elysia()
 			detail: {
 				summary: 'List the photos of an album for sorting them',
 				description:
-					'In the order they were taken, each with the sections it is in. Ask for more with `after`. For staff.',
+					'The newest first unless `sort` says otherwise, each with the sections it is in. Ask for more with `after`. For staff.',
 				tags: ['Studio']
 			},
 			params,
@@ -151,8 +151,12 @@ export const internalAlbums = new Elysia()
 				unsorted: t.Optional(
 					t.Boolean({ description: 'Only photos that are in no section, when true' })
 				),
+				sort: t.Optional(photoSort),
 				after: t.Optional(
-					t.String({ maxLength: 200, description: 'The `next` of the answer before this one' })
+					t.String({
+						maxLength: 200,
+						description: 'The `next` of the answer before this one, which had the same `sort`'
+					})
 				),
 				limit: t.Optional(
 					t.Integer({ minimum: 1, maximum: 500, description: 'Photos to send, 60 if left out' })

@@ -1,7 +1,8 @@
 // What the studio shows. All of it is only for staff, because it includes hidden albums.
 import { and, asc, count, eq, exists, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { findAlbumId } from './album';
+import type { PhotoSort } from '../photo-sort';
+import { besidePhoto, findAlbumId, photoOrder } from './album';
 import type { createDb } from './db';
 import {
 	album,
@@ -94,20 +95,21 @@ type PhotoFilter = {
 	section?: string;
 	/** Only the photos that are in no section. */
 	unsorted?: boolean;
-	/** The `next` of the page before. */
+	sort?: PhotoSort;
+	/** The `next` of the page before, which had the same `sort`. */
 	after?: string;
 	limit?: number;
 };
 
 /**
- * Photos of an album in the order they were taken, with the sections they are in. Goes on from a
+ * Photos of an album, the newest first by default, with the sections they are in. Goes on from a
  * photo and not from a number, because photos come and go while people work on the album.
  * Undefined when there is no such album.
  */
 export async function listStudioPhotos(
 	db: Db,
 	slugOrId: string,
-	{ section: slug, unsorted, after, limit = 60 }: PhotoFilter
+	{ section: slug, unsorted, sort, after, limit = 60 }: PhotoFilter
 ) {
 	const id = await findAlbumId(db, slugOrId, true);
 	if (!id) return;
@@ -152,12 +154,10 @@ export async function listStudioPhotos(
 			.where(
 				and(
 					matches,
-					photoId
-						? sql`(${albumPhoto.takenAt}, ${albumPhoto.photoId}) > (${Number(time)}, ${photoId})`
-						: undefined
+					photoId ? besidePhoto('after', { takenAt: Number(time), id: photoId }, sort) : undefined
 				)
 			)
-			.orderBy(asc(albumPhoto.takenAt), asc(albumPhoto.photoId))
+			.orderBy(...photoOrder(sort))
 			.limit(limit + 1),
 		db
 			.select({ total: count() })

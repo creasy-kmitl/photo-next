@@ -6,14 +6,13 @@
 	import TrashIcon from '@lucide/svelte/icons/trash';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { flushSync, onMount, tick, untrack, type Snippet } from 'svelte';
-	import { invalidate } from '$app/navigation';
-	import { createApi } from '#lib/api.js';
+	import { goto, invalidate } from '$app/navigation';
 	import shooting from '#lib/assets/shooting.svg';
 	import shootingStill from '#lib/assets/shooting-still.svg';
 	import ShortcutsDialog from '#lib/components/album/shortcuts-dialog.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import PhotoMenu from '#lib/components/photo-menu.svelte';
-	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
+	import PhotoSortMenu from '#lib/components/photo-sort-menu.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -22,40 +21,43 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { nearEnd, PhotoPicker } from '#lib/photo-picker.js';
 	import { PhotoSelection } from '#lib/photo-selection.js';
-	import { mostAtOnce, uploads, type SentPhoto } from '#lib/uploads.svelte.js';
+	import { keepPhotoSort, type PhotoSort } from '#lib/photo-sort.js';
+	import { mostAtOnce, uploads, type Finished } from '#lib/uploads.svelte.js';
+	import type { AlbumDraft } from './album-draft.svelte';
 	import ArrangeItems from './arrange-items.svelte';
 	import BenchTile from './bench-tile.svelte';
 	import { scrollWhileDragging, type Dragging } from './dragging.svelte';
 	import { showNumber } from './format';
 	import NewSection from './new-section.svelte';
 	import SectionsDialog from './sections-dialog.svelte';
-	import { StudioPhotos, type StudioFilter } from './studio-photos.svelte';
-	import type { StudioAlbum, StudioPhotoPage } from './types';
+	import { savedPhotos, StudioPhotos, type StudioFilter } from './studio-photos.svelte';
+	import type { StudioPhoto, StudioPhotoPage } from './types';
 	import UploadButton from './upload-button.svelte';
 
 	/** Make a new one for every album. */
 	type Props = {
-		album: StudioAlbum;
+		draft: AlbumDraft;
 		/** The photos that the address asks for. */
-		photos: { filter: StudioFilter; first: StudioPhotoPage };
+		photos: { filter: StudioFilter; sort: PhotoSort; first: StudioPhotoPage };
 		isAdmin: boolean;
 		dragging: Dragging;
 		address: (place: StudioFilter) => string;
-		/** Loads the album again. */
-		onchange: () => Promise<unknown>;
 		/** Shows a short message. */
 		say: (text: string, failed?: boolean) => void;
 		/** Lies over the photos while files are dragged. */
 		cover: Snippet;
 	};
-	let { album, photos: asked, isAdmin, dragging, address, onchange, say, cover }: Props = $props();
+	let { draft, photos: asked, isAdmin, dragging, address, say, cover }: Props = $props();
+	const album = $derived(draft.album);
 
-	const { filter, first } = $derived(asked);
+	const { filter, sort, first } = $derived(asked);
 	const photos = $derived(
 		new StudioPhotos(
 			untrack(() => album.id),
 			filter,
-			first
+			first,
+			sort,
+			untrack(() => draft.photos)
 		)
 	);
 	const section = $derived(filter.section);
@@ -67,23 +69,39 @@
 	let stopButton = $state<HTMLElement | null>(null);
 	let sorting = $state(false);
 	let naming = $state(false);
-	let deleting = $state(false);
 	let showingShortcuts = $state(false);
 	let busy = $state(false);
 	/** Of a right click. */
 	let menuOpen = $state(false);
 	let menuPlaces = $state.raw<number[]>([]);
-	/** What the open dialog is about: the chosen photos, or one that is not chosen. */
+	/** Which photos go into a new section: the chosen ones, or one that is not chosen. */
 	let subject = $state.raw<number[]>([]);
 
 	/** Something is about photos at certain places. New photos would move them, so those wait. */
-	const holding = $derived(
-		Boolean(selection) || menuOpen || naming || deleting || dragging.what === 'photos'
-	);
-	let held: SentPhoto[] = [];
+	const holding = $derived(Boolean(selection) || menuOpen || naming || dragging.what === 'photos');
+	let held: Finished[] = [];
 	let isOld = false;
+	/** Puts photos in a section that is not saved yet, and waits for it too. */
+	function putInUnsaved(finished: Finished[]) {
+		for (const { slug: key } of album.sections.filter(({ slug }) => draft.sections.isNew(slug))) {
+			const some = finished.filter(({ unsaved }) => unsaved === key);
+			draft.photos.put(
+				some.flatMap(({ photo }) => photo ?? []),
+				key,
+				true
+			);
+			// The album had these already.
+			const ids = some.filter(({ photo }) => !photo).map(({ id }) => id);
+			const find = (photos: StudioPhoto[]) => photos.filter(({ id }) => ids.includes(id));
+			if (ids.length)
+				savedPhotos(album.id, {}, (photos) => find(photos).length === ids.length)
+					.then((photos) => draft.photos.put(find(photos), key, true))
+					.catch(() => say(m.photos_change_failed(), true));
+		}
+	}
 	function catchUp() {
-		for (const photo of held) photos.add(photo);
+		for (const { photo } of held) if (photo) photos.add(photo);
+		putInUnsaved(held);
 		held = [];
 		if (isOld && !uploads.busy) {
 			isOld = false;
@@ -93,7 +111,7 @@
 	onMount(() =>
 		uploads.listen((finished) => {
 			if (finished.album !== album.id) return;
-			if (finished.photo) held.push(finished.photo);
+			if (finished.photo || finished.unsaved) held.push(finished);
 			// A photo that the album had already may be new in this section.
 			else if (finished.section) isOld = true;
 			if (!holding) catchUp();
@@ -125,8 +143,24 @@
 		if (photos === before) return;
 		before = photos;
 		untrack(() => (selection = undefined));
-		held = [];
+		held = held.filter(({ unsaved }) => unsaved);
 		scroller.scrollTop = 0;
+	});
+
+	/** Shows what was just saved. */
+	export async function reload() {
+		const saved = section && draft.sections.isNew(section)?.saved.slug;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page makes the address
+		if (saved) return goto(address({ section: saved }), { replace: true, reset: false });
+		selection = undefined;
+		held = held.filter(({ unsaved }) => unsaved);
+		await photos.reload();
+	}
+	// It was deleted, or it was new and people changed their mind.
+	$effect(() => {
+		if (!section || draft.saving || album.sections.some(({ slug }) => slug === section)) return;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the page makes the address
+		void goto(address({}), { replace: true, reset: false });
 	});
 
 	const picker = new PhotoPicker({
@@ -140,38 +174,34 @@
 	});
 	function onkeydown(event: KeyboardEvent) {
 		// Not while a phone or tablet shows the details in its place.
-		if (!list?.offsetParent) return;
+		if (!list?.offsetParent || draft.saving) return;
 		picker.onkeydown(event);
 		const inPage = !(event.target as Element).closest?.(
 			'input, textarea, [contenteditable], [role=dialog], [role=alertdialog], [role=menu]'
 		);
 		if ((event.key === 'Delete' || event.key === 'Backspace') && inPage && selection?.size) {
 			event.preventDefault();
-			askToDelete(selection.places);
+			void remove(selection.places);
 		}
 	}
 
-	const route = () => createApi(location.origin).v1.albums({ album: album.id });
-	/** The API takes this many at a time. */
-	const most = 500;
-	async function inParts(ids: string[], send: (part: string[]) => Promise<{ error: unknown }>) {
-		for (let from = 0; from < ids.length; from += most) {
-			const part = ids.slice(from, from + most);
-			const { error } = await send(part).catch((error: unknown) => ({ error }));
-			if (error) return ids.slice(0, from);
-		}
-		return ids;
-	}
-	/** Does something with the chosen photos, also with those that are not loaded yet. */
-	async function change(places: number[], work: (ids: string[]) => Promise<string[]>) {
-		if (busy || !places.length) return [];
+	/** Does something with these photos, also with those that are not loaded yet. */
+	async function change(places: number[], work: (photos: StudioPhoto[]) => void) {
+		if (busy || !places.length) return 0;
 		busy = true;
-		const chosen = await photos.at(places);
-		const done = chosen ? await work(chosen.map(({ id }) => id)) : [];
+		// One that was dragged or right-clicked by itself leaves the choice alone.
+		const wereChosen = areChosen(places);
+		const found = await photos.at(places);
 		busy = false;
-		if (done.length < places.length) say(m.photos_change_failed(), true);
-		if (done.length) void onchange();
-		return done;
+		if (!found) {
+			say(m.photos_change_failed(), true);
+			return 0;
+		}
+		const before = photos.total;
+		work(found);
+		// When some left this list, the rest is at other places now.
+		if (wereChosen || photos.total !== before) void stop();
+		return found.length;
 	}
 
 	const allIn = (slug: string, places: number[]) =>
@@ -181,62 +211,22 @@
 		subject = places;
 		naming = true;
 	}
-	function askToDelete(places: number[]) {
-		subject = places;
-		deleting = true;
-	}
 
 	async function put(slug: string, places: number[], into: boolean) {
-		const { name, nameEn } = album.sections.find((section) => section.slug === slug) ?? {
-			name: slug,
-			nameEn: null
-		};
-		// One that was dragged or right-clicked by itself leaves the choice alone.
-		const wereChosen = areChosen(places);
-		const done = await change(places, (ids) =>
-			inParts(ids, (part) =>
-				route()
-					.sections({ section: slug })
-					.photos.patch(into ? { add: part } : { remove: part })
-			)
-		);
-		if (!done.length) return;
-		// The rest would be at other places now.
-		const moved = photos.move(done, slug, into);
-		// After a failure the choice stays, for another try.
-		if (moved || (wereChosen && done.length === places.length)) void stop();
-		const text = { count: showNumber(done.length), section: localized(name, nameEn) };
+		const section = album.sections.find((section) => section.slug === slug);
+		const done = await change(places, (found) => draft.photos.put(found, slug, into));
+		if (!done || !section) return;
+		const { name, nameEn } = section;
+		const text = { count: showNumber(done), section: localized(name, nameEn) };
 		say(into ? m.photos_dropped(text) : m.photos_taken_out(text));
 	}
-	/** Makes a section for them. */
-	async function putInNew(name: string) {
-		const places = subject;
-		const { data } = await route()
-			.sections.post({ name })
-			.catch(() => ({ data: null }));
-		if (!data) return false;
-		await onchange();
-		void put(data.slug, places, true);
-		return true;
+	async function remove(places: number[]) {
+		const done = await change(places, (found) => draft.removePhotos(found));
+		if (done) say(m.photos_delete_later({ count: showNumber(done) }));
 	}
-	async function remove() {
-		deleting = false;
-		const done = await change(subject, (ids) =>
-			inParts(ids, (part) => route().photos.delete({ photos: part }))
-		);
-		if (!done.length) return;
-		photos.remove(done);
-		void stop();
-	}
-	async function useAsCover(place: number) {
-		const wasChosen = areChosen([place]);
-		const photo = photos.shown[place];
-		const { error } = await route()
-			.patch({ cover: photo.id })
-			.catch((error: unknown) => ({ error }));
-		if (error) return say(m.photos_change_failed(), true);
-		if (wasChosen) void stop();
-		await onchange();
+	function useAsCover(place: number) {
+		if (areChosen([place])) void stop();
+		draft.useAsCover(photos.shown[place]);
 	}
 
 	/** The places of the photos that are being dragged. */
@@ -251,7 +241,7 @@
 	export const dropOn = (slug: string) => void put(slug, dragged, true);
 
 	const connected = $derived(album.storage === 'active');
-	const target = $derived({ album: { id: album.id, name: album.name }, section });
+	const target = $derived(draft.target(section));
 </script>
 
 <svelte:window {onkeydown} />
@@ -285,14 +275,14 @@
 		allIn={(slug: string) => allIn(slug, places)}
 		onput={(slug: string, into: boolean) => void put(slug, places, into)}
 		onnew={() => askForName(places)}
-		oncover={isAdmin ? () => void useAsCover(places[0]) : undefined}
+		oncover={isAdmin ? () => useAsCover(places[0]) : undefined}
 		single={places.length === 1}
 	/>
 {/snippet}
 
-<div class="flex min-h-0 flex-1 flex-col">
+<div class="flex min-h-0 flex-1 flex-col" inert={draft.saving}>
 	{#if album.photos || album.sections.length}
-		<div class="flex items-center gap-3 px-4 pb-3">
+		<div class="@container flex items-center gap-3 px-4 pb-3">
 			{#if selection && !dragging.what}
 				<div class="flex min-w-0 flex-1" data-choosing>
 					<Button
@@ -322,7 +312,7 @@
 					<Button
 						variant="destructive"
 						disabled={!selection.size || busy}
-						onclick={() => askToDelete(selection!.places)}
+						onclick={() => void remove(selection!.places)}
 					>
 						<TrashIcon data-icon="inline-start" />
 						{m.photos_delete()}
@@ -352,6 +342,15 @@
 						{m.sections_manage()}
 					</Button>
 				</nav>
+				<PhotoSortMenu
+					{sort}
+					onselect={(sort: PhotoSort) => {
+						keepPhotoSort(sort);
+						void invalidate('studio:photos');
+					}}
+					disabled={!photos.total}
+					labelClass="@max-2xl:sr-only"
+				/>
 				<Button
 					bind:ref={startButton}
 					variant="outline"
@@ -366,7 +365,11 @@
 		</div>
 	{/if}
 	<div class="relative flex min-h-0 flex-1 flex-col">
-		<div bind:this={scroller} class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1 pb-32">
+		<div
+			bind:this={scroller}
+			class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1"
+			style:padding-bottom="max(8rem, {uploads.covers + 32}px)"
+		>
 			{#if !connected}
 				<p
 					role="alert"
@@ -384,7 +387,7 @@
 						<ContextMenu.Separator />
 						{@render arrange(menuPlaces)}
 						<ContextMenu.Separator />
-						<ContextMenu.Item variant="destructive" onSelect={() => askToDelete(menuPlaces)}>
+						<ContextMenu.Item variant="destructive" onSelect={() => void remove(menuPlaces)}>
 							<TrashIcon />
 							{m.photos_delete()}
 							<ContextMenu.Shortcut>Delete</ContextMenu.Shortcut>
@@ -481,31 +484,10 @@
 	{m.photos_dragging({ count: showNumber(dragged.length) })}
 </div>
 
-<SectionsDialog
-	{album}
-	bind:open={sorting}
-	{onchange}
-	ondeleted={() => void invalidate('studio:photos')}
+<SectionsDialog {draft} bind:open={sorting} />
+<NewSection
+	bind:open={naming}
+	count={subject.length}
+	oncreate={(name: string) => void put(draft.sections.add(name), subject, true)}
 />
-<NewSection bind:open={naming} count={subject.length} oncreate={putInNew} />
 {#if showingShortcuts}<ShortcutsDialog bind:open={showingShortcuts} studio />{/if}
-<AlertDialog.Root bind:open={deleting}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>
-				{m.photos_delete_title({ count: showNumber(subject.length) })}
-			</AlertDialog.Title>
-			<AlertDialog.Description>{m.photos_delete_what()}</AlertDialog.Description>
-		</AlertDialog.Header>
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel>
-				<XIcon data-icon="inline-start" />
-				{m.cancel()}
-			</AlertDialog.Cancel>
-			<AlertDialog.Action variant="destructive" onclick={() => void remove()}>
-				<TrashIcon data-icon="inline-start" />
-				{m.photos_delete_go()}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>

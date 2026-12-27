@@ -104,14 +104,28 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	const name = details.getByLabel('ชื่ออัลบั้ม', { exact: true });
 	await expect(name).toBeFocused();
 	await name.fill('Bench Night');
-	await expect(page.getByRole('heading', { name: 'Bench Night', level: 1 })).toBeVisible();
-	await expect(details.getByLabel('ลิงก์', { exact: true })).toHaveValue('bench-night');
-
 	// A date is where the page once broke.
 	await details.getByLabel('วันจัดงาน').click();
 	await page.getByRole('button', { name: /15/ }).first().click();
 	await expect(details.getByLabel('วันจัดงาน')).toContainText('15');
-	await expect(details.getByText('บันทึกแล้ว')).toBeVisible();
+	// Nothing changes before it is saved.
+	const save = page.getByRole('button', { name: 'บันทึกการเปลี่ยนแปลง' });
+	const undo = page.getByRole('button', { name: 'ยกเลิกการเปลี่ยนแปลง' });
+	const title = page.getByRole('heading', { level: 1 });
+	await expect(title).toHaveText('อัลบั้มใหม่');
+	await save.click();
+	await expect(title).toHaveText('Bench Night');
+	await expect(page.getByText('บันทึกแล้ว', { exact: true })).toBeVisible();
+	await expect(save).toBeDisabled();
+	await expect(details.getByLabel('ลิงก์', { exact: true })).toHaveValue('bench-night');
+	const saved = async () => {
+		const answer = await page.request.get('/api/internal/albums/bench-night');
+		const { photos, sections } = (await answer.json()) as {
+			photos: number;
+			sections: { name: string; photos: number }[];
+		};
+		return [photos, ...sections.map(({ name, photos }) => `${name} ${photos}`)].join(', ');
+	};
 
 	const photos = page.locator('[data-photo]');
 	const sections = page.getByRole('navigation', { name: 'ช่วงงาน' });
@@ -130,7 +144,7 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(page.getByRole('dialog')).toBeHidden();
 	const concert = sections.getByRole('link', { name: 'Concert' });
 
-	await photos.first().dragTo(concert);
+	await photos.last().dragTo(concert);
 	await expect(concert).toContainText('1');
 
 	// One is in the album already, so only its section is new.
@@ -139,6 +153,30 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(uploads).toContainText('ข้ามรูปซ้ำ 1 รูป');
 	await expect(concert).toContainText('3');
 	await expect(photos).toHaveCount(3);
+	// New photos are there at once, the section is not.
+	expect(await saved()).toBe('3');
+
+	// Another order is no change to the album, and keeps the changes that are there.
+	const ids = () => photos.evaluateAll((all) => all.map((one) => one.getAttribute('data-photo')));
+	const newest = await ids();
+	const sort = page.getByRole('button', { name: 'เรียงรูปตาม' });
+	await sort.click();
+	await page.getByRole('menuitemradio', { name: 'เก่าสุดก่อน' }).click();
+	await expect.poll(ids).toEqual(newest.toReversed());
+	await expect(concert).toContainText('3');
+	await sort.click();
+	await page.getByRole('menuitemradio', { name: 'ใหม่สุดก่อน' }).click();
+	await expect.poll(ids).toEqual(newest);
+
+	// It can be opened before it is saved, and stays open when it is.
+	await concert.click();
+	await expect(photos).toHaveCount(3);
+	await save.click();
+	await expect(page).toHaveURL(/section=concert/);
+	await expect(photos).toHaveCount(3);
+	expect(await saved()).toBe('3, Concert 3');
+	await sections.getByRole('link', { name: 'ทั้งหมด' }).click();
+	await expect(page).not.toHaveURL(/section/);
 
 	await photos.first().click();
 	await page.keyboard.press('ControlOrMeta+a');
@@ -196,21 +234,89 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(photos.first().getByRole('checkbox')).toBeFocused();
 	await photos.first().click({ button: 'right' });
 	await menu.getByRole('menuitem', { name: 'ลบ' }).click();
-	await expect(page.getByRole('alertdialog')).toContainText('ลบ 1 รูปถาวร');
-	await page.getByRole('button', { name: 'ลบรูป' }).click();
 	await expect(photos).toHaveCount(2);
+
+	// Going back to what was saved brings it all back.
+	const dialog = page.getByRole('alertdialog');
+	await undo.click();
+	await dialog.getByRole('button', { name: 'ยกเลิกการเปลี่ยนแปลง' }).click();
+	await expect(photos).toHaveCount(3);
+	await expect(sections.getByRole('link', { name: 'Encore' })).toBeHidden();
+	await expect(concert).toContainText('3');
+	await expect(save).toBeDisabled();
 
 	await photos.first().click();
 	await page.keyboard.press('Delete');
-	await page.getByRole('button', { name: 'ลบรูป' }).click();
-	await expect(photos).toHaveCount(1);
+	await expect(photos).toHaveCount(2);
+	expect(await saved()).toBe('3, Concert 3');
 
-	await page.goto('/album/bench-night');
+	// Asks before the changes are lost, but not between sections.
+	await concert.click();
+	await expect(page).toHaveURL(/section=concert/);
+	await expect(photos).toHaveCount(2);
+	const view = details.getByRole('link', { name: 'ดูหน้าอัลบั้ม' });
+	await view.click();
+	await dialog.getByRole('button', { name: 'แก้ต่อ' }).click();
+	await expect(photos).toHaveCount(2);
+	const asked = page.waitForEvent('dialog');
+	await page.close({ runBeforeUnload: true });
+	const question = await asked;
+	expect(question.type()).toBe('beforeunload');
+	await question.dismiss();
+	await expect(photos).toHaveCount(2);
+
+	// Saving on the way out says that photos are deleted for good.
+	await view.click();
+	await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click();
+	const sure = page.getByRole('alertdialog', { name: 'ลบ 1 รูปถาวร' });
+	await sure.getByRole('button', { name: 'บันทึกและลบรูป' }).click();
+	await expect(page).toHaveURL('/album/bench-night');
+	expect(await saved()).toBe('2, Concert 2');
+
 	await page.getByRole('link', { name: 'แก้ไขในสตูดิโอ' }).click();
 	await details.getByRole('button', { name: 'ลบอัลบั้ม' }).click();
-	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('textbox').fill('Bench Night');
-	await dialog.getByRole('button', { name: 'ลบอัลบั้ม' }).click();
+	const typing = page.getByRole('dialog');
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await typing.getByRole('button', { name: 'คัดลอกชื่อ' }).click();
+	await expect(typing.getByRole('status')).toHaveText('คัดลอกแล้ว');
+	await typing.getByRole('textbox').focus();
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect(typing.getByRole('textbox')).toHaveValue('Bench Night');
+	await typing.getByRole('button', { name: 'ลบอัลบั้ม' }).click();
 	await expect(page).toHaveURL('/studio/albums');
 	await expect(page.getByRole('link', { name: /Bench Night/ })).toBeHidden();
+});
+
+test('people can change how wide the panels are, and it stays that way', async ({ page }) => {
+	await page.goto('/login');
+	await logInWithCreasy(page, 'boss');
+	await expect(page.getByRole('button', { name: 'บอส' })).toBeVisible();
+	const made = await page.request.post('/api/v1/albums', { data: { name: 'Panels' } });
+	const { id } = (await made.json()) as { id: string };
+	await page.setViewportSize({ width: 1400, height: 800 });
+	await page.goto(`/studio/albums/${id}`);
+
+	const list = page.getByRole('navigation', { name: 'อัลบั้มทั้งหมด' });
+	const details = page.getByRole('complementary', { name: 'รายละเอียด' });
+	const widths = async () =>
+		[(await list.boundingBox())!, (await details.boundingBox())!].map(({ width }) =>
+			Math.round(width / 5)
+		);
+	expect(await widths()).toEqual([58, 70]);
+	const drag = async (name: string, by: number) => {
+		const { x, y, height } = (await page.getByRole('separator', { name }).boundingBox())!;
+		await page.mouse.move(x, y + height / 3);
+		await page.mouse.down();
+		await page.mouse.move(x + by, y + height / 3, { steps: 5 });
+		await page.mouse.up();
+	};
+	await drag('ปรับความกว้าง: อัลบั้มทั้งหมด', 100);
+	await drag('ปรับความกว้าง: รายละเอียด', -60);
+	expect(await widths()).toEqual([78, 82]);
+	await page.reload();
+	expect(await widths()).toEqual([78, 82]);
+	// Never so narrow that it cannot be used.
+	await drag('ปรับความกว้าง: อัลบั้มทั้งหมด', -900);
+	expect(await widths()).toEqual([48, 82]);
+	await page.request.delete(`/api/internal/albums/${id}`, { data: { name: 'Panels' } });
 });

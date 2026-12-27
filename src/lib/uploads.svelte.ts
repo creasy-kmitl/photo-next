@@ -29,8 +29,15 @@ const lost: UploadProblem[] = [
 	'section-gone'
 ];
 
-/** Where photos go. */
-export type UploadTarget = { album: { id: string; name: string }; section?: string };
+/**
+ * Where photos go. `unsaved`: a section that people made and did not save yet. Its slug comes when
+ * they do, maybe while photos are on their way.
+ */
+export type UploadTarget = {
+	album: { id: string; name: string };
+	section?: string;
+	unsaved?: { key: string; saved: { slug?: string } };
+};
 
 export class Upload {
 	readonly id = crypto.randomUUID();
@@ -59,8 +66,17 @@ export type SentPhoto = {
 	takenAt: string;
 	sections: string[];
 };
-/** `photo` is missing when the album had it already. Then only its section can be new. */
-type Finished = { album: string; section?: string; photo?: SentPhoto };
+/**
+ * `photo` is missing when the album had it already. Then only its section can be new. `unsaved` is
+ * the key of a section that the photo still has to be put in.
+ */
+export type Finished = {
+	album: string;
+	id: string;
+	section?: string;
+	unsaved?: string;
+	photo?: SentPhoto;
+};
 
 class Failure extends Error {
 	constructor(readonly problem: UploadProblem) {
@@ -126,6 +142,9 @@ export class Uploads {
 	items = $state<Upload[]>([]);
 	/** The list of photos is open, and not only its title. */
 	open = $state(true);
+	/** How high the list is on the page. What scrolls below it leaves this much room at its end. */
+	listHeight = $state(0);
+	readonly covers = $derived(this.items.length ? this.listHeight : 0);
 	/** Files that are over the most at once. */
 	later = $state.raw<{ target: UploadTarget; files: File[] }[]>([]);
 	/** Set while people are asked whether to send files that do not fit. */
@@ -268,17 +287,32 @@ export class Uploads {
 		const photos = `/api/v1/albums/${target.album.id}/photos`;
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only for this request
 		const query = new URLSearchParams({ name: file.name.slice(-200), checksum });
-		if (target.section) query.set('section', target.section);
+		let section = target.section ?? target.unsaved?.saved.slug;
+		if (section) query.set('section', section);
 		// The last tenth is for the small copies.
 		const onprogress = (part: number) => (item.progress = part * 90);
 		const { id, duplicate, ready } = await read<{ id: string; duplicate: boolean; ready: boolean }>(
 			send('POST', `${photos}?${query}`, file, { type, signal, onprogress })
 		);
+		/** The section was saved while the photo was on its way. */
+		const catchUp = async () => {
+			const made = target.unsaved?.saved.slug;
+			if (section || !made) return;
+			const answer = await fetch(`/api/v1/albums/${target.album.id}/sections/${made}/photos`, {
+				method: 'PATCH',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ add: [id] })
+			}).catch(() => undefined);
+			if (!answer?.ok) throw new Failure(answer ? 'failed' : 'network');
+			section = made;
+		};
 		const tell = (photo?: SentPhoto) => {
-			const finished = { album: target.album.id, section: target.section, photo };
+			const unsaved = section ? undefined : target.unsaved?.key;
+			const finished = { album: target.album.id, id, section, unsaved, photo };
 			for (const listener of this.#listeners) listener(finished);
 		};
 		if (ready) {
+			await catchUp();
 			item.progress = 100;
 			item.status = 'same';
 			tell();
@@ -297,9 +331,10 @@ export class Uploads {
 			const photo = await read<Pick<SentPhoto, 'id' | 'thumbUrl' | 'takenAt'>>(
 				send('PUT', `${photos}/${id}/copies`, form, { signal })
 			);
+			await catchUp();
 			item.progress = 100;
 			item.status = 'done';
-			tell({ ...photo, name: file.name, sections: target.section ? [target.section] : [] });
+			tell({ ...photo, name: file.name, sections: section ? [section] : [] });
 		} catch (error) {
 			// The original arrived, but nobody wants it now.
 			if (signal.aborted && !duplicate)

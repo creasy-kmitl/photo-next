@@ -3,68 +3,53 @@
 	import ImageUpIcon from '@lucide/svelte/icons/image-up';
 	import ShuffleIcon from '@lucide/svelte/icons/shuffle';
 	import TrashIcon from '@lucide/svelte/icons/trash';
-	import { createApi } from '#lib/api.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { photoFiles, photoType } from '#lib/photo-type.js';
 	import { coverSide, logoSide } from '#lib/picture-sizes.js';
-	import type { StudioAlbum } from './types';
+	import type { AlbumDraft, PictureKind } from './album-draft.svelte';
 
-	type Props = { album: StudioAlbum; disabled: boolean; onchange: () => Promise<unknown> };
-	let { album, disabled, onchange }: Props = $props();
+	type Props = { draft: AlbumDraft; disabled: boolean };
+	let { draft, disabled }: Props = $props();
+	const album = $derived(draft.album);
 
-	type Which = 'cover' | 'logo';
-	let inputs = $state<Partial<Record<Which, HTMLInputElement>>>({});
+	let inputs = $state<Partial<Record<PictureKind, HTMLInputElement>>>({});
 	let busy = $state(false);
-	let problem = $state<Partial<Record<Which, string>>>({});
+	let problem = $state<Partial<Record<PictureKind, string>>>({});
 
 	const sizes = {
 		cover: [coverSide, 'image/jpeg'],
 		// PNG, so that the logo can be see-through.
 		logo: [logoSide, 'image/png']
 	} as const;
-	const route = () => createApi(location.origin).v1.albums({ album: album.id });
 
-	async function change(which: Which, work: () => Promise<boolean>) {
-		busy = true;
-		problem = {};
-		try {
-			if (!(await work())) problem = { [which]: m.save_failed() };
-			else await onchange();
-		} catch {
-			problem = { [which]: m.save_failed() };
-		}
-		busy = false;
-	}
-
-	async function choose(which: Which, event: Event & { currentTarget: HTMLInputElement }) {
+	async function choose(which: PictureKind, event: Event & { currentTarget: HTMLInputElement }) {
 		const [file] = event.currentTarget.files ?? [];
 		event.currentTarget.value = '';
 		if (!file) return;
-		await change(which, async () => {
+		busy = true;
+		problem = {};
+		try {
 			const [side, type] = sizes[which];
 			const { smallPicture } = await import('#lib/prepare-photo.js');
-			const known = photoType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
-			const small = known && (await smallPicture(file, side, type).catch(() => undefined));
-			if (!small) {
-				// After `change` is done with it.
-				queueMicrotask(() => (problem = { [which]: m.album_picture_unreadable() }));
-				return true;
-			}
-			const { ok } = await fetch(`/api/v1/albums/${album.id}/${which}`, {
-				method: 'PUT',
-				body: small
-			});
-			return ok;
-		});
+			if (!photoType(new Uint8Array(await file.slice(0, 16).arrayBuffer())))
+				throw new Error('Not a picture');
+			draft.useFile(which, await smallPicture(file, side, type));
+		} catch {
+			problem = { [which]: m.album_picture_unreadable() };
+		}
+		busy = false;
 	}
-	const shuffle = () =>
-		change('cover', async () => !(await route().patch({ cover: 'random' })).error);
-	const removeLogo = () => change('logo', async () => !(await route().logo.delete()).error);
+	async function shuffle() {
+		busy = true;
+		problem = {};
+		await draft.shuffleCover().catch(() => (problem = { cover: m.photos_change_failed() }));
+		busy = false;
+	}
 </script>
 
-{#snippet chooser(which: Which)}
+{#snippet chooser(which: PictureKind)}
 	<Button
 		variant="outline"
 		size="sm"
@@ -140,7 +125,7 @@
 						size="sm"
 						class="bg-transparent"
 						disabled={busy}
-						onclick={removeLogo}
+						onclick={() => draft.removeLogo()}
 					>
 						<TrashIcon data-icon="inline-start" />
 						{m.photos_delete()}

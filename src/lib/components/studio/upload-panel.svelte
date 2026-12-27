@@ -65,8 +65,9 @@
 
 {#if uploads.items.length}
 	<section
+		bind:offsetHeight={uploads.listHeight}
 		aria-label={m.uploads()}
-		class="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex flex-col overflow-hidden rounded-2xl border bg-popover shadow-xl sm:right-4 sm:bottom-4 sm:left-auto sm:w-96"
+		class="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+var(--bottom-bar,0px))] z-50 flex flex-col overflow-hidden rounded-2xl border bg-popover shadow-xl sm:right-4 sm:bottom-[calc(1rem+var(--bottom-bar,0px))] sm:left-auto sm:w-96"
 	>
 		<header class="flex min-h-14 items-center gap-1 py-2 pr-2 pl-4">
 			<div class="min-w-0 flex-1">

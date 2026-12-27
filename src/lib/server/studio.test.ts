@@ -694,7 +694,13 @@ test('the studio shows an album with its empty sections, and its photos in parts
 	expect(first).toMatchObject({ total: 3, next: expect.any(String) as string });
 	const second = await list(`limit=2&after=${first.next}`);
 	expect(second.next).toBeNull();
-	expect([...first.photos, ...second.photos].map(({ id }) => id).sort()).toEqual(photos.sort());
+	const newest = [...first.photos, ...second.photos].map(({ id }) => id);
+	expect([...newest].sort()).toEqual([...photos].sort());
+	// The other way around, page by page as well.
+	const early = await list('sort=oldest&limit=2');
+	const late = await list(`sort=oldest&limit=2&after=${early.next}`);
+	expect([...early.photos, ...late.photos].map(({ id }) => id)).toEqual(newest.toReversed());
+	expect((await ask('GET', `internal/albums/${id}/photos?sort=nothing`)).status).toBe(422);
 	expect((await list('section=stage')).total).toBe(1);
 	expect((await list('unsorted=true')).total).toBe(2);
 	expect((await ask('GET', 'internal/albums/nothing/photos')).status).toBe(404);

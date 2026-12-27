@@ -314,8 +314,12 @@ const TORSO = [
 ];
 const shadow = (w) => F(E(0, 0, w, w * 0.13, 14), '#15131c', 0.18);
 
-/** `shooting`: the camera and the hands are in a group that moves. */
-export function eventPhotographer({ spoiled = false, shooting = false } = {}) {
+/**
+ * `shooting`: the camera and the hands are in a group that moves. `farewell`: sad, and waving with
+ * one hand, which is in a group that moves.
+ */
+export function eventPhotographer({ spoiled = false, shooting = false, farewell = false } = {}) {
+	const sad = spoiled || farewell;
 	const hair = C.hairB;
 	const back = P(
 		[
@@ -357,11 +361,11 @@ export function eventPhotographer({ spoiled = false, shooting = false } = {}) {
 	);
 	const head =
 		back +
-		(spoiled
+		(sad
 			? face(C.skin3, eye(-23, 6) + eye(23, 6), frown())
 			: face(C.skin3, eye(-23, 4) + wink(23, 5), smile())) +
 		fringe +
-		(spoiled ? worriedBrows(23, -12, hair) : '') +
+		(sad ? worriedBrows(23, -12, hair) : '') +
 		P(
 			[
 				[34, -62],
@@ -377,7 +381,7 @@ export function eventPhotographer({ spoiled = false, shooting = false } = {}) {
 		shadow(70) +
 		legs(C.sand, C.coral) +
 		P(limb(-37, -132, -52, -100, 15, 13), C.coral) +
-		P(spoiled ? limb(37, -132, 74, -116, 15, 13) : limb(37, -132, 52, -100, 15, 13), C.coral) +
+		P(sad ? limb(37, -132, 74, -116, 15, 13) : limb(37, -132, 52, -100, 15, 13), C.coral) +
 		P(TORSO, C.coral, { s: 24 }) +
 		P(
 			[
@@ -405,16 +409,26 @@ export function eventPhotographer({ spoiled = false, shooting = false } = {}) {
 		) +
 		F(RR(-37, -88, 18, 17, 2), [0.35, 0.07, 262]) +
 		F(RR(19, -88, 18, 17, 2), [0.35, 0.07, 262]) +
-		T(0, -206, 1, head, -3, shooting ? 'nod' : '') +
+		T(0, -206, 1, head, -3, shooting || farewell ? 'nod' : '') +
 		S('M-22 -149L-30 -124M22 -149L30 -124', C.lime, 5) +
 		holding(
 			T(0, -108, 0.98, camera(1, true)) +
 				P(limb(-53, -100, -36, -96, 13, 11), C.coral) +
 				(spoiled
 					? P(limb(74, -116, 88, -142, 13, 11), C.coral) + T(98, -192, 1.1, photo(1, 8, 3))
-					: P(limb(53, -100, 36, -96, 13, 11), C.coral)) +
+					: farewell
+						? // Drawn from the elbow, so that the arm turns around it.
+							T(
+								74,
+								-116,
+								1,
+								P(limb(0, 0, 15, -32, 13, 11), C.coral) + hand(18, -45, C.skin3, 13),
+								0,
+								'wave'
+							)
+						: P(limb(53, -100, 36, -96, 13, 11), C.coral)) +
 				hand(-34, -99, C.skin3) +
-				(spoiled ? hand(90, -154, C.skin3) : hand(34, -99, C.skin3))
+				(spoiled ? hand(90, -154, C.skin3) : farewell ? '' : hand(34, -99, C.skin3))
 		)
 	);
 }

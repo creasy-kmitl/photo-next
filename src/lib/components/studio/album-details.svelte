@@ -1,10 +1,6 @@
 <script lang="ts">
-	import CheckIcon from '@lucide/svelte/icons/check';
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import LanguagesIcon from '@lucide/svelte/icons/languages';
-	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
-	import { untrack } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -13,7 +9,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
-	import { AlbumDraft } from './album-draft.svelte';
+	import type { AlbumDraft } from './album-draft.svelte';
 	import DateField from './date-field.svelte';
 	import DeleteAlbum from './delete-album.svelte';
 	import PicturesField from './pictures-field.svelte';
@@ -23,26 +19,18 @@
 	import type { Category, StudioAlbum, Visibility } from './types';
 	import VisibilityMenu from './visibility-menu.svelte';
 
-	/** Make a new one for every album: what is typed belongs to this one. */
+	/** Make a new one for every album. */
 	type Props = {
+		/** As it is saved. */
 		album: StudioAlbum;
+		draft: AlbumDraft;
 		categories: Category[];
 		isAdmin: boolean;
-		/** Loads the album again. */
-		onchange: () => Promise<unknown>;
 		ondeleted: () => void;
 	};
-	let { album, categories, isAdmin, onchange, ondeleted }: Props = $props();
+	let { album, draft, categories, isAdmin, ondeleted }: Props = $props();
 	const id = $props.id();
 
-	const draft = untrack(() => {
-		// While this one goes away, the page has the next album already.
-		let mine = album;
-		return new AlbumDraft(
-			() => (album?.id === mine.id ? (mine = album) : mine),
-			() => onchange()
-		);
-	});
 	const text = (key: 'name' | 'nameEn' | 'description' | 'descriptionEn') => ({
 		get: () => draft.get(key),
 		set: (value: string) => draft.set(key, value)
@@ -58,15 +46,10 @@
 	const disabled = $derived(!isAdmin);
 	const chosen = $derived(categories.find(({ slug }) => slug === draft.get('category')));
 
-	// Saves by itself, a moment after the last change.
-	$effect(() => {
-		if (!draft.changed || draft.saving || draft.failed) return;
-		void draft.changes;
-		const timer = setTimeout(() => void draft.save(), 900);
-		return () => clearTimeout(timer);
-	});
-	beforeNavigate(() => void draft.save());
-
+	let slugField = $state<{ focus: () => void }>();
+	/** To the field that has to be corrected. */
+	export const correct = (field: 'name' | 'slug') =>
+		field === 'name' ? nameInput?.focus() : slugField?.focus();
 	let nameInput = $state<HTMLInputElement | null>(null);
 	/** For an album that was just made. */
 	export const typeName = () => {
@@ -75,46 +58,21 @@
 	};
 </script>
 
-<svelte:window onpagehide={() => void draft.save()} />
-
 <div class="flex flex-col gap-6 p-4 pb-32">
-	<div class="flex flex-col gap-2">
-		<div class="grid auto-cols-fr grid-flow-col gap-3">
-			<VisibilityMenu
-				value={album.visibility}
-				{disabled}
-				onchoose={(value: Visibility) => void draft.show(value)}
-			/>
-			<Button
-				href={resolve('/album/[album]', { album: album.slug })}
-				variant="outline"
-				class="bg-transparent"
-			>
-				<EyeIcon data-icon="inline-start" />
-				{m.studio_view()}
-			</Button>
-		</div>
-		{#if isAdmin}
-			<!-- One line, whatever it says. -->
-			<div role="status" class="flex h-6 items-center gap-1 text-xs text-muted-foreground">
-				{#if draft.failed}
-					<span class="text-destructive">{m.save_failed()}</span>
-					{#if draft.changed}
-						<Button variant="ghost" size="xs" onclick={() => void draft.save()}>
-							<RotateCwIcon data-icon="inline-start" />
-							{m.error_retry()}
-						</Button>
-					{/if}
-				{:else if draft.saving}
-					{m.save_running()}
-				{:else if draft.changed}
-					{m.save_waiting()}
-				{:else}
-					<CheckIcon class="size-3.5" />
-					{m.save_done()}
-				{/if}
-			</div>
-		{/if}
+	<div class="grid auto-cols-fr grid-flow-col gap-3">
+		<VisibilityMenu
+			value={draft.get('visibility')}
+			{disabled}
+			onchoose={(value: Visibility) => draft.set('visibility', value)}
+		/>
+		<Button
+			href={resolve('/album/[album]', { album: album.slug })}
+			variant="outline"
+			class="bg-transparent"
+		>
+			<EyeIcon data-icon="inline-start" />
+			{m.studio_view()}
+		</Button>
 	</div>
 
 	<Field.Group class="gap-5">
@@ -144,7 +102,7 @@
 				/>
 			</Field.Field>
 		{/if}
-		<SlugField draft={draft.slug} {disabled} onsave={() => void draft.saveSlug()} />
+		<SlugField bind:this={slugField} draft={draft.slug} {disabled} />
 		<div class="grid gap-5 sm:grid-cols-2">
 			<Field.Field data-disabled={disabled}>
 				<Field.Label for="{id}-date">{m.album_date()}</Field.Label>
@@ -225,7 +183,7 @@
 				/>
 			</Field.Field>
 		{/if}
-		<PicturesField {album} {disabled} {onchange} />
+		<PicturesField {draft} {disabled} />
 	</Field.Group>
 
 	<div class="border-t pt-5"><StorageMeter album={album.id} photos={album.photos} /></div>

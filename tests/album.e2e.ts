@@ -8,6 +8,11 @@ const album = '/album/color-sports-2026';
 const tiles = (page: Page) => page.locator('main [data-photo]');
 const sections = (page: Page) => page.getByRole('navigation', { name: 'ช่วงงาน' });
 const viewer = (page: Page) => page.getByRole('dialog');
+/** For tests about certain sample photos, which are numbered from the oldest. */
+const oldestFirst = (page: Page) =>
+	page
+		.context()
+		.addCookies([{ name: 'photo_sort', value: 'oldest', url: test.info().project.use.baseURL! }]);
 
 test('opens from the home page, with its details and photos', async ({ page }) => {
 	await page.goto('/');
@@ -190,6 +195,7 @@ test('a link to one photo opens it, and closing it leads to its place', async ({
 });
 
 test('downloads one photo, or the chosen ones', async ({ page }) => {
+	await oldestFirst(page);
 	await page.goto(album);
 	await tiles(page).first().click();
 	const one = page.waitForEvent('download');
@@ -776,6 +782,7 @@ test('the heart leads to login, then keeps photos for that person only', async (
 
 test('a right click while choosing is about the chosen photos', async ({ page, context }) => {
 	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	await oldestFirst(page);
 	await page.goto(`/login?returnTo=${encodeURIComponent('/album/winter-market-2026')}`);
 	await logInWithCreasy(page, 'mali');
 	await expect(page).toHaveURL('/album/winter-market-2026');
@@ -1342,6 +1349,7 @@ for (const width of [360, 1280])
 		await answerMaps(page);
 		const asked: string[] = [];
 		page.on('request', (request) => asked.push(request.url()));
+		await oldestFirst(page);
 		await page.goto(album);
 		await expect(tiles(page).first()).toBeVisible();
 		// The map is large, so it comes only when it is needed, and all of it from our own site.
@@ -1365,6 +1373,7 @@ test('without a place there is no map, and without the map there is still a link
 	page
 }) => {
 	await answerMaps(page, 500);
+	await oldestFirst(page);
 	await page.goto(album);
 	const details = await openDetails(page, 0);
 	await expect(details).toContainText('IMG_0001.jpg');
@@ -1385,6 +1394,7 @@ for (const layout of ['grid', 'masonry'])
 		await context.addCookies([
 			{ name: 'photo_layout', value: layout, url: test.info().project.use.baseURL! }
 		]);
+		await oldestFirst(page);
 		await page.goto(album);
 		// Every photographer took nine in a row. The third one does not want to be named.
 		const [withPicture, withInitial, unnamed] = [0, 9, 18].map((n) => tiles(page).nth(n));
@@ -1459,3 +1469,36 @@ for (const width of [360, 1280])
 		await page.evaluate(() => scrollTo(0, 0));
 		await expect.poll(places).toEqual(after);
 	});
+
+test('shows the newest photos first, or the oldest when people choose that', async ({ page }) => {
+	await page.goto(album);
+	const first = () => tiles(page).first().getAttribute('data-photo');
+	const newest = await first();
+	const sort = page.getByRole('button', { name: 'เรียงรูปตาม' });
+	await expect(sort).toContainText('ใหม่สุดก่อน');
+	const list = async (query: string) => {
+		const answer = await page.request.get(
+			`/api/v1${new URL(page.url()).pathname.replace('/album/', '/albums/')}/photos?${query}`
+		);
+		return ((await answer.json()) as { photos: { id: string }[] }).photos.map(({ id }) => id);
+	};
+	const oldest = (await list('sort=oldest&limit=2'))[0];
+	expect(newest).toBe((await list('limit=2'))[0]);
+	expect(oldest).not.toBe(newest);
+
+	// From further down, it goes back to the first photo.
+	await page.mouse.wheel(0, 3000);
+	await sort.click();
+	await page.getByRole('menuitemradio', { name: 'เก่าสุดก่อน' }).click();
+	await expect.poll(first).toBe(oldest);
+	await expect(tiles(page).first()).toBeInViewport();
+
+	// The photo in full screen follows the same order, and the choice stays.
+	await tiles(page).first().click();
+	await page.keyboard.press('ArrowRight');
+	await expect(page).toHaveURL(new RegExp(`photo=${(await list('sort=oldest&limit=2'))[1]}`));
+	await page.reload();
+	await page.goto(album);
+	expect(await first()).toBe(oldest);
+	await expect(sort).toContainText('เก่าสุดก่อน');
+});
