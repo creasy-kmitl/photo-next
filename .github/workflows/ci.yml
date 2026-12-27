@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  check:
+    name: Types, lint and unit tests (blocks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: check-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run lint
+        env:
+          # Rules that know the types need more than the 2 GB that Node takes on this runner.
+          NODE_OPTIONS: --max-old-space-size=4096
+      - run: bunx playwright install --with-deps --only-shell chromium
+      - run: bun run test:unit
+
+  e2e:
+    name: End-to-end tests (blocks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    concurrency:
+      group: e2e-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps --only-shell chromium
+      # Drawing them takes about 9 minutes here, so they are kept even when a test fails.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: pictures
+        with:
+          path: samples/pictures
+          key: sample-pictures-${{ hashFiles('samples/pictures.ts', 'samples/draw-picture.mjs') }}
+      - name: Draw the sample pictures
+        if: steps.pictures.outputs.cache-hit != 'true'
+        run: bun -e "import { drawPictures } from './samples/pictures'; await drawPictures()"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.pictures.outputs.cache-hit != 'true'
+        with:
+          path: samples/pictures
+          key: ${{ steps.pictures.outputs.cache-primary-key }}
+      - run: bun run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  staging:
+    name: Deploy to staging
+    if: github.event_name == 'push'
+    needs: [check, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    environment:
+      name: staging
+      url: https://next.stg-photo.creasy.club
+    # A deploy that is stopped halfway leaves the site half changed, so the next one waits.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      # The first run also makes the store that remembers what is deployed (`--yes` allows it).
+      - run: bun alchemy deploy --stage staging --yes
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 4c7f0ddced4059062cf4ddbb74a316b9 # The same as in alchemy.run.ts.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CREASY_CLIENT_ID: ${{ secrets.CREASY_CLIENT_ID }}
+          CREASY_CLIENT_SECRET: ${{ secrets.CREASY_CLIENT_SECRET }}
+          SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
+      # A new address needs a few minutes for its certificate.
+      - name: Check that the site, database and storage answer
+        run: >
+          curl --fail --silent --show-error --max-time 20
+          --retry 30 --retry-delay 10 --retry-all-errors
+          https://next.stg-photo.creasy.club/api/internal/health
