@@ -581,7 +581,7 @@ export function networkKeeper({ unplugged = false } = {}) {
 }
 
 /** `typing`: the head and the arms are in groups that move, and the hands are above a keyboard. */
-export function webCoder({ alarmed = false, typing = false } = {}) {
+export function webCoder({ alarmed = false, typing = false, nodding = typing } = {}) {
 	const hair = P(
 		[
 			[-62, 8],
@@ -652,7 +652,7 @@ export function webCoder({ alarmed = false, typing = false } = {}) {
 			{ s: 24 }
 		) +
 		S('M-13 -50L-14 -28M13 -50L14 -28', C.white, 4) +
-		T(0, -118, 1, head, 0, typing ? 'nod' : '') +
+		T(0, -118, 1, head, 0, nodding ? 'nod' : '') +
 		(alarmed
 			? P(limb(-50, -42, -88, -40, 16, 13), hood) +
 				P(limb(50, -42, 88, -40, 16, 13), hood) +

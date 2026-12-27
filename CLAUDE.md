@@ -71,6 +71,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
 - Each option in the sort, year, photo layout and slideshow settings menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
+- The names of the fields in the album details have a small grey icon before them. So the date field has none inside it.
 - The same action has the same icon everywhere. Look here first, and add new ones:
 
 | Action          | Icon                              |
@@ -123,6 +124,11 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Devices         | `monitor`, `smartphone`           |
 | Back to a list  | `arrow-left`                      |
 | Photo storage   | `hard-drive`                      |
+| Name            | `type`                            |
+| Date of event   | `calendar-days`                   |
+| Category        | `shapes`                          |
+| Description     | `text-align-start`                |
+| Cover, logo     | `image`, `stamp`                  |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

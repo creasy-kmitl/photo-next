@@ -653,6 +653,99 @@ ${[0, 1, 2]
 }
 
 /**
+ * Deleting photos: the web coder watches prints go through a shredder.
+ * Fills the top of a dialog, as in `liking`.
+ */
+export function shredding({ moving = false } = {}) {
+	reseed(61);
+	const cycle = 5;
+	const css = `
+.print{animation:print ${cycle}s linear infinite}
+@keyframes print{0%{transform:translateY(-150px)}9%{transform:translateY(-22px)}13%{transform:translateY(-28px)}50%,100%{transform:translateY(62px)}}
+.strips{animation:strips ${cycle}s linear infinite}
+@keyframes strips{0%,16%{transform:translateY(-66px)}50%{transform:none}60%,100%{transform:translateY(74px)}}
+.later{animation-delay:${-cycle / 2}s}
+.shake{animation:shake .16s linear infinite}
+@keyframes shake{50%{transform:translate(.8px,-1px)}}
+.nod{animation:nod ${cycle / 2}s ease-in-out infinite}
+@keyframes nod{0%,100%{transform:none}50%{transform:translateY(3px) rotate(2deg)}}
+.lamp{animation:lamp 1s steps(1) infinite}
+@keyframes lamp{50%{opacity:.25}}`;
+	const metal = [0.7, 0.035, 250];
+	const colours = [C.lime, [0.88, 0.08, 220], C.butter, '#fff', C.coral, C.teal];
+	const strip = (x, y, h, i) => F(RR(x, y, 6, h, 1), colours[i % colours.length]);
+	const strips = (first, cls) =>
+		T(
+			0,
+			0,
+			1,
+			[-25, -16, -7, 2, 11, 20].map((x, i) => strip(x, 0, 40 + ((i * 7) % 15), i + first)).join(''),
+			0,
+			cls
+		);
+	// They lie at the bottom, crossing each other.
+	const pile = Array.from({ length: 22 }, (_, i) =>
+		T(-40 + ((i * 37) % 80), 74 - ((i * 13) % 16), 1, strip(-3, -12, 26, i), (i * 67) % 180)
+	).join('');
+	const print = (i, y, cls) => T(0, y, 1, photo(0.95, 0, i), 0, cls);
+	const shredder =
+		(moving ? print(0, -30, 'print') + print(1, -30, 'print later') : print(0, -30)) +
+		F(RR(-52, 6, 104, 88, 6), [0.42, 0.03, 262]) +
+		// Only to be seen through the window.
+		`<clipPath id="window"><path d="M-52 6H52V94H-52Z"/></clipPath><g clip-path="url(#window)">${moving ? strips(0, 'strips') + strips(3, 'strips later') : strips(0)}</g>` +
+		pile +
+		// Light on the window.
+		F(
+			[
+				[-40, 10],
+				[-20, 10],
+				[-38, 90],
+				[-52, 90],
+				[-52, 60]
+			],
+			'#fff',
+			0.14
+		) +
+		P(RR(-60, 86, 120, 14, 4), metal, { s: 18 }) +
+		T(
+			0,
+			0,
+			1,
+			P(
+				[
+					[-54, -30],
+					[54, -30],
+					[66, -16],
+					[66, 12],
+					[-66, 12],
+					[-66, -16]
+				],
+				metal,
+				{ s: 22, z: 0.5, k: 0.26 }
+			) +
+				F(RR(-42, -28, 84, 7, 3), C.dark) +
+				F(RR(-52, -6, 34, 9, 4), [0.56, 0.035, 250]) +
+				T(48, -2, 1, F(E(0, 0, 5, 5, 8), C.coral), 0, 'lamp'),
+			0,
+			'shake'
+		);
+	return wrap(
+		480,
+		230,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, 250), grad([0.93, 0.04, 200], [0.94, 0.04, 320], 0, 230), {
+				s: 70,
+				z: 0,
+				j: 0.01
+			}) +
+			T(142, 206, 0.96, webCoder({ alarmed: true, nodding: true })) +
+			P(R(-10, 204, 500, 40), [0.74, 0.07, 65], { s: 40, z: 0.2 }) +
+			F(E(340, 213, 76, 6, 14), '#15131c', 0.16) +
+			T(340, 112, 1, shredder)
+	);
+}
+
+/**
  * Leaving without saving: the big-bike rider is off, and the sheets with the changes blow away.
  * Not prints, because photos that were uploaded stay. Fills the top of a dialog, as in `liking`.
  */

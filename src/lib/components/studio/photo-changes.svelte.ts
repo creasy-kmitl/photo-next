@@ -6,16 +6,16 @@ export type AlbumRoute = ReturnType<ReturnType<typeof createApi>['v1']['albums']
 export type Settle = (() => void)[];
 
 /** `photo` as it is saved. `into`: the sections it goes into (true) or leaves (false). */
-type Edit = { photo: StudioPhoto; into: Record<string, boolean>; gone?: boolean };
+type Edit = { photo: StudioPhoto; into: Record<string, boolean> };
 
-/** The API takes this many at a time. */
-const most = 500;
+/** The API takes this many photos at a time. */
+export const most = 500;
 const sectionsOf = ({ photo, into }: Edit) => [
 	...photo.sections.filter((slug) => !(slug in into)),
 	...Object.keys(into).filter((slug) => into[slug])
 ];
 
-/** What is not saved yet about the photos of an album: their sections, and which ones go away. */
+/** Which sections of an album its photos go into or leave, as long as that is not saved. */
 export class PhotoChanges {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- always replaced, never changed
 	#edits = $state.raw<ReadonlyMap<string, Edit>>(new Map());
@@ -23,28 +23,21 @@ export class PhotoChanges {
 	get changed() {
 		return this.#edits.size > 0;
 	}
-	/** How many photos saving deletes. */
-	get leaving() {
-		return [...this.#edits.values()].filter(({ gone }) => gone).length;
-	}
 	/** Every photo that has a change, as it is saved. */
 	get photos() {
 		return [...this.#edits.values()].map(({ photo }) => photo);
 	}
 
-	/** A photo as it will be. Undefined when it goes away. */
-	after(photo: StudioPhoto): StudioPhoto | undefined {
+	/** A photo as it will be. */
+	after(photo: StudioPhoto): StudioPhoto {
 		const edit = this.#edits.get(photo.id);
-		if (!edit) return photo;
-		return edit.gone ? undefined : { ...photo, sections: sectionsOf(edit) };
+		return edit ? { ...photo, sections: sectionsOf(edit) } : photo;
 	}
 	/** How many photos more or less will be where `belongs` says. */
 	difference(belongs: (photo: StudioPhoto) => boolean) {
 		let sum = 0;
-		for (const { photo } of this.#edits.values()) {
-			const after = this.after(photo);
-			sum += Number(Boolean(after && belongs(after))) - Number(belongs(photo));
-		}
+		for (const { photo } of this.#edits.values())
+			sum += Number(belongs(this.after(photo))) - Number(belongs(photo));
 		return sum;
 	}
 
@@ -63,7 +56,7 @@ export class PhotoChanges {
 					([slug, put]) => edit.photo.sections.includes(slug) !== put
 				)
 			);
-			if (edit.gone || Object.keys(into).length) edits.set(id, { ...edit, into });
+			if (Object.keys(into).length) edits.set(id, { ...edit, into });
 			else edits.delete(id);
 		}
 		this.#edits = edits;
@@ -77,13 +70,9 @@ export class PhotoChanges {
 			into: { ...edit.into, [section]: into }
 		}));
 	}
-	remove(photos: StudioPhoto[]) {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only for this call
-		const byId = new Map(photos.map((photo) => [photo.id, photo]));
-		this.#change(byId.keys(), (id, edit = { photo: byId.get(id)!, into: {} }) => ({
-			...edit,
-			gone: true
-		}));
+	/** These photos were deleted. */
+	forget(ids: string[]) {
+		this.#change(ids, () => undefined);
 	}
 	reset() {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- as above
@@ -108,14 +97,12 @@ export class PhotoChanges {
 	/** `slugOf` is undefined for a section that goes away or is gone. Throws when something fails. */
 	async save(route: AlbumRoute, slugOf: (section: string) => string | undefined, settle: Settle) {
 		const edits = [...this.#edits.values()];
-		const gone = edits.filter((edit) => edit.gone).map(({ photo }) => photo.id);
-		const stay = edits.filter((edit) => !edit.gone);
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only for this call
-		const sections = new Set(stay.flatMap(({ into }) => Object.keys(into)));
+		const sections = new Set(edits.flatMap(({ into }) => Object.keys(into)));
 		for (const section of sections) {
 			const slug = slugOf(section);
 			const idsOf = (put: boolean) =>
-				stay.filter(({ into }) => into[section] === put).map(({ photo }) => photo.id);
+				edits.filter(({ into }) => into[section] === put).map(({ photo }) => photo.id);
 			const [add, remove] = [idsOf(true), idsOf(false)];
 			for (let from = 0; from < Math.max(add.length, remove.length); from += most) {
 				const part = { add: add.slice(from, from + most), remove: remove.slice(from, from + most) };
@@ -128,12 +115,6 @@ export class PhotoChanges {
 					this.#saved(part.remove, slug ?? section, false);
 				});
 			}
-		}
-		for (let from = 0; from < gone.length; from += most) {
-			const photos = gone.slice(from, from + most);
-			const { error } = await route.photos.delete({ photos });
-			if (error) throw new Error(error.value?.code);
-			settle.push(() => this.#change(photos, () => undefined));
 		}
 	}
 }

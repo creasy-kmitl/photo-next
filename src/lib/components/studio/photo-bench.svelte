@@ -29,6 +29,7 @@
 	import BenchTile from './bench-tile.svelte';
 	import { scrollWhileDragging, type Dragging } from './dragging.svelte';
 	import { showNumber } from './format';
+	import DeletePhotos from './delete-photos.svelte';
 	import NewSection from './new-section.svelte';
 	import SectionsDialog from './sections-dialog.svelte';
 	import { savedPhotos, StudioPhotos, type StudioFilter } from './studio-photos.svelte';
@@ -78,8 +79,14 @@
 	/** Which photos go into a new section: the chosen ones, or one that is not chosen. */
 	let subject = $state.raw<number[]>([]);
 
+	/** Which photos people are asked about before they are deleted. */
+	let leaving = $state.raw<number[]>([]);
+	let deleted = false;
+
 	/** Something is about photos at certain places. New photos would move them, so those wait. */
-	const holding = $derived(Boolean(selection) || menuOpen || naming || dragging.what === 'photos');
+	const holding = $derived(
+		Boolean(selection) || menuOpen || naming || leaving.length > 0 || dragging.what === 'photos'
+	);
 	let held: Finished[] = [];
 	let isOld = false;
 	/** Puts photos in a section that is not saved yet, and waits for it too. */
@@ -182,7 +189,7 @@
 		);
 		if ((event.key === 'Delete' || event.key === 'Backspace') && inPage && selection?.size) {
 			event.preventDefault();
-			void remove(selection.places);
+			askToDelete(selection.places);
 		}
 	}
 
@@ -221,9 +228,26 @@
 		const text = { count: showNumber(done), section: localized(name, nameEn) };
 		say(into ? m.photos_dropped(text) : m.photos_taken_out(text));
 	}
-	async function remove(places: number[]) {
-		const done = await change(places, (found) => draft.removePhotos(found));
-		if (done) say(m.photos_delete_later({ count: showNumber(done) }));
+	function askToDelete(places: number[]) {
+		if (busy) return;
+		deleted = false;
+		leaving = places;
+	}
+	/** Does not wait for saving, and leaves everything else that is not saved as it is. */
+	async function remove() {
+		if (busy) return;
+		busy = true;
+		const found = await photos.at(leaving);
+		const done = found && (await draft.deletePhotos(found.map(({ id }) => id)));
+		busy = false;
+		deleted = true;
+		leaving = [];
+		// The rest is at other places now.
+		if (found) void stop();
+		if (done) {
+			const { length } = found;
+			say(m.photos_deleted({ count: length, text: showNumber(length) }));
+		} else say(m.photos_delete_failed(), true);
 	}
 	function useAsCover(place: number) {
 		if (areChosen([place])) void stop();
@@ -313,7 +337,7 @@
 					<Button
 						variant="destructive"
 						disabled={!selection.size || busy}
-						onclick={() => void remove(selection!.places)}
+						onclick={() => askToDelete(selection!.places)}
 					>
 						<TrashIcon data-icon="inline-start" />
 						{m.photos_delete()}
@@ -396,7 +420,7 @@
 						<ContextMenu.Separator />
 						{@render arrange(menuPlaces)}
 						<ContextMenu.Separator />
-						<ContextMenu.Item variant="destructive" onSelect={() => void remove(menuPlaces)}>
+						<ContextMenu.Item variant="destructive" onSelect={() => askToDelete(menuPlaces)}>
 							<TrashIcon />
 							{m.photos_delete()}
 							<ContextMenu.Shortcut>Delete</ContextMenu.Shortcut>
@@ -498,5 +522,16 @@
 	bind:open={naming}
 	count={subject.length}
 	oncreate={(name: string) => void put(draft.sections.add(name), subject, true)}
+/>
+<DeletePhotos
+	count={leaving.length}
+	{busy}
+	onconfirm={() => void remove()}
+	oncancel={() => (leaving = [])}
+	onclosed={() => {
+		// What opened it may be gone, together with the photos.
+		if (deleted) startButton?.focus({ preventScroll: true });
+		return deleted;
+	}}
 />
 {#if showingShortcuts}<ShortcutsDialog bind:open={showingShortcuts} studio />{/if}

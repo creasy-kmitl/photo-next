@@ -1,6 +1,11 @@
 <script lang="ts">
+	import CalendarDaysIcon from '@lucide/svelte/icons/calendar-days';
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import LanguagesIcon from '@lucide/svelte/icons/languages';
+	import ShapesIcon from '@lucide/svelte/icons/shapes';
+	import TagIcon from '@lucide/svelte/icons/tag';
+	import TextIcon from '@lucide/svelte/icons/text-align-start';
+	import TypeIcon from '@lucide/svelte/icons/type';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -75,9 +80,12 @@
 		</Button>
 	</div>
 
-	<Field.Group class="gap-5">
+	<!-- The icons before the names of the fields. -->
+	<Field.Group
+		class="gap-5 [&_[data-slot=field-label]>svg]:size-4 [&_[data-slot=field-label]>svg]:shrink-0 [&_[data-slot=field-label]>svg]:text-muted-foreground [&_[data-slot=field-title]>svg]:size-4 [&_[data-slot=field-title]>svg]:shrink-0 [&_[data-slot=field-title]>svg]:text-muted-foreground"
+	>
 		<Field.Field data-invalid={draft.nameMissing} data-disabled={disabled}>
-			<Field.Label for="{id}-name">{m.album_name()}</Field.Label>
+			<Field.Label for="{id}-name"><TypeIcon />{m.album_name()}</Field.Label>
 			<Input
 				bind:ref={nameInput}
 				id="{id}-name"
@@ -92,7 +100,7 @@
 		</Field.Field>
 		{#if english}
 			<Field.Field data-disabled={disabled}>
-				<Field.Label for="{id}-name-en">{m.album_name_en()}</Field.Label>
+				<Field.Label for="{id}-name-en"><LanguagesIcon />{m.album_name_en()}</Field.Label>
 				<Input
 					id="{id}-name-en"
 					bind:value={nameEn.get, nameEn.set}
@@ -105,7 +113,7 @@
 		<SlugField bind:this={slugField} draft={draft.slug} {disabled} />
 		<div class="grid gap-5 sm:grid-cols-2">
 			<Field.Field data-disabled={disabled}>
-				<Field.Label for="{id}-date">{m.album_date()}</Field.Label>
+				<Field.Label for="{id}-date"><CalendarDaysIcon />{m.album_date()}</Field.Label>
 				<DateField
 					id="{id}-date"
 					value={draft.get('date')}
@@ -114,7 +122,7 @@
 				/>
 			</Field.Field>
 			<Field.Field data-disabled={disabled}>
-				<Field.Label for="{id}-category">{m.albums_category()}</Field.Label>
+				<Field.Label for="{id}-category"><ShapesIcon />{m.albums_category()}</Field.Label>
 				<Select.Root
 					type="single"
 					{disabled}
@@ -141,7 +149,7 @@
 			</Field.Field>
 		</div>
 		<Field.Field data-disabled={disabled}>
-			<Field.Label for="{id}-about">{m.album_description()}</Field.Label>
+			<Field.Label for="{id}-about"><TextIcon />{m.album_description()}</Field.Label>
 			<Textarea
 				id="{id}-about"
 				bind:value={description.get, description.set}
@@ -152,7 +160,7 @@
 		</Field.Field>
 		{#if english}
 			<Field.Field data-disabled={disabled}>
-				<Field.Label for="{id}-about-en">{m.album_description_en()}</Field.Label>
+				<Field.Label for="{id}-about-en"><LanguagesIcon />{m.album_description_en()}</Field.Label>
 				<Textarea
 					id="{id}-about-en"
 					bind:value={descriptionEn.get, descriptionEn.set}
@@ -174,7 +182,7 @@
 		{/if}
 		{#if isAdmin || album.tags.length}
 			<Field.Field data-disabled={disabled}>
-				<Field.Label for="{id}-tags">{m.album_tags()}</Field.Label>
+				<Field.Label for="{id}-tags"><TagIcon />{m.album_tags()}</Field.Label>
 				<TagsField
 					id="{id}-tags"
 					tags={draft.get('tags')}

@@ -86,7 +86,7 @@ export class StudioPhotos {
 		);
 		const photos = [...this.#saved, ...moved].flatMap((photo) => {
 			const after = this.#changes.after(photo);
-			return after && this.#belongs(after) ? after : [];
+			return this.#belongs(after) ? after : [];
 		});
 		return moved.length ? photos.sort(this.#inOrder) : photos;
 	});

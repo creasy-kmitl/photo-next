@@ -2,6 +2,7 @@
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import ImageUpIcon from '@lucide/svelte/icons/image-up';
 	import ShuffleIcon from '@lucide/svelte/icons/shuffle';
+	import StampIcon from '@lucide/svelte/icons/stamp';
 	import TrashIcon from '@lucide/svelte/icons/trash';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -71,7 +72,7 @@
 
 <div class="grid grid-cols-2 items-start gap-4">
 	<Field.Field data-invalid={Boolean(problem.cover)}>
-		<Field.Title>{m.album_cover()}</Field.Title>
+		<Field.Title><ImageIcon />{m.album_cover()}</Field.Title>
 		<div class="flex aspect-3/2 items-center justify-center overflow-hidden rounded-xl bg-muted">
 			{#if album.coverUrl}
 				<img src={album.coverUrl} alt="" class="size-full object-cover" />
@@ -103,7 +104,7 @@
 		{/if}
 	</Field.Field>
 	<Field.Field data-invalid={Boolean(problem.logo)}>
-		<Field.Title>{m.album_logo()}</Field.Title>
+		<Field.Title><StampIcon />{m.album_logo()}</Field.Title>
 		<div
 			class={[
 				'flex aspect-3/2 items-center justify-center overflow-hidden rounded-xl border p-3',

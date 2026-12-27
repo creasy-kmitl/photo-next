@@ -433,7 +433,16 @@
 	"sections_empty_hint": "Photos that you upload from here go into this section",
 	"sections_sorted": "Every photo is in a section",
 	"photos_delete": "Delete",
-	"photos_delete_title": "Delete {count} photos for good",
+	"photos_delete_title": [
+		{
+			"declarations": ["input count", "input text", "local plural = count: plural"],
+			"selectors": ["plural"],
+			"match": {
+				"plural=one": "Delete {text} photo for good",
+				"plural=other": "Delete {text} photos for good"
+			}
+		}
+	],
 	"photos_delete_what": "There is no trash. Nothing can be brought back.",
 	"photos_change_failed": "That did not work. Try again.",
 	"photos_dragging": "{count} photos",
@@ -490,8 +499,17 @@
 	"changes_leave_title": "Not saved yet",
 	"changes_leave_what": "If you leave now, your changes are lost. Uploaded photos stay.",
 	"changes_leave": "Don't save",
-	"photos_delete_save": "Save and delete photos",
-	"photos_delete_later": "Took out {count} photos. They are deleted when you save.",
+	"photos_deleted": [
+		{
+			"declarations": ["input count", "input text", "local plural = count: plural"],
+			"selectors": ["plural"],
+			"match": {
+				"plural=one": "Deleted {text} photo",
+				"plural=other": "Deleted {text} photos"
+			}
+		}
+	],
+	"photos_delete_failed": "Not all of them were deleted. Try again.",
 	"studio_resize": "Resize: {panel}",
 	"photos_sort": "Sort photos by",
 	"photos_sort_newest": "Newest first",

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LinkIcon from '@lucide/svelte/icons/link';
 	import LoaderCircleIcon from '@lucide/svelte/icons/loader-circle';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as InputGroup from '#lib/components/ui/input-group/index.js';
@@ -28,7 +29,7 @@
 </script>
 
 <Field.Field data-invalid={Boolean(error)} data-disabled={disabled}>
-	<Field.Label for={id}>{m.album_slug()}</Field.Label>
+	<Field.Label for={id}><LinkIcon />{m.album_slug()}</Field.Label>
 	<InputGroup.Root>
 		<InputGroup.Addon class="pr-0"><InputGroup.Text>/album/</InputGroup.Text></InputGroup.Addon>
 		<InputGroup.Input

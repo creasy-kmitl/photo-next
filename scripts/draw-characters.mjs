@@ -12,6 +12,7 @@ import {
 	lost,
 	nameless,
 	shooting,
+	shredding,
 	spoiledPrint,
 	wrongTurn
 } from './art/scenes.mjs';
@@ -30,6 +31,7 @@ for (const [name, draw] of Object.entries({
 	'lights-out': lightsOut,
 	nameless,
 	shooting,
+	shredding,
 	unplugged: lost,
 	'wrong-turn': wrongTurn
 })) {

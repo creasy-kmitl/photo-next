@@ -66,8 +66,10 @@ test('shows what will be in a list once the changes are saved', () => {
 	// Back to how it is saved is no change.
 	changes.put([stage.shown[0]], 'stage', false);
 	expect([ids(unsorted), ids(stage)]).toEqual(['ab', 'cz']);
-	changes.remove([a]);
-	expect([ids(all), all.total, ids(unsorted), changes.leaving]).toEqual(['b', 4, 'b', 1]);
+	// A photo that was deleted has nothing left to save.
+	expect(changes.changed).toBe(true);
+	changes.forget(['z']);
+	expect([ids(stage), changes.changed]).toEqual(['c', false]);
 	changes.reset();
 	expect([ids(all), all.total, stage.total, changes.changed]).toEqual(['ab', 5, 1, false]);
 });

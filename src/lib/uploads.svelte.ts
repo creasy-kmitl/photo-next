@@ -248,6 +248,9 @@ export class Uploads {
 			void this.#run(item).finally(() => {
 				this.#sending--;
 				this.#start();
+				// It covers part of the page, so it folds once nobody has to look at it.
+				const fine = this.items.every(({ status }) => status === 'done' || status === 'same');
+				if (fine && !this.later.length) this.open = false;
 			});
 		}
 	}

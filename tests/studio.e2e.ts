@@ -153,7 +153,9 @@ test('people choose where the photos of an album go, and connect it on the way',
 			return main.getByText('รูปจากเว็บนี้').textContent();
 		})
 		.toMatch(/รูปจากเว็บนี้ 0/);
-	await expect(main.getByText('เชื่อมต่อแล้ว')).toBeVisible();
+	const places = main.getByRole('listitem');
+	await expect(places.filter({ hasText: 'Creasy File' })).toContainText('เชื่อมต่อแล้ว');
+	await expect(places.filter({ hasText: 'Nextcloud' })).toContainText('กำลังพัฒนา');
 });
 
 // Its storage was connected in the test before.
@@ -202,6 +204,8 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(uploads.getByRole('heading')).toHaveText('อัปโหลดแล้ว 2 รูป');
 	await expect(uploads).toContainText('ข้ามไฟล์ที่ไม่ใช่รูป 1 ไฟล์');
 	await expect(photos).toHaveCount(2);
+	// It stays open, because one file was no photo.
+	await expect(uploads.getByRole('listitem')).toHaveCount(3);
 
 	await page.getByRole('button', { name: 'จัดการช่วงงาน' }).click();
 	await page.getByRole('textbox', { name: 'ช่วงงานใหม่' }).fill('Concert');
@@ -218,6 +222,8 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await dropFiles(concert, [files[1], await photoFile(page, 3)]);
 	await expect(uploads.getByRole('heading')).toHaveText('อัปโหลดแล้ว 1 รูป');
 	await expect(uploads).toContainText('ข้ามรูปซ้ำ 1 รูป');
+	// Nothing went wrong, so it folds by itself.
+	await expect(uploads.getByRole('listitem')).toHaveCount(0);
 	await expect(concert).toContainText('3');
 	await expect(photos).toHaveCount(3);
 	// New photos are there at once, the section is not.
@@ -300,11 +306,16 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(menu).toBeHidden();
 	await expect(photos.first().getByRole('checkbox')).toBeFocused();
 	await photos.first().click({ button: 'right' });
+	// Asks first, and does nothing when people change their mind.
+	const dialog = page.getByRole('alertdialog');
 	await menu.getByRole('menuitem', { name: 'ลบ' }).click();
-	await expect(photos).toHaveCount(2);
+	await expect(dialog).toHaveAccessibleName('ลบ 1 รูปถาวร');
+	await expect(dialog.locator('img')).toHaveJSProperty('complete', true);
+	await dialog.getByRole('button', { name: 'ยกเลิก' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(photos).toHaveCount(3);
 
 	// Going back to what was saved brings it all back.
-	const dialog = page.getByRole('alertdialog');
 	await undo.click();
 	await dialog.getByRole('button', { name: 'ยกเลิกการเปลี่ยนแปลง' }).click();
 	await expect(photos).toHaveCount(3);
@@ -312,10 +323,19 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(concert).toContainText('3');
 	await expect(save).toBeDisabled();
 
+	// Deleting does not wait for saving, and leaves other changes as they are.
+	await name.fill('Last Night');
 	await photos.first().click();
 	await page.keyboard.press('Delete');
+	await dialog.getByRole('button', { name: 'ลบ', exact: true }).click();
+	await expect(page.getByText('ลบแล้ว 1 รูป')).toBeVisible();
+	await expect(dialog).toBeHidden();
 	await expect(photos).toHaveCount(2);
-	expect(await saved()).toBe('3, Concert 3');
+	await expect(concert).toContainText('2');
+	await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+	await expect(name).toHaveValue('Last Night');
+	await expect(save).toBeEnabled();
+	expect(await saved()).toBe('2, Concert 2');
 
 	// Asks before the changes are lost, but not between sections.
 	await concert.click();
@@ -332,13 +352,11 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await question.dismiss();
 	await expect(photos).toHaveCount(2);
 
-	// Saving on the way out says that photos are deleted for good.
 	await view.click();
 	await dialog.getByRole('button', { name: 'บันทึก', exact: true }).click();
-	const sure = page.getByRole('alertdialog', { name: 'ลบ 1 รูปถาวร' });
-	await sure.getByRole('button', { name: 'บันทึกและลบรูป' }).click();
-	await expect(page).toHaveURL('/album/bench-night');
-	expect(await saved()).toBe('2, Concert 2');
+	// Its address followed the new name.
+	await expect(page).toHaveURL('/album/last-night');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Last Night');
 
 	await page.getByRole('link', { name: 'แก้ไขในสตูดิโอ' }).click();
 	await details.getByRole('button', { name: 'ลบอัลบั้ม' }).click();
@@ -348,10 +366,10 @@ test('makes an album, fills it and arranges it', async ({ page }) => {
 	await expect(typing.getByRole('status')).toHaveText('คัดลอกแล้ว');
 	await typing.getByRole('textbox').focus();
 	await page.keyboard.press('ControlOrMeta+v');
-	await expect(typing.getByRole('textbox')).toHaveValue('Bench Night');
+	await expect(typing.getByRole('textbox')).toHaveValue('Last Night');
 	await typing.getByRole('button', { name: 'ลบอัลบั้ม' }).click();
 	await expect(page).toHaveURL('/studio/albums');
-	await expect(page.getByRole('link', { name: /Bench Night/ })).toBeHidden();
+	await expect(page.getByRole('link', { name: /Last Night/ })).toBeHidden();
 });
 
 test('people can change how wide the panels are, and it stays that way', async ({ page }) => {
