@@ -1,0 +1,19 @@
+{
+	"extends": "$app/tsconfig",
+	"compilerOptions": {
+		"strict": true,
+		"types": ["$app/types", "node", "@cloudflare/workers-types"]
+	},
+	"include": [
+		"alchemy.run.ts",
+		"drizzle.config.ts",
+		"scripts",
+		"tests",
+		"src",
+		"vite.config.ts",
+		"playwright.config.ts",
+		"prettier.config.js",
+		"eslint.config.js"
+	],
+	"exclude": ["src/lib/paraglide/**/*.js"]
+}

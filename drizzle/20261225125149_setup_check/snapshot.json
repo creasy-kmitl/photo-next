@@ -1,0 +1,40 @@
+{
+	"version": "7",
+	"dialect": "sqlite",
+	"id": "b4524bd3-33f4-445c-88e5-ffda735288a6",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"ddl": [
+		{
+			"name": "setup_check",
+			"entityType": "tables"
+		},
+		{
+			"table": "setup_check",
+			"name": "id",
+			"type": "integer",
+			"notNull": false,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "setup_check",
+			"name": "message",
+			"type": "text",
+			"notNull": true,
+			"autoincrement": false,
+			"default": null,
+			"generated": null,
+			"entityType": "columns"
+		},
+		{
+			"table": "setup_check",
+			"name": "setup_check_pk",
+			"columns": ["id"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		}
+	],
+	"renames": []
+}

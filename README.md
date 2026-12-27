@@ -1,1 +1,77 @@
 # CreasyPhoto@NEXT
+
+ตอนนี้มีโครงโปรเจกต์และระบบ login ยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
+
+## เริ่มใช้งาน
+
+ต้องมี [Bun](https://bun.sh) และ Node.js 22 ขึ้นไป
+
+```sh
+bun install
+bun run setup   # สร้าง .env หรือเติมค่าที่ขาด พร้อม secret แบบสุ่ม (ไม่แสดงค่า และไม่เข้า git)
+bun run dev     # http://localhost:5173 พร้อม D1 และ R2 จำลองในเครื่อง
+```
+
+| คำสั่ง                  | ทำอะไร                                                             |
+| --------------------- | ------------------------------------------------------------------ |
+| `bun run check`       | ตรวจ type                                                          |
+| `bun run lint`        | Prettier และ ESLint                                                |
+| `bun run test:unit`   | Vitest                                                             |
+| `bun run test:e2e`    | Playwright กับ production build บน workerd (runtime ของ Cloudflare) |
+| `bun run build`       | production build                                                   |
+| `bun run preview`     | เปิด build ล่าสุดบน workerd ที่ http://localhost:4173                   |
+| `bun run db:generate` | สร้าง migration จาก `src/lib/server/db/schema.ts`                   |
+
+ก่อนรัน `test:e2e` ครั้งแรก ให้ลงเบราว์เซอร์ด้วย `PLAYWRIGHT_SKIP_BROWSER_GC=1 bunx playwright install chromium --only-shell` ตัวแปรข้างหน้ากันไม่ให้ Playwright ลบเบราว์เซอร์ของโปรเจกต์อื่นในเครื่อง
+
+## เปิดใช้ login
+
+ปุ่ม Google และ Creasy จะขึ้นเมื่อใส่ client ID และ secret ใน `.env` แล้วเปิด `bun run dev` ใหม่
+
+| วิธี     | สร้าง client ที่                                     | Redirect URI ในเครื่อง                             | ใส่ใน `.env`                                |
+| ------ | ------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| Google | Google Cloud Console, แบบ Web application         | `http://localhost:5173/api/auth/callback/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Creasy | Developer Dashboard ของ creasy.club, แยกจากแอปเดิม | `http://localhost:5173/api/auth/callback/creasy` | `CREASY_CLIENT_ID`, `CREASY_CLIENT_SECRET` |
+
+- `SUPER_ADMIN_EMAIL`: คนที่ login ด้วยอีเมลนี้และยืนยันอีเมลแล้วจะเป็น super admin ใช้ได้เฉพาะตอนที่ยังไม่มี super admin
+- Passkey เพิ่มได้ที่ `/account` หลัง login ด้วยวิธีอื่นแล้ว และผูกกับโดเมน ถ้าเปลี่ยนโดเมนต้องเพิ่มใหม่
+- หน้าที่ต้อง login ให้เรียก `requireUser(event)` ใน `load` แล้วจะพากลับหน้านั้นเอง
+- `/return-check/a` ใช้แทนหน้าอัลบั้มชั่วคราว ลบได้เมื่อมีหน้าอัลบั้มจริง
+
+## อะไรอยู่ที่ไหน
+
+- `alchemy.run.ts`: D1, R2 และ Worker ทั้งหมด
+- `src/lib/server/api/`: Elysia ที่ `/api` เรียกแบบมี type ผ่าน `createApi()` ใน `src/lib/api.ts`
+- `/api/openapi`: เอกสาร API ที่สร้างจากโค้ด เปิดได้เฉพาะตอน `bun run dev`
+- `src/lib/server/auth.ts`: Better Auth ที่ `/api/auth`
+- `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
+- `messages/`: ข้อความไทยและอังกฤษ ภาษาหลักคือไทย
+- `src/routes/fonts.css`: สลับหน้าที่ของสองฟอนต์ได้ที่นี่
+- `src/routes/layout.css`: ธีมจาก shadcn-svelte preset `b38BnVzik`
+
+## ตรวจความปลอดภัย
+
+`.github/workflows/security.yml` รันใน pull request, บน `main` และทุกวันจันทร์
+
+| งาน          | ตรวจอะไร                                             | ผลเมื่อเจอ                            |
+| ------------ | ---------------------------------------------------- | ----------------------------------- |
+| Secrets      | รหัสลับที่หลุดในทุก commit (Gitleaks)                      | ไม่ผ่าน                               |
+| Code         | โค้ดเสี่ยง (Semgrep) และ `{@html}` ในไฟล์ Svelte         | ไม่ผ่านเมื่อเป็นระดับ `ERROR` นอกนั้นแค่แสดง |
+| Workflows    | ช่องโหว่ใน GitHub Actions (zizmor)                     | ไม่ผ่าน                               |
+| Dependencies | ช่องโหว่ที่ประกาศแล้วของแพ็กเกจใน `bun.lock` (OSV-Scanner) | แค่รายงานใน PR แต่รอบวันจันทร์จะไม่ผ่าน    |
+
+- ช่องโหว่ที่พักการเตือนไว้ พร้อมเหตุผลและวันหมดอายุ อยู่ใน `osv-scanner.toml`
+- Semgrep อ่านไฟล์ `.svelte` ได้ไม่ครบ ตรรกะที่สำคัญจึงควรอยู่ในไฟล์ `.ts`
+- Dependabot เสนออัปเดตแพ็กเกจและ Actions ทุกสัปดาห์ ยกเว้น Alchemy, Effect, Drizzle และ Elysia ที่ต้องอัปเกรดเอง
+- Bun จะไม่ติดตั้งเวอร์ชันที่เพิ่งออกไม่ถึง 7 วัน (`minimumReleaseAge` ใน `bunfig.toml`)
+
+## ข้อควรรู้
+
+- ไม่มีคำสั่ง deploy โดยตั้งใจ จนกว่าจะเลือกบัญชี Cloudflare และโดเมน เมื่อถึงตอนนั้นให้ทบทวน `state` ใน `alchemy.run.ts` ด้วย
+- `bun run dev` แยก `ALCHEMY_HOME` ไว้ในโปรเจกต์ จึงไม่แตะบัญชีที่ล็อกอินไว้ในเครื่อง
+- Alchemy v2 รับเฉพาะ migration ของ Drizzle v1 จึงใช้ Drizzle รุ่น RC ตารางประกาศด้วย `snakeCase.table()` แทน option `casing` เดิม
+- Workers ไม่ยอมให้สร้างโค้ดระหว่างรับ request จึงคอมไพล์ route ของ Elysia ตอน build (`aot` ใน `vite.config.ts`) โค้ดใน `src/lib/server/api/` จึง import `$app/server` ไม่ได้ ให้ใช้ `getEnv()`
+- `patches/` แก้ D1 `batch` ใน Alchemy รุ่น beta.88 ซึ่งพังเฉพาะตอนรันในเครื่อง เมื่ออัปเกรด Alchemy ให้ลองลบ patch ออก ถ้า `src/lib/server/db/index.test.ts` ยังผ่านก็ไม่ต้องใช้แล้ว
+- สถานะระงับและ role อ่านจาก D1 ทุก request จึงห้ามเปิด `session.cookieCache` ใน Better Auth
+- บัญชีที่อีเมลตรงกันจะรวมกันเฉพาะเมื่อยืนยันอีเมลแล้วทั้งสองฝั่ง จึงห้ามใส่ `trustedProviders`
+- บัญชี Creasy ที่ยังไม่ยืนยันอีเมล จะเก็บเป็นที่อยู่แทนใน `@unverified.invalid` ก่อนส่งอีเมลหรือแสดงอีเมล ให้เช็ก `emailVerified` เสมอ

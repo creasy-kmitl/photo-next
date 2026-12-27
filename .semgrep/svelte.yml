@@ -1,0 +1,9 @@
+# Semgrep cannot parse Svelte, so the public rules skip most of what is inside .svelte files.
+rules:
+  - id: svelte-raw-html
+    languages: [generic]
+    severity: ERROR
+    message: '{@html} prints text as HTML, so text from users can run scripts. Print it normally, or sanitize it first.'
+    pattern-regex: '\{@html\s'
+    paths:
+      include: ['*.svelte']
