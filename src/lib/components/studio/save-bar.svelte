@@ -4,6 +4,9 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import leavingPicture from '#lib/assets/leaving.svg';
+	import leavingStill from '#lib/assets/leaving-still.svg';
+	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -135,12 +138,19 @@
 </AlertDialog.Root>
 
 <AlertDialog.Root bind:open={() => Boolean(leaving), (open) => !open && (leaving = undefined)}>
-	<AlertDialog.Content>
+	<AlertDialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
+		<!-- As wide as the dialog, up to its edges. -->
+		<div class="-mx-6 -mt-6">
+			<MovingPicture
+				picture={{ moving: leavingPicture, still: leavingStill }}
+				class="aspect-480/230 w-full"
+			/>
+		</div>
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.changes_leave_title()}</AlertDialog.Title>
 			<AlertDialog.Description>{m.changes_leave_what()}</AlertDialog.Description>
 		</AlertDialog.Header>
-		<AlertDialog.Footer>
+		<AlertDialog.Footer class="sm:grid sm:grid-cols-3 sm:gap-3">
 			<AlertDialog.Cancel>
 				<XIcon data-icon="inline-start" />
 				{m.changes_keep()}

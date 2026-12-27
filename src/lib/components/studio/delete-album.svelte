@@ -109,6 +109,7 @@
 				<Input
 					id="{id}-name"
 					bind:value={typed}
+					placeholder={m.album_delete_placeholder()}
 					autocomplete="off"
 					aria-invalid={Boolean(problem)}
 				/>

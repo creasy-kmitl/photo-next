@@ -224,6 +224,7 @@
 	"album_delete_title": "ลบอัลบั้มนี้ถาวร",
 	"album_delete_what": "รูป {count} รูปจะหายไปด้วย และเอากลับมาไม่ได้",
 	"album_delete_type": "พิมพ์ชื่ออัลบั้มเพื่อยืนยัน",
+	"album_delete_placeholder": "พิมพ์หรือวางชื่ออัลบั้ม",
 	"album_delete_copy": "คัดลอกชื่อ",
 	"album_delete_copied": "คัดลอกแล้ว",
 	"album_delete_wrong": "ชื่อยังไม่ตรง",
