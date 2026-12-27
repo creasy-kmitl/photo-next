@@ -29,7 +29,7 @@ const ready = eq(photo.status, 'ready');
 const visible = (seeHidden: boolean) => (seeHidden ? undefined : ne(album.visibility, 'hide'));
 
 /** The album with this slug, or else with this ID. A slug wins, because people can choose it. */
-async function findId(db: Db, slugOrId: string, seeHidden: boolean) {
+export async function findAlbumId(db: Db, slugOrId: string, seeHidden: boolean) {
 	const [found] = await db
 		.select({ id: album.id })
 		.from(album)
@@ -50,7 +50,7 @@ const isFavorite = (db: Db, viewerId = '') =>
 
 /** One album without its photos. Undefined when it does not exist, or not for this viewer. */
 export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean, viewerId?: string) {
-	const id = await findId(db, slugOrId, seeHidden);
+	const id = await findAlbumId(db, slugOrId, seeHidden);
 	if (!id) return;
 	// The small copy of the first photo in a section.
 	const firstThumb = db
@@ -134,7 +134,7 @@ export async function listPhotos(
 	{ section: sectionSlug, favorites, photo: photoId, page = 1, limit = 60 }: PhotoFilter,
 	viewerId?: string
 ) {
-	const id = await findId(db, slugOrId, seeHidden);
+	const id = await findAlbumId(db, slugOrId, seeHidden);
 	if (!id) return;
 	const matches = and(
 		eq(albumPhoto.albumId, id),
@@ -287,7 +287,7 @@ export async function getOriginal(db: Db, id: string, seeHidden: boolean) {
  * in it. Undefined when there is no such album, or not for this viewer, or none of the photos is.
  */
 export async function getOriginals(db: Db, slugOrId: string, ids: string[], seeHidden: boolean) {
-	const albumId = await findId(db, slugOrId, seeHidden);
+	const albumId = await findAlbumId(db, slugOrId, seeHidden);
 	if (!albumId) return;
 	const found = await db
 		.select({ ...original, album: { name: album.name, nameEn: album.nameEn } })

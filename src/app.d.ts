@@ -1,3 +1,4 @@
+import type { ExecutionContext } from '@cloudflare/workers-types';
 import type { WebsiteEnv } from '../alchemy.run.ts';
 import type { AuthUser } from './lib/server/auth';
 
@@ -5,6 +6,7 @@ declare global {
 	namespace App {
 		interface Platform {
 			env: WebsiteEnv;
+			ctx: Pick<ExecutionContext, 'waitUntil'>;
 		}
 		interface PageState {
 			/** The photo open in full screen on an album page. Null after closing one from a link. */

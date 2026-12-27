@@ -43,9 +43,11 @@ async function describeLogin() {
 }
 
 const tags = [
-	{ name: 'Albums', description: 'Albums that anyone can see' },
+	{ name: 'Albums', description: 'Finding, showing, making and changing albums' },
 	{ name: 'Photos', description: 'The photos in those albums' },
+	{ name: 'Sections', description: 'Groups of photos inside one album' },
 	{ name: 'Favorites', description: 'The photos a person has marked with a heart' },
+	{ name: 'Studio', description: 'What only the studio needs' },
 	{ name: 'System', description: 'Whether the service works' }
 ];
 

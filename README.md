@@ -53,7 +53,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/lib/server/email/`: อีเมลที่เขียนด้วย Svelte
 - `src/lib/server/albums.ts`: ดึงและค้นหาอัลบั้มสำหรับหน้ารวม ซึ่งมีเฉพาะอัลบั้มที่ publish
 - `src/lib/server/album.ts`: อัลบั้มเดียว ช่วงงาน และรูปในอัลบั้ม
-- `src/lib/server/storage/`: ที่เก็บไฟล์รูป ตอนนี้มีแค่ตัวอย่างในเครื่อง ที่เก็บจริงให้เพิ่มที่นี่
+- `src/lib/server/storage/`: ที่เก็บต้นฉบับ ตอนนี้มีแค่ตัวอย่างกับที่เก็บจำลอง ซึ่งใช้ได้เฉพาะบน localhost ที่เก็บจริงให้เพิ่มที่นี่
 - `src/routes/account/[[section]]/`: หน้าบัญชี หัวข้อในเมนูอยู่ใน `src/lib/components/account/sections.ts`
 - `src/lib/username.ts`: กฎชื่อผู้ใช้ และชื่อที่สงวนไว้
 - `src/lib/server/public-files.ts`: ไฟล์ใน R2 ที่ใครก็เปิดได้ที่ `/files/...` มีเฉพาะที่อยู่ใต้ `public/` ตอนนี้คือรูปโปรไฟล์
