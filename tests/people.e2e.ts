@@ -163,7 +163,11 @@ test('adds, renames and deletes a tag', async () => {
 	const name = dialog.getByRole('textbox', { name: 'ชื่อ', exact: true });
 	const save = dialog.getByRole('button', { name: 'บันทึก' });
 
-	await tags.getByRole('button', { name: 'เพิ่ม' }).click();
+	// The page may still be starting, and then it does not notice the press.
+	await expect(async () => {
+		await tags.getByRole('button', { name: 'เพิ่ม' }).click({ timeout: 1000 });
+		await expect(save).toBeVisible({ timeout: 1000 });
+	}).toPass();
 	await save.click();
 	await expect(dialog.getByText('ใส่ชื่อก่อน')).toBeVisible();
 	await name.fill('กลางคืน');

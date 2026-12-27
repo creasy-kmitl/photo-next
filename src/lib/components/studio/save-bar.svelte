@@ -7,7 +7,9 @@
 	import { page } from '$app/state';
 	import leavingPicture from '#lib/assets/leaving.svg';
 	import leavingStill from '#lib/assets/leaving-still.svg';
-	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import undoingPicture from '#lib/assets/undoing.svg';
+	import undoingStill from '#lib/assets/undoing-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -108,12 +110,13 @@
 </div>
 
 <AlertDialog.Root bind:open={undoing}>
-	<AlertDialog.Content>
+	<AlertDialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
+		<DialogPicture picture={{ moving: undoingPicture, still: undoingStill }} />
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.changes_undo_title()}</AlertDialog.Title>
 			<AlertDialog.Description>{m.changes_undo_what()}</AlertDialog.Description>
 		</AlertDialog.Header>
-		<AlertDialog.Footer>
+		<AlertDialog.Footer class="sm:grid sm:grid-cols-2 sm:gap-3">
 			<AlertDialog.Cancel>
 				<XIcon data-icon="inline-start" />
 				{m.changes_keep()}
@@ -134,13 +137,7 @@
 
 <AlertDialog.Root bind:open={() => Boolean(leaving), (open) => !open && (leaving = undefined)}>
 	<AlertDialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
-		<!-- As wide as the dialog, up to its edges. -->
-		<div class="-mx-6 -mt-6">
-			<MovingPicture
-				picture={{ moving: leavingPicture, still: leavingStill }}
-				class="aspect-480/230 w-full"
-			/>
-		</div>
+		<DialogPicture picture={{ moving: leavingPicture, still: leavingStill }} />
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.changes_leave_title()}</AlertDialog.Title>
 			<AlertDialog.Description>{m.changes_leave_what()}</AlertDialog.Description>

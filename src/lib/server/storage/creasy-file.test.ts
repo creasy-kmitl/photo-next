@@ -18,7 +18,7 @@ import { cleanUp } from '../remove';
 import { albumStorage, uploadPhoto } from '../upload';
 import { openStorage, readOriginal } from '.';
 import { storageColumns } from './columns';
-import { findAttempt, finishConnecting, startConnecting } from './connect-creasy-file';
+import { disconnect, findAttempt, finishConnecting, startConnecting } from './connect-creasy-file';
 import { decrypt, encrypt } from './creasy-tokens';
 import { ownCreasyFile } from './own';
 
@@ -56,7 +56,8 @@ beforeEach(async () => {
 		limit: 5 * 1024 ** 3,
 		unlisted: false,
 		tokenLife: 900,
-		renewals: 0
+		renewals: 0,
+		revoked: 0
 	});
 });
 
@@ -167,6 +168,43 @@ test('changes to another account only while the old one has no albums', async ()
 	await newAlbum();
 	expect(await connect(people.ploy)).toBe('other-account');
 	expect((await connection()).accountId).toBe(people.mali.sub);
+});
+
+test('gives up the access when it is disconnected, and can be connected again', async () => {
+	await connect();
+	const later: Promise<unknown>[] = [];
+	const end = () =>
+		withEnv(
+			env,
+			() => disconnect(db, 'u1'),
+			null,
+			(work) => later.push(work)
+		);
+
+	expect(await end()).toBe(true);
+	await Promise.all(later);
+	expect(await connection()).toBeUndefined();
+	expect(creasy.files.revoked).toBe(1);
+	// Pressing twice is fine.
+	expect(await end()).toBe(true);
+	expect(await connect(people.mali)).toBeUndefined();
+	expect((await connection()).accountId).toBe(people.mali.sub);
+});
+
+test('is not disconnected while albums or photos need it', async () => {
+	await connect();
+	const albumId = await newAlbum();
+	expect(await run(() => disconnect(db, 'u1'))).toBe(false);
+	expect(await run(() => ownCreasyFile(db, 'u1'))).toMatchObject({ albums: 1, inUse: true });
+
+	await send(albumId, 'the photo');
+	await db
+		.insert(storageConnection)
+		.values({ id: 'other', userId: 'u1', provider: 'local', accountId: 'a' });
+	await db.update(album).set({ storageConnectionId: 'other' });
+	expect(await run(() => disconnect(db, 'u1'))).toBe(false);
+	expect(await run(() => ownCreasyFile(db, 'u1'))).toMatchObject({ albums: 0, inUse: true });
+	expect(creasy.files.revoked).toBe(0);
 });
 
 test('makes albums only for who has connected an account that works', async () => {

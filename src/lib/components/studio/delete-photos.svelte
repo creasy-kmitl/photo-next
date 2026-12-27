@@ -3,7 +3,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import shredding from '#lib/assets/shredding.svg';
 	import shreddingStill from '#lib/assets/shredding-still.svg';
-	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { showNumber } from './format';
@@ -31,13 +31,7 @@
 		class="max-h-dvh overflow-x-hidden overflow-y-auto"
 		onCloseAutoFocus={(event: Event) => onclosed() && event.preventDefault()}
 	>
-		<!-- As wide as the dialog, up to its edges. -->
-		<div class="-mx-6 -mt-6">
-			<MovingPicture
-				picture={{ moving: shredding, still: shreddingStill }}
-				class="aspect-480/230 w-full"
-			/>
-		</div>
+		<DialogPicture picture={{ moving: shredding, still: shreddingStill }} />
 		<AlertDialog.Header>
 			<AlertDialog.Title>
 				{m.photos_delete_title({ count: shown, text: showNumber(shown) })}

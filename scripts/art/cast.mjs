@@ -35,7 +35,7 @@ const FACE = [
 	[-28, -56],
 	[-50, -38]
 ];
-const eye = (x, y, s = 1) =>
+export const eye = (x, y, s = 1) =>
 	F(E(x, y, 7.2 * s, 9.6 * s, 9), C.ink) +
 	F(E(x - 2.2 * s, y - 3.4 * s, 2.7 * s, 3 * s, 6), '#fff') +
 	F(E(x + 2.4 * s, y + 3.6 * s, 1.4 * s, 1.5 * s, 5), '#fff', 0.8);

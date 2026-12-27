@@ -74,7 +74,7 @@
 							/>
 						{:else if current.id === 'storage'}
 							{#if data.storage}
-								<StorageSection {...data.storage} />
+								<StorageSection {...data.storage} studio={data.user.role !== 'user'} />
 							{/if}
 						{:else if current.id === 'delete'}
 							{#if data.deletion}<DeleteSection user={data.user} {...data.deletion} />{/if}

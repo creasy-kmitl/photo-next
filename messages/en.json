@@ -394,6 +394,23 @@
 	"storage_none": "Connect your account to keep the photos of albums you make",
 	"storage_connected": "Connected",
 	"storage_broken": "Disconnected. Nobody can upload until you connect it again.",
+	"storage_disconnect": "Disconnect",
+	"storage_disconnect_title": "Disconnect {name}?",
+	"storage_disconnect_what": "Files in Creasy File are not deleted, and you can still log in with Creasy. To make another album that keeps its photos there, connect it again.",
+	"storage_disconnect_failed": "That did not work. Try again.",
+	"storage_in_use": [
+		{
+			"declarations": ["input count", "local plural = count: plural"],
+			"selectors": ["plural"],
+			"match": {
+				"plural=one": "It cannot be disconnected yet, because {count} album keeps its photos here.",
+				"plural=other": "It cannot be disconnected yet, because {count} albums keep their photos here."
+			}
+		}
+	],
+	"storage_in_use_open": "Show albums",
+	"storage_in_use_photos": "It cannot be disconnected yet, because photos are still kept here.",
+	"storage_unused": "No album keeps its photos here yet.",
 	"storage_space": "Space",
 	"storage_unknown": "The space cannot be shown right now",
 	"storage_cancelled": "Not connected. Creasy needs your permission first.",

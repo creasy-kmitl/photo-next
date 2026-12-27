@@ -146,6 +146,17 @@ test('people choose where the photos of an album go, and connect it on the way',
 	expect(original.status()).toBe(200);
 	expect((await original.body()).subarray(0, 2).toString('hex')).toBe('ffd8');
 
+	const disconnect = page.getByRole('button', { name: 'ยกเลิกการเชื่อมต่อ' });
+	await page.goto('/account/storage');
+	await expect(disconnect).toBeDisabled();
+	await expect(main.getByText('มี 1 อัลบั้มเก็บรูปไว้ที่นี่')).toBeVisible();
+	// The page in another tab can be older than the album.
+	const refused = await request.post('/account/storage?/disconnect', {
+		headers: { origin: new URL(page.url()).origin, accept: 'application/json' },
+		form: {}
+	});
+	expect(await refused.json()).toMatchObject({ type: 'failure', status: 409 });
+
 	await request.delete(`/api/internal/albums/${id}`, { data: { name: 'อัลบั้มใหม่' } });
 	await expect
 		.poll(async () => {
@@ -156,6 +167,16 @@ test('people choose where the photos of an album go, and connect it on the way',
 	const places = main.getByRole('listitem');
 	await expect(places.filter({ hasText: 'Creasy File' })).toContainText('เชื่อมต่อแล้ว');
 	await expect(places.filter({ hasText: 'Nextcloud' })).toContainText('กำลังพัฒนา');
+
+	await disconnect.click();
+	const dialog = page.getByRole('alertdialog');
+	await expect(dialog).toContainText('ไฟล์ใน Creasy File ไม่ถูกลบ');
+	await dialog.getByRole('button', { name: 'ยกเลิกการเชื่อมต่อ' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(disconnect).toHaveCount(0);
+	await main.getByRole('button', { name: 'เชื่อมต่อ' }).click();
+	await page.getByRole('link', { name: 'boss' }).click();
+	await expect(places.filter({ hasText: 'Creasy File' })).toContainText('boss@example.com');
 });
 
 // Its storage was connected in the test before.

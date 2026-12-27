@@ -2,6 +2,9 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { Snippet } from 'svelte';
+	import naming from '#lib/assets/naming.svg';
+	import namingStill from '#lib/assets/naming-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -34,7 +37,11 @@
 </script>
 
 <Dialog.Root bind:open onOpenChangeComplete={(open) => !open && onclose()}>
-	<Dialog.Content showCloseButton={false} class="sm:max-w-sm">
+	<Dialog.Content
+		showCloseButton={false}
+		class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-sm"
+	>
+		<DialogPicture picture={{ moving: naming, still: namingStill }} low />
 		<Dialog.Header>
 			<Dialog.Title>{title}</Dialog.Title>
 		</Dialog.Header>

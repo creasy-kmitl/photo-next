@@ -1,6 +1,6 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import type { createDb } from '../db';
-import { photo, storageConnection } from '../db/schema';
+import { album, photo, storageConnection } from '../db/schema';
 import { storageUsage } from '.';
 import { storageColumns } from './columns';
 import { provider } from './connect-creasy-file';
@@ -18,6 +18,10 @@ export const hasCreasyFile = async (db: Db, userId: string) =>
 export type OwnStorage = {
 	accountName: string | null;
 	status: 'active' | 'reconnect' | 'disconnected';
+	/** How many albums keep their photos there. */
+	albums: number;
+	/** Albums or photos need it, so it cannot be disconnected. */
+	inUse: boolean;
 	/** In bytes, like the next two. Of the photos that this site keeps there. */
 	photos: number;
 	/** Null while the account cannot be reached. */
@@ -38,14 +42,26 @@ export async function ownCreasyFile(db: Db, userId: string): Promise<OwnStorage 
 			.where(mine(userId));
 	const [found] = await read();
 	if (!found) return null;
-	const [[{ photos }], usage] = await Promise.all([
+	const [[{ photos, files }], [{ albums }], usage] = await Promise.all([
 		db
-			.select({ photos: sql<number>`coalesce(sum(${photo.size}), 0)` })
+			.select({ photos: sql<number>`coalesce(sum(${photo.size}), 0)`, files: count() })
 			.from(photo)
 			.where(eq(photo.storageConnectionId, found.storage.id)),
+		db
+			.select({ albums: count() })
+			.from(album)
+			.where(eq(album.storageConnectionId, found.storage.id)),
 		found.status === 'active' ? storageUsage(found.storage) : null
 	]);
 	// Asking for the space is what finds out that the connection is gone.
 	const [{ status, accountName }] = found.status === 'active' && !usage ? await read() : [found];
-	return { accountName, status, photos, used: usage?.used ?? null, total: usage?.total ?? null };
+	return {
+		accountName,
+		status,
+		albums,
+		inUse: albums + files > 0,
+		photos,
+		used: usage?.used ?? null,
+		total: usage?.total ?? null
+	};
 }

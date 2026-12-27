@@ -3,6 +3,9 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import ZoomInIcon from '@lucide/svelte/icons/zoom-in';
 	import ZoomOutIcon from '@lucide/svelte/icons/zoom-out';
+	import framing from '#lib/assets/framing.svg';
+	import framingStill from '#lib/assets/framing-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Slider } from '#lib/components/ui/slider/index.js';
@@ -107,7 +110,11 @@
 </script>
 
 <Dialog.Root bind:open={() => Boolean(file), (open) => !open && !saving && close()}>
-	<Dialog.Content showCloseButton={false} class="sm:max-w-sm">
+	<Dialog.Content
+		showCloseButton={false}
+		class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-sm"
+	>
+		<DialogPicture picture={{ moving: framing, still: framingStill }} low />
 		<Dialog.Header>
 			<Dialog.Title>{m.picture_crop()}</Dialog.Title>
 			<Dialog.Description class="sr-only">{m.picture_crop_help()}</Dialog.Description>

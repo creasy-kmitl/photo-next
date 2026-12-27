@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import creasy from '#lib/assets/creasy.svg';
 	import nextcloud from '#lib/assets/nextcloud.svg';
 	import { connectProblemText } from '#lib/connect-problems.js';
@@ -7,9 +8,16 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { OwnStorage } from '#lib/server/storage/own.js';
 	import type { ConnectProblem } from '#lib/server/storage/connect-creasy-file.js';
+	import DisconnectStorage from './disconnect-storage.svelte';
 
-	type Props = { connection: OwnStorage | null; problem: ConnectProblem | null };
-	let { connection, problem }: Props = $props();
+	type Props = {
+		connection: OwnStorage | null;
+		problem: ConnectProblem | null;
+		/** Whether this person can open the studio, to delete the albums that are in the way. */
+		studio: boolean;
+	};
+	let { connection, problem, studio }: Props = $props();
+	const id = $props.id();
 
 	const active = $derived(connection?.status === 'active');
 </script>
@@ -49,6 +57,23 @@
 				{#if active && connection.used === null}
 					<p class="text-muted-foreground">{m.storage_unknown()}</p>
 				{/if}
+			</div>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-3 border-t pt-4">
+				<p id="{id}-reason" class="min-w-48 flex-1 text-sm text-muted-foreground">
+					{#if connection.albums}
+						{m.storage_in_use({ count: connection.albums })}
+						{#if studio}
+							<a
+								href={resolve('/studio/albums/[[album]]', {})}
+								class="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+							>
+								{m.storage_in_use_open()}
+							</a>
+						{/if}
+					{:else if connection.inUse}{m.storage_in_use_photos()}
+					{:else}{m.storage_unused()}{/if}
+				</p>
+				<DisconnectStorage disabled={connection.inUse} reason="{id}-reason" />
 			</div>
 		{/if}
 	</li>

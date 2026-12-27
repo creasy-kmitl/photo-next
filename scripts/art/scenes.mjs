@@ -7,6 +7,7 @@ import {
 	eventPhotographer,
 	networkKeeper,
 	webCoder,
+	eye,
 	laptop,
 	mug,
 	photo
@@ -962,5 +963,734 @@ export function lightsOut({ moving = false } = {}) {
 			T(270, 0, 1, S('M0 0V64', C.dark, 2.5) + F(E(0, 68, 5, 6, 8), C.coral), 0, 'cord') +
 			T(248, 0, 1, lamp, 0, 'lamp') +
 			(moving ? `<path class="dark" fill="#14122b" d="M0 0H480V230H0Z"/>` : '')
+	);
+}
+
+/** The rest is for the top of dialogs. A scene is 480 wide, and lower when the dialog has a form. */
+const stage = (moving, css, height, [top, bottom], body) =>
+	wrap(
+		480,
+		height,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, height + 20), grad(top, bottom, 0, height), { s: 70, z: 0, j: 0.01 }) +
+			body
+	);
+const table = (y, height) =>
+	P(R(-10, y, 500, height - y + 10), [0.74, 0.07, 65], { s: 40, z: 0.2 });
+const shade = (x, y, w) => F(E(x, y, w, w * 0.09, 14), '#15131c', 0.16);
+const line = (y) => S(`M-10 ${y - 12}L120 ${y}L300 ${y + 4}L490 ${y - 8}`, [0.55, 0.08, 52], 3);
+const metal = [0.7, 0.035, 250];
+const nodding = (seconds) => `
+.nod{animation:nod ${seconds}s ease-in-out infinite}
+@keyframes nod{0%,100%{transform:none}50%{transform:translateY(3px) rotate(2deg)}}`;
+
+/** A folder in two halves, for what goes between them. */
+const folderBack = (col) =>
+	P(
+		[
+			[-54, -40],
+			[-20, -40],
+			[-10, -30],
+			[54, -30],
+			[54, 36],
+			[-54, 36]
+		],
+		[col[0] - 0.12, col[1], col[2]],
+		{ s: 26 }
+	);
+const folderFront = (col) => P(RR(-58, -14, 116, 54, 6), col, { s: 24, z: 0.4 });
+
+/** Undoing changes: the web coder types, and the prints glide back to where they were. */
+export function undoing({ moving = false } = {}) {
+	reseed(91);
+	const cycle = 5;
+	const from = [
+		[-34, 22, -16],
+		[30, 40, 12],
+		[14, -26, 18],
+		[38, 18, -10],
+		[-20, -36, 14],
+		[-44, -10, -20]
+	];
+	const css = `
+${nodding(1.2)}
+.blink{animation:blink 3.7s linear infinite}
+@keyframes blink{0%,47%,53%,100%{transform:none}50%{transform:scaleY(.1)}}
+.tap-left,.tap-right{animation:tap .34s ease-in-out infinite}
+.tap-right{animation-duration:.42s}
+@keyframes tap{50%{transform:translateY(-4px)}}
+.back{animation:back ${cycle}s ease-in-out infinite}
+@keyframes back{0%,22%{transform:none}46%,100%{transform:rotate(-360deg)}}
+${from
+	.map(([x, y, r], i) => {
+		const start = 20 + i * 3;
+		return `.home-${i}{animation:home-${i} ${cycle}s ease-in-out infinite}
+@keyframes home-${i}{0%,${start}%,100%{transform:translate(${x}px,${y}px) rotate(${r}deg)}${start + 14}%,90%{transform:none}}`;
+	})
+	.join('\n')}`;
+	const prints = from
+		.map(([x, y, r], i) => {
+			const at = [-62 + (i % 3) * 62, i < 3 ? -38 : 34];
+			// The still picture is on the way back: the last ones are not there yet.
+			const off = !moving && i > 3 ? [x * 0.6, y * 0.6, r] : [0, 0, 0];
+			return T(at[0] + off[0], at[1] + off[1], 0.8, photo(1, 0, i % 3), off[2], `home-${i}`);
+		})
+		.join('');
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.92, 0.045, 300],
+			[0.95, 0.04, 220]
+		],
+		T(118, 206, 0.92, webCoder({ typing: true })) +
+			table(204, 230) +
+			T(118, 214, 0.62, P(RR(-78, -10, 156, 18, 5), C.dark, { s: 16 })) +
+			F(RR(242, 18, 206, 172, 10), '#1c1b22', 0.12) +
+			F(RR(238, 12, 206, 172, 10), '#fff') +
+			T(341, 98, 1, prints) +
+			T(
+				226,
+				44,
+				1,
+				P(E(0, 0, 25, 25, 12), C.lime, { s: 16 }) +
+					S('M-10 -6C-4 -14 12 -12 12 2C12 14 -4 16 -10 8', C.ink, 4.5) +
+					F(
+						[
+							[-17, -9],
+							[-3, -10],
+							[-10, 3]
+						],
+						C.ink
+					),
+				0,
+				'back'
+			)
+	);
+}
+
+/** Photos that do not all fit: the network keeper beside a storage box that throws one back out. */
+export function overfull({ moving = false } = {}) {
+	reseed(92);
+	const cycle = 4;
+	const css = `
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,34%,70%,100%{transform:none}46%{transform:translateY(-4px) rotate(-3deg)}}
+.out{animation:out ${cycle}s linear infinite}
+@keyframes out{0%{transform:translate(0,-150px) rotate(-8deg)}24%{transform:none}28%{transform:translate(4px,5px) rotate(3deg)}46%{transform:translate(48px,-62px) rotate(48deg)}72%,100%{transform:translate(110px,170px) rotate(170deg)}}
+.box{animation:box ${cycle}s ease-out infinite}
+@keyframes box{0%,23%{transform:none}27%{transform:scale(1.05,.93)}33%{transform:scale(.98,1.03)}40%,100%{transform:none}}
+.lamp{animation:lamp ${cycle / 4}s steps(1) infinite}
+@keyframes lamp{50%{opacity:.25}}`;
+	const box =
+		T(-32, -106, 0.9, photo(1, 0, 1), -14) +
+		T(30, -108, 0.9, photo(1, 0, 2), 12) +
+		T(-2, -112, 0.9, photo(1, 0, 0), 3) +
+		P(RR(-70, -96, 140, 96, 8), metal, { s: 28, z: 0.4, k: 0.24 }) +
+		F(RR(-52, -78, 104, 18, 6), [0.42, 0.03, 262]) +
+		F(RR(-49, -75, 98, 12, 4), C.coral) +
+		T(48, -20, 1, F(E(0, 0, 6, 6, 8), C.coral), 0, 'lamp') +
+		S('M-50 -42H10M-50 -28H10', [0.56, 0.035, 250], 5);
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.94, 0.045, 60],
+			[0.95, 0.04, 20]
+		],
+		T(112, 292, 0.86, networkKeeper(), 0, 'nod') +
+			shade(334, 216, 84) +
+			T(334, 214, 1, box, 0, 'box') +
+			(moving ? T(334, 58, 0.9, photo(1, 0, 1), 0, 'out') : T(414, 74, 0.9, photo(1, 0, 1), 38))
+	);
+}
+
+/** Deleting a section: its folder goes, and the prints that were in it stay on the table. */
+export function unsorting({ moving = false } = {}) {
+	reseed(93);
+	const cycle = 5;
+	const css = `
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,30%,100%{transform:none}44%,80%{transform:translateY(3px) rotate(4deg)}}
+.folder{animation:folder ${cycle}s ease-in-out infinite}
+@keyframes folder{0%,22%{opacity:1;transform:none}25%,31%{transform:rotate(-5deg)}28%,34%{transform:rotate(5deg)}42%{opacity:1;transform:scale(1.12)}48%,92%{opacity:0;transform:scale(.2)}93%{opacity:0;transform:none}100%{opacity:1;transform:none}}
+${[88, 0, -88]
+	.map(
+		(x, i) => `.stay-${i}{animation:stay-${i} ${cycle}s ease-out infinite}
+@keyframes stay-${i}{0%,40%{transform:translate(${x}px,-34px) rotate(${[-12, 0, 12][i]}deg)}56%,92%{transform:none}100%{transform:translate(${x}px,-34px) rotate(${[-12, 0, 12][i]}deg)}}`
+	)
+	.join('\n')}`;
+	const prints = [0, 1, 2]
+		.map((i) => T(248 + i * 88, 158, 1.1, photo(1, 0, i), [-5, 3, -3][i], `stay-${i}`))
+		.join('');
+	const half = (body) => T(336, 128, 1.15, body, 0, 'folder');
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.95, 0.045, 90],
+			[0.94, 0.045, 150]
+		],
+		T(104, 292, 0.86, eventPhotographer({ shooting: true })) +
+			table(196, 230) +
+			(moving ? half(folderBack(C.sky)) : T(336, 62, 0.8, folderBack(C.sky), -8)) +
+			prints +
+			(moving ? half(folderFront(C.sky)) : T(336, 62, 0.8, folderFront(C.sky), -8))
+	);
+}
+
+/** Sections: the event photographer sorts prints into folders. */
+export function sorting({ moving = false } = {}) {
+	reseed(94);
+	const cycle = 4.5;
+	const css = `
+${nodding(cycle / 3)}
+${[0, 1, 2]
+	.map((i) => {
+		const start = i * 26;
+		return `.in-${i}{animation:in-${i} ${cycle}s ease-in infinite}
+@keyframes in-${i}{0%,${start}%{transform:translateY(-120px) rotate(${[-18, 14, -12][i]}deg)}${start + 18}%,92%{transform:none}100%{transform:translateY(-120px)}}
+.take-${i}{animation:take-${i} ${cycle}s ease-out infinite}
+@keyframes take-${i}{0%,${start + 16}%{transform:none}${start + 20}%{transform:translateY(5px)}${start + 27}%,100%{transform:none}}`;
+	})
+	.join('\n')}`;
+	const folders = [C.lime, C.butter, C.coral]
+		.map((col, i) =>
+			T(
+				202 + i * 96,
+				94,
+				0.76,
+				folderBack(col) + T(0, -22, 0.96, photo(1, 0, i), 0, `in-${i}`) + folderFront(col),
+				0,
+				`take-${i}`
+			)
+		)
+		.join('');
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.93, 0.045, 200],
+			[0.95, 0.04, 130]
+		],
+		T(82, 190, 0.62, eventPhotographer(), 0, 'nod') + folders
+	);
+}
+
+const label = (col) =>
+	S('M0 -44V-14', C.ink, 3) +
+	P(
+		[
+			[0, -24],
+			[24, -6],
+			[24, 44],
+			[-24, 44],
+			[-24, -6]
+		],
+		col,
+		{ s: 20 }
+	) +
+	F(E(0, -9, 5, 5, 8), '#fff') +
+	F(RR(-14, 8, 28, 6, 2), C.ink, 0.6) +
+	F(RR(-14, 20, 18, 6, 2), C.ink, 0.35);
+
+/** Categories and tags: the web coder hangs up labels. When one is deleted, `falling`, it drops. */
+export function labels({ moving = false, falling = false } = {}) {
+	reseed(95);
+	const cycle = 4;
+	const css = `
+${nodding(cycle / 2)}
+.sway{animation:sway 2.6s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+.change{animation:change ${cycle}s ${falling ? 'ease-in' : 'ease-out'} infinite}
+@keyframes change{${
+		falling
+			? '0%,24%{opacity:1;transform:none}30%{transform:rotate(18deg)}36%{transform:rotate(12deg)}58%{opacity:1;transform:translate(10px,130px) rotate(60deg)}59%,92%{opacity:0;transform:translate(10px,130px)}93%{opacity:0;transform:none}100%{opacity:1;transform:none}'
+			: '0%,8%{transform:scale(0)}22%{transform:scale(1.18) rotate(8deg)}30%{transform:scale(.96) rotate(-6deg)}38%,92%{transform:none}100%{transform:scale(0)}'
+	}}`;
+	const hang = (x, y, i) =>
+		T(x, y, 1, T(0, 44, 1, label([C.teal, C.lime, C.butter][i])), 0, 'sway');
+	const one = T(0, 0, 1, T(0, 44, 1, label(C.coral)), !moving && falling ? 24 : 0, 'change');
+	return stage(
+		moving,
+		css,
+		130,
+		falling
+			? [
+					[0.94, 0.04, 30],
+					[0.95, 0.035, 330]
+				]
+			: [
+					[0.93, 0.045, 300],
+					[0.95, 0.04, 200]
+				],
+		T(82, 158, 0.66, webCoder({ alarmed: falling, nodding: true })) +
+			line(16) +
+			hang(186, 13, 0) +
+			hang(262, 15, 1) +
+			T(338, !moving && falling ? 30 : 16, 1, one) +
+			hang(414, 14, 2)
+	);
+}
+
+export const labelFalling = (how) => labels({ ...how, falling: true });
+
+/** An ID card as it hangs from a neck: a face, a line for the name and one for the role. */
+const pass = (col, role) =>
+	F(RR(-52, -64, 110, 140, 8), '#1c1b22', 0.12) +
+	F(RR(-55, -70, 110, 140, 8), '#fff') +
+	P(RR(-55, -70, 110, 28, 8), col, { s: 20 }) +
+	F(RR(-14, -64, 28, 8, 4), '#fff') +
+	F(RR(-30, -34, 60, 52, 6), [0.92, 0.025, 230]) +
+	F(E(0, -14, 13, 14, 10), C.skin) +
+	F(
+		[
+			[-24, 18],
+			[-16, 4],
+			[16, 4],
+			[24, 18]
+		],
+		col
+	) +
+	F(RR(-36, 26, 72, 8, 3), C.ink, 0.6) +
+	role;
+const strap = S('M-26 -190L0 -72L26 -190', C.lime, 9);
+const star = Array.from({ length: 10 }, (_, i) => {
+	const a = (i * Math.PI) / 5 - Math.PI / 2;
+	const r = i % 2 ? 6 : 13;
+	return [Math.cos(a) * r, Math.sin(a) * r];
+});
+
+/** Another role: the network keeper turns someone's ID card over, and it has another colour. */
+export function promoting({ moving = false } = {}) {
+	reseed(96);
+	const cycle = 5;
+	const css = `
+${nodding(cycle / 2)}
+.sway{animation:sway ${cycle}s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.before{animation:before ${cycle}s ease-in-out infinite}
+@keyframes before{0%,28%{transform:none}35%,93%{transform:scaleX(0)}100%{transform:none}}
+.after{animation:after ${cycle}s ease-in-out infinite}
+@keyframes after{0%,35%{transform:scaleX(0)}42%,86%{transform:none}93%,100%{transform:scaleX(0)}}
+.shine{animation:shine ${cycle}s ease-out infinite}
+@keyframes shine{0%,42%{opacity:0;transform:scale(.4)}52%{opacity:1;transform:none}70%,100%{opacity:0;transform:scale(1.25)}}`;
+	const before = pass(C.teal, F(RR(-22, 44, 44, 14, 5), C.teal));
+	const after = pass(
+		C.butter,
+		[-26, 0, 26].map((x) => T(x, 52, 0.9, P(star, C.butter, { s: 9 }))).join('')
+	);
+	const rays = Array.from({ length: 10 }, (_, i) => {
+		const a = (i * Math.PI) / 5;
+		const at = (r) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r * 1.1).toFixed(1)}`;
+		return `M${at(88)}L${at(104)}`;
+	}).join('');
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.92, 0.045, 220],
+			[0.95, 0.04, 100]
+		],
+		T(112, 292, 0.86, networkKeeper(), 0, 'nod') +
+			T(336, 132, 1, S(rays, C.butter, 6), 0, 'shine') +
+			T(
+				336,
+				-60,
+				1,
+				T(
+					0,
+					192,
+					1,
+					strap + (moving ? T(0, 0, 1, before, 0, 'before') : '') + T(0, 0, 1, after, 0, 'after')
+				),
+				0,
+				'sway'
+			)
+	);
+}
+
+/** Suspending an account: a padlock closes over its ID card. Lifting it, `open`, is the other way. */
+export function locking({ moving = false, open = false } = {}) {
+	reseed(97);
+	const cycle = 4.5;
+	const up = 'translateY(-20px)';
+	const [before, after] = open ? ['none', up] : [up, 'none'];
+	const css = `
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,30%,100%{transform:none}42%,80%{transform:translateY(${open ? -4 : 4}px) rotate(${open ? -2 : 3}deg)}}
+.shackle{animation:shackle ${cycle}s ease-in infinite}
+@keyframes shackle{0%,30%{transform:${before}}38%,92%{transform:${after}}100%{transform:${before}}}
+.lock{animation:lock ${cycle}s ease-out infinite}
+@keyframes lock{0%,37%{transform:none}40%{transform:scale(1.1,.92)}45%{transform:scale(.97,1.04)}50%,100%{transform:none}}
+.grey{animation:grey ${cycle}s linear infinite}
+@keyframes grey{0%,36%{opacity:${open ? 0.62 : 0}}46%,92%{opacity:${open ? 0 : 0.62}}100%{opacity:${open ? 0.62 : 0}}}`;
+	const card = pass(C.teal, F(RR(-22, 44, 44, 14, 5), C.teal));
+	const grey = `<g class="grey"${moving ? '' : ` opacity="${open ? 0 : 0.62}"`}>${F(RR(-55, -70, 110, 140, 8), [0.6, 0.012, 265])}</g>`;
+	const lock =
+		T(
+			0,
+			!moving && open ? -20 : 0,
+			1,
+			S('M-20 4V-20C-20 -48 20 -48 20 -20V4', [0.56, 0.035, 250], 11),
+			0,
+			'shackle'
+		) +
+		P(RR(-36, 0, 72, 58, 9), open ? C.lime : C.butter, { s: 22, z: 0.5 }) +
+		F(E(0, 24, 8, 8, 9), C.ink) +
+		F(
+			[
+				[-4, 26],
+				[4, 26],
+				[6, 44],
+				[-6, 44]
+			],
+			C.ink
+		);
+	return stage(
+		moving,
+		css,
+		230,
+		open
+			? [
+					[0.93, 0.05, 150],
+					[0.96, 0.04, 100]
+				]
+			: [
+					[0.9, 0.03, 260],
+					[0.93, 0.03, 320]
+				],
+		T(112, 292, 0.86, networkKeeper(), 0, 'nod') +
+			T(330, 124, 1.1, strap + card + grey, 5) +
+			T(388, 150, 1, lock, 0, 'lock')
+	);
+}
+
+export const unlocking = (how) => locking({ ...how, open: true });
+
+/** Refusing an appeal: the event photographer looks on while a letter gets a cross on it. */
+export function refusing({ moving = false } = {}) {
+	reseed(98);
+	const cycle = 4;
+	const css = `
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,34%,100%{transform:none}44%,86%{transform:translateY(4px) rotate(4deg)}}
+.wave{transform:rotate(-10deg)}
+.stamp{animation:stamp ${cycle}s ease-in infinite}
+@keyframes stamp{0%,12%{transform:translate(50px,-130px) rotate(18deg)}34%,40%{transform:none}58%,100%{transform:translate(50px,-130px) rotate(18deg)}}
+.mark{animation:mark ${cycle}s steps(1) infinite}
+@keyframes mark{0%{opacity:0}35%,94%{opacity:1}100%{opacity:0}}
+.letter{animation:letter ${cycle}s ease-out infinite}
+@keyframes letter{0%,33%{transform:none}36%{transform:scale(1.04,.95)}42%,100%{transform:none}}`;
+	const letter =
+		F(RR(-84, -50, 174, 112, 6), '#1c1b22', 0.12) +
+		P(RR(-88, -56, 176, 112, 6), [0.95, 0.025, 85], { s: 40, z: 0.2, k: 0.12 }) +
+		S('M-84 -52L0 14L84 -52', [0.8, 0.04, 75], 4) +
+		F(RR(-70, 28, 52, 6, 2), C.grey) +
+		F(RR(-70, 40, 34, 6, 2), C.grey);
+	const mark = T(34, 18, 1, S('M-22 -22L22 22M22 -22L-22 22', C.coral, 11), -8, 'mark');
+	const stamp =
+		P(RR(-34, -14, 68, 16, 4), C.dark, { s: 16 }) +
+		P(
+			[
+				[-26, -14],
+				[-12, -34],
+				[-12, -62],
+				[12, -62],
+				[12, -34],
+				[26, -14]
+			],
+			[0.62, 0.09, 50],
+			{ s: 16 }
+		) +
+		P(E(0, -72, 21, 17, 10), [0.62, 0.09, 50], { s: 14 });
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.94, 0.035, 40],
+			[0.94, 0.035, 340]
+		],
+		T(104, 292, 0.86, eventPhotographer({ farewell: true })) +
+			T(318, 142, 1.05, letter + mark, -4, 'letter') +
+			(moving ? T(354, 160, 1.05, stamp, 0, 'stamp') : T(420, 70, 1.05, stamp, 18))
+	);
+}
+
+/** Disconnecting a storage: the network keeper pulls its cable, and what is in it stays inside. */
+export function disconnecting({ moving = false } = {}) {
+	reseed(99);
+	const cycle = 5;
+	const css = `
+.try{animation:try ${cycle}s ease-in-out infinite}
+@keyframes try{0%,26%,96%,100%{transform:translate(-16px,0)}34%{transform:translate(8px,-4px)}42%,90%{transform:none}}
+.puzzled{animation:puzzled ${cycle}s ease-in-out infinite}
+@keyframes puzzled{0%,26%,100%{transform:none}34%{transform:translateY(3px) rotate(3deg)}44%,90%{transform:rotate(2deg)}}
+.blink{animation:blink ${cycle}s linear infinite}
+@keyframes blink{0%,54%,60%,100%{transform:none}57%{transform:scaleY(.1)}}
+.on{animation:on ${cycle}s steps(1) infinite}
+@keyframes on{0%{opacity:1}34%{opacity:0}96%{opacity:1}}
+.rest{animation:rest 3s ease-in-out infinite}
+@keyframes rest{50%{transform:translateY(-3px)}}`;
+	const box =
+		P(RR(-82, -134, 164, 134, 10), metal, { s: 32, z: 0.4, k: 0.24 }) +
+		F(RR(-66, -116, 132, 84, 6), [0.42, 0.03, 262]) +
+		T(
+			0,
+			0,
+			1,
+			[0, 1, 2].map((i) => T(-40 + i * 40, -74, 0.58, photo(1, 0, i), [-5, 3, -3][i])).join(''),
+			0,
+			'rest'
+		) +
+		F(
+			[
+				[-50, -112],
+				[-28, -112],
+				[-50, -36],
+				[-62, -36],
+				[-62, -70]
+			],
+			'#fff',
+			0.14
+		) +
+		F(E(58, -16, 6, 6, 8), [0.5, 0.03, 250]) +
+		(moving ? T(58, -16, 1, F(E(0, 0, 6, 6, 8), C.lime), 0, 'on') : '') +
+		S('M-62 -16H10', [0.56, 0.035, 250], 5);
+	return stage(
+		moving,
+		css,
+		230,
+		[
+			[0.92, 0.045, 230],
+			[0.95, 0.035, 180]
+		],
+		T(104, 292, 0.86, networkKeeper({ unplugged: true })) +
+			S('M-20 287H-10', C.lime, 7) +
+			// The other end of the cable.
+			S('M206 285C260 285 250 206 312 206', C.lime, 6) +
+			shade(376, 218, 92) +
+			T(376, 216, 1, box)
+	);
+}
+
+/** A name: a pencil writes it on a tag, beside the event photographer. */
+export function naming({ moving = false } = {}) {
+	reseed(100);
+	const cycle = 4;
+	const css = `
+${nodding(cycle / 2)}
+.ink{stroke-dasharray:240;animation:ink ${cycle}s linear infinite}
+@keyframes ink{0%,8%{stroke-dashoffset:240}52%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:240}}
+.pen{animation:pen ${cycle}s linear infinite}
+@keyframes pen{0%,8%{transform:none}19%{transform:translate(28px,-14px)}30%{transform:translate(58px,2px)}41%{transform:translate(88px,-14px)}52%,60%{transform:translate(122px,0)}80%,100%{transform:none}}`;
+	const pen = T(
+		0,
+		0,
+		1,
+		F(
+			[
+				[0, 0],
+				[-7, -14],
+				[7, -14]
+			],
+			C.skin
+		) +
+			F(
+				[
+					[0, 0],
+					[-3, -6],
+					[3, -6]
+				],
+				C.ink
+			) +
+			P(R(-7, -56, 14, 42), C.butter, { s: 12 }) +
+			P(R(-7, -66, 14, 10), C.coral, { s: 9 }),
+		32
+	);
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.94, 0.045, 80],
+			[0.95, 0.04, 20]
+		],
+		T(82, 190, 0.62, eventPhotographer(), 0, 'nod') +
+			F(RR(194, 28, 230, 84, 12), '#1c1b22', 0.12) +
+			F(RR(190, 22, 230, 84, 12), '#fff') +
+			P(RR(190, 22, 230, 22, 10), C.teal, { s: 20 }) +
+			F(E(305, 33, 5, 5, 8), '#fff') +
+			`<g class="ink" fill="none">${S('M232 84L246 64L260 88L276 66L290 86L306 68L320 88L338 66L354 84', C.ink, 6).replace('<path', '<path pathLength="240"')}</g>` +
+			(moving ? T(232, 84, 1, pen, 0, 'pen') : T(354, 84, 1, pen))
+	);
+}
+
+/** Cropping a picture: a circle closes in on what matters in a print. */
+export function framing({ moving = false } = {}) {
+	reseed(101);
+	const cycle = 4;
+	const css = `
+${nodding(cycle / 2)}
+.ring{animation:ring ${cycle}s ease-in-out infinite}
+@keyframes ring{0%,14%{transform:translate(-34px,8px) scale(1.35)}44%,86%{transform:none}100%{transform:translate(-34px,8px) scale(1.35)}}`;
+	const corner = (x, y) => S(`M${x * 46} ${y * 34}V${y * 46}H${x * 34}`, C.ink, 5);
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.93, 0.045, 160],
+			[0.95, 0.04, 220]
+		],
+		T(82, 158, 0.66, webCoder(), 0, 'nod') +
+			F(RR(222, 12, 176, 112, 6), '#1c1b22', 0.12) +
+			F(RR(218, 8, 176, 112, 6), '#fff') +
+			F(R(226, 16, 160, 96), [0.88, 0.08, 220]) +
+			F(E(250, 36, 11, 11, 10), C.butter) +
+			P(
+				[
+					[226, 112],
+					[226, 88],
+					[262, 58],
+					[306, 112]
+				],
+				C.limeD,
+				{ s: 22 }
+			) +
+			P(
+				[
+					[270, 112],
+					[330, 84],
+					[386, 96],
+					[386, 112]
+				],
+				C.lime,
+				{ s: 22 }
+			) +
+			T(
+				326,
+				66,
+				0.4,
+				F(E(0, 4, 44, 44, 12), C.skin2) +
+					eye(-16, 4) +
+					eye(16, 4) +
+					P(RR(-46, -46, 92, 30, 12), C.hairK, { s: 20 })
+			) +
+			T(
+				326,
+				66,
+				0.84,
+				S(
+					'M0 -38C21 -38 38 -21 38 0C38 21 21 38 0 38C-21 38 -38 21 -38 0C-38 -21 -21 -38 0 -38Z',
+					C.lime,
+					6
+				) + [-1, 1].map((x) => [-1, 1].map((y) => corner(x, y)).join('')).join(''),
+				0,
+				'ring'
+			)
+	);
+}
+
+/** Downloading in parts: prints hop into boxes. */
+export function packing({ moving = false } = {}) {
+	reseed(102);
+	const cycle = 4.5;
+	const card = [0.72, 0.075, 68];
+	const css = `
+${nodding(cycle / 3)}
+${[0, 1, 2]
+	.map((i) => {
+		const start = i * 24;
+		return `.in-${i}{animation:in-${i} ${cycle}s ease-in infinite}
+@keyframes in-${i}{0%,${start}%{transform:translateY(-110px) rotate(${[-20, 16, -14][i]}deg)}${start + 18}%,100%{transform:translateY(64px)}}
+.box-${i}{animation:box-${i} ${cycle}s ease-out infinite}
+@keyframes box-${i}{0%,${start + 13}%{transform:none}${start + 17}%{transform:scale(1.06,.92)}${start + 23}%,100%{transform:none}}`;
+	})
+	.join('\n')}`;
+	const boxes = [0, 1, 2]
+		.map((i) => {
+			const inside = moving
+				? T(0, -30, 0.78, photo(1, 0, i), 0, `in-${i}`)
+				: T(0, [-54, -34, -48][i], 0.78, photo(1, 0, i), [-8, 6, -4][i]);
+			return T(
+				210 + i * 100,
+				120,
+				1,
+				F(
+					[
+						[-40, -50],
+						[40, -50],
+						[34, -40],
+						[-34, -40]
+					],
+					[0.5, 0.06, 60]
+				) +
+					`<clipPath id="box-${i}"><path d="M-60 -200H60V-20H-60Z"/></clipPath><g clip-path="url(#box-${i})">${inside}</g>` +
+					P(R(-40, -50 + 6, 80, 44), card, { s: 22, z: 0.3 }) +
+					F(R(-7, -44, 14, 44), C.lime) +
+					F(RR(-24, -20, 48, 5, 2), C.ink, 0.25),
+				0,
+				`box-${i}`
+			);
+		})
+		.join('');
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.93, 0.045, 230],
+			[0.95, 0.04, 290]
+		],
+		T(82, 190, 0.62, networkKeeper(), 0, 'nod') + shade(310, 121, 150) + boxes
+	);
+}
+
+/** Keyboard shortcuts: keys go down one after another while the web coder types. */
+export function pressing({ moving = false } = {}) {
+	reseed(103);
+	const cycle = 3;
+	const css = `
+${nodding(1.2)}
+.blink{animation:blink 3.7s linear infinite}
+@keyframes blink{0%,47%,53%,100%{transform:none}50%{transform:scaleY(.1)}}
+.tap-left,.tap-right{animation:tap .34s ease-in-out infinite}
+.tap-right{animation-duration:.42s}
+@keyframes tap{50%{transform:translateY(-4px)}}
+.key{animation:key ${cycle}s ease-in-out infinite}
+.key-1{animation-delay:${-cycle * 0.66}s}.key-2{animation-delay:${-cycle * 0.33}s}
+@keyframes key{0%,8%,26%,100%{transform:none}14%,20%{transform:translateY(9px)}}`;
+	const signs = [
+		S('M-13 8L0 -10L13 8', C.ink, 6),
+		F(E(0, 0, 9, 9, 10), C.ink),
+		S('M-14 0H14M4 -10L14 0L4 10', C.ink, 6)
+	];
+	const keys = signs
+		.map((sign, i) =>
+			T(
+				206 + i * 86,
+				72,
+				0.92,
+				P(RR(-39, -28, 78, 66, 11), [0.6, 0.02, 265], { s: 24, z: 0.3 }) +
+					`<g class="key${i ? ` key-${i}` : ''}">${P(RR(-39, -40, 78, 64, 11), [C.lime, C.white, C.butter][i], { s: 26, z: 0.3, k: 0.14 })}${T(0, -9, 1, sign)}</g>`
+			)
+		)
+		.join('');
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.92, 0.045, 280],
+			[0.95, 0.04, 340]
+		],
+		T(82, 148, 0.62, webCoder({ typing: true })) + keys
 	);
 }

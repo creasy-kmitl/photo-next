@@ -8,6 +8,9 @@
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import XIcon from '@lucide/svelte/icons/x';
+	import overfull from '#lib/assets/overfull.svg';
+	import overfullStill from '#lib/assets/overfull-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
@@ -189,7 +192,8 @@
 <AlertDialog.Root
 	bind:open={() => Boolean(uploads.tight), (open) => !open && (uploads.tight = undefined)}
 >
-	<AlertDialog.Content>
+	<AlertDialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
+		<DialogPicture picture={{ moving: overfull, still: overfullStill }} />
 		<AlertDialog.Header>
 			<AlertDialog.Title>{m.space_title()}</AlertDialog.Title>
 			<AlertDialog.Description>
@@ -199,7 +203,7 @@
 				})}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
-		<AlertDialog.Footer>
+		<AlertDialog.Footer class="sm:grid sm:grid-cols-2 sm:gap-3">
 			<AlertDialog.Cancel>
 				<XIcon data-icon="inline-start" />
 				{m.space_stop()}

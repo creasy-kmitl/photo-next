@@ -5,7 +5,7 @@
 	import { createApi } from '#lib/api.js';
 	import farewell from '#lib/assets/farewell.svg';
 	import farewellStill from '#lib/assets/farewell-still.svg';
-	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -78,13 +78,7 @@
 	</Dialog.Trigger>
 	<Dialog.Content showCloseButton={false} class="max-h-dvh overflow-x-hidden overflow-y-auto">
 		<form onsubmit={remove} class="contents">
-			<!-- As wide as the dialog, up to its edges. -->
-			<div class="-mx-6 -mt-6">
-				<MovingPicture
-					picture={{ moving: farewell, still: farewellStill }}
-					class="aspect-480/230 w-full"
-				/>
-			</div>
+			<DialogPicture picture={{ moving: farewell, still: farewellStill }} />
 			<Dialog.Header>
 				<Dialog.Title>{m.album_delete_title()}</Dialog.Title>
 				<Dialog.Description>

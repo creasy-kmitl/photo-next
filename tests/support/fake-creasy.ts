@@ -63,7 +63,8 @@ export async function startFakeCreasy(port = 0) {
 		unlisted: false,
 		/** How long a token works, in seconds. */
 		tokenLife: 900,
-		renewals: 0
+		renewals: 0,
+		revoked: 0
 	};
 	/** What can be renewed, by token. Using one twice cuts the connection, like the real one does. */
 	const renewable = new Map<string, { profile: Profile; scope: string; used: boolean }>();
@@ -194,6 +195,7 @@ export async function startFakeCreasy(port = 0) {
 					issuer,
 					authorization_endpoint: `${issuer}/authorize`,
 					token_endpoint: `${issuer}/token`,
+					revocation_endpoint: `${issuer}/revoke`,
 					jwks_uri: `${issuer}/jwks`,
 					id_token_signing_alg_values_supported: ['EdDSA'],
 					code_challenge_methods_supported: ['S256'],
@@ -203,6 +205,12 @@ export async function startFakeCreasy(port = 0) {
 				return json({ keys: [jwk] });
 			case '/token':
 				return void token();
+			case '/revoke':
+				return void text(request).then((body) => {
+					renewable.delete(new URLSearchParams(body).get('token') ?? '');
+					files.revoked++;
+					json({});
+				});
 			case '/authorize': {
 				const link = (label: string, to: URL) =>
 					`<p><a href="${to.href.replaceAll('&', '&amp;')}">${label}</a></p>`;

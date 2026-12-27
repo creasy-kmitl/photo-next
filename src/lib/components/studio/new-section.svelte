@@ -1,5 +1,8 @@
 <script lang="ts">
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import sorting from '#lib/assets/sorting.svg';
+	import sortingStill from '#lib/assets/sorting-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -28,8 +31,9 @@
 </script>
 
 <Dialog.Root bind:open onOpenChange={() => (name = '')}>
-	<Dialog.Content>
+	<Dialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto">
 		<form onsubmit={create} class="contents">
+			<DialogPicture picture={{ moving: sorting, still: sortingStill }} low />
 			<Dialog.Header>
 				<Dialog.Title>{m.sections_new()}</Dialog.Title>
 				<Dialog.Description>

@@ -9,6 +9,7 @@
 	import lightsOutStill from '#lib/assets/lights-out-still.svg';
 	import nameless from '#lib/assets/nameless.svg';
 	import namelessStill from '#lib/assets/nameless-still.svg';
+	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -106,13 +107,7 @@
 		class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-md"
 	>
 		<form novalidate onsubmit={remove} class="contents">
-			<!-- As wide as the dialog, up to its edges. -->
-			<div class="-mx-6 -mt-6">
-				<MovingPicture
-					picture={{ moving: lightsOut, still: lightsOutStill }}
-					class="aspect-480/230 w-full"
-				/>
-			</div>
+			<DialogPicture picture={{ moving: lightsOut, still: lightsOutStill }} />
 			<Dialog.Header aria-live="polite">
 				<Dialog.Title>{gone ? m.account_deleted() : m.account_delete_title()}</Dialog.Title>
 				<Dialog.Description>

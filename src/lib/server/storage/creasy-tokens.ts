@@ -31,7 +31,12 @@ export const encrypt = (data: unknown) =>
 export const decrypt = async <T>(data: string) =>
 	JSON.parse(await symmetricDecrypt({ key: getEnv().BETTER_AUTH_SECRET, data })) as T;
 
-type Endpoints = { issuer: string; authorization_endpoint: string; token_endpoint: string };
+type Endpoints = {
+	issuer: string;
+	authorization_endpoint: string;
+	token_endpoint: string;
+	revocation_endpoint?: string;
+};
 const known = new Map<string, Endpoints>();
 
 /** The addresses of Creasy's login service. */
@@ -65,6 +70,25 @@ export async function requestTokens(values: Record<string, string>) {
 	const { error } = await answer.json<{ error?: string }>().catch(() => ({ error: undefined }));
 	const text = `Creasy gave no token: ${answer.status} ${error ?? ''}`;
 	throw error === 'invalid_grant' ? new Refused(text) : new StorageError(text);
+}
+
+/** Tells Creasy that this site gives up its access, so that a copy of the tokens is worth nothing. */
+export async function revoke(credentials: string) {
+	const { refresh } = await decrypt<Tokens>(credentials);
+	const { CREASY_CLIENT_ID, CREASY_CLIENT_SECRET } = getEnv();
+	const { revocation_endpoint } = await endpoints();
+	if (!revocation_endpoint) return;
+	const answer = await fetch(revocation_endpoint, {
+		method: 'POST',
+		body: new URLSearchParams({
+			client_id: CREASY_CLIENT_ID,
+			client_secret: CREASY_CLIENT_SECRET,
+			token: refresh,
+			token_type_hint: 'refresh_token'
+		}),
+		signal: AbortSignal.timeout(longestRequest)
+	});
+	if (!answer.ok) throw new StorageError(`Creasy did not revoke the token: ${answer.status}`);
 }
 
 /** The new value of `storageConnection.credentials`. */
