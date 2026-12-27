@@ -1,8 +1,18 @@
-// Draws the character pictures in src/lib/assets. Run it again after changing scripts/art.
-import { writeFileSync } from 'node:fs';
-import { crew, lost } from './art/scenes.mjs';
+// Draws the character pictures in src/lib/assets and src/error.html. Run it again after changing scripts/art.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { brokenLaptop, crew, lost, spoiledPrint, wrongTurn } from './art/scenes.mjs';
 
 const assets = new URL('../src/lib/assets/', import.meta.url);
 
 writeFileSync(new URL('unplugged.svg', assets), lost());
 writeFileSync(new URL('crew.svg', assets), crew());
+writeFileSync(new URL('wrong-turn.svg', assets), wrongTurn());
+writeFileSync(new URL('broken-laptop.svg', assets), brokenLaptop());
+
+// The fallback page cannot load files, so it holds its picture itself.
+const fallback = new URL('../src/error.html', import.meta.url);
+const picture = `data:image/svg+xml;base64,${btoa(spoiledPrint())}`;
+writeFileSync(
+	fallback,
+	readFileSync(fallback, 'utf8').replace(/data:image\/svg\+xml;base64,[^"]*/, picture)
+);

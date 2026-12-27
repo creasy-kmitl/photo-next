@@ -2,6 +2,37 @@
 
 Setup, commands and known limits are in `README.md`.
 
+## Icons in buttons
+
+Use `@lucide/svelte` icons in the shadcn `Button`:
+
+- A text button that does something or goes somewhere has one icon before its text: `<HouseIcon data-icon="inline-start" />`.
+- No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer.
+- Only a control everyone knows may be an icon alone: close, clear, previous and next. Give it an `aria-label`. The sort menu also hides its text on phones, but keeps it for screen readers.
+- A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
+- A button for another company's account has that company's own logo.
+- The same action has the same icon everywhere. Look here first, and add new ones:
+
+| Action          | Icon                |
+| --------------- | ------------------- |
+| Back to home    | `house`             |
+| Try again       | `rotate-cw`         |
+| Show albums     | `images`            |
+| Search          | `search`            |
+| Log in, log out | `log-in`, `log-out` |
+| My account      | `user-round`        |
+| Add, delete     | `plus`, `trash`     |
+| Passkey         | `key-round`         |
+| Copy            | `copy`              |
+| Open in browser | `external-link`     |
+| Sort            | `arrow-up-down`     |
+
+`src/error.html` cannot load icons, so it holds copies of their SVG.
+
+## Buttons side by side
+
+Two or more action buttons next to each other have the same width: put them in `<div class="grid auto-cols-fr grid-flow-col gap-3">`. This does not apply to choices in a row, such as categories.
+
 ## API routes
 
 Routes live in `src/lib/server/api/`. Do this for every new or changed route:

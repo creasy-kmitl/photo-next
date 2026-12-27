@@ -1,6 +1,6 @@
 // @ts-nocheck
 // The pictures on the site. Name the characters by what they do, never by a person's name.
-import { P, E, S, R, RR, T, reseed } from './poly.mjs';
+import { P, E, F, S, R, RR, T, reseed } from './poly.mjs';
 import { C, bigBikeRider, eventPhotographer, networkKeeper, webCoder, laptop } from './cast.mjs';
 const lab = ([l, c, h]) => [
 	l,
@@ -64,6 +64,67 @@ export function lost() {
 			S('M62 310H-10', C.lime, 7) +
 			S('M276 200C330 240 300 310 430 310', C.lime, 7)
 	);
+}
+
+/** An address that leads nowhere: the big-bike rider stops at a signpost that points both ways. */
+export function wrongTurn() {
+	reseed(37);
+	const board = (y, dir, c) =>
+		P(
+			[
+				[-46 * dir, y - 17],
+				[40 * dir, y - 17],
+				[62 * dir, y],
+				[40 * dir, y + 17],
+				[-46 * dir, y + 17]
+			],
+			c,
+			{ s: 20, z: 0.3 }
+		) +
+		S(
+			`M${-28 * dir} ${y}L${30 * dir} ${y}M${18 * dir} ${y - 8}L${30 * dir} ${y}L${18 * dir} ${y + 8}`,
+			'#fff',
+			5
+		);
+	return wrap(
+		520,
+		370,
+		T(
+			432,
+			350,
+			1,
+			F(E(0, 0, 40, 6, 12), '#15131c', 0.18) +
+				P(R(-7, -262, 14, 262), [0.55, 0.08, 52], { s: 14 }) +
+				board(-226, 1, C.limeD) +
+				board(-182, -1, C.coral)
+		) + T(176, 350, 1, bigBikeRider({ lost: true }))
+	);
+}
+
+/** Something broke: the web coder holds their head behind a cracked, smoking laptop. */
+export function brokenLaptop() {
+	reseed(53);
+	const wood = [0.55, 0.08, 52];
+	const smoke = (x, y, r, l) => P(E(x, y, r, r * 0.9, 9), [l, 0.008, 265], { s: r * 0.8, k: 0.14 });
+	return wrap(
+		420,
+		330,
+		F(E(210, 316, 150, 10, 16), '#15131c', 0.18) +
+			T(200, 238, 1, webCoder({ alarmed: true })) +
+			P(R(92, 246, 12, 70), wood, { s: 12 }) +
+			P(R(316, 246, 12, 70), wood, { s: 12 }) +
+			P(RR(66, 236, 288, 14, 3), [0.68, 0.09, 60], { s: 26 }) +
+			smoke(266, 168, 11, 0.74) +
+			smoke(284, 140, 16, 0.8) +
+			smoke(304, 102, 21, 0.86) +
+			T(200, 238, 0.86, laptop(1, true), 3)
+	);
+}
+
+/** The page did not come out: the event photographer holds up a spoiled print. */
+export function spoiledPrint() {
+	reseed(19);
+	return wrap(300, 330, T(126, 316, 1, eventPhotographer({ spoiled: true })));
 }
 
 /**

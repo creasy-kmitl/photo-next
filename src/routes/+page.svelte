@@ -179,7 +179,10 @@
 					<Empty.Title>{m.albums_not_found()}</Empty.Title>
 				</Empty.Header>
 				<Empty.Content>
-					<Button href="/" variant="outline">{m.albums_show_all()}</Button>
+					<Button href="/" variant="outline">
+						<ImagesIcon data-icon="inline-start" />
+						{m.albums_show_all()}
+					</Button>
 				</Empty.Content>
 			</Empty.Root>
 		{/if}
