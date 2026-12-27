@@ -31,3 +31,6 @@ project.inlang/cache/
 # Alchemy
 .alchemy
 /dist
+
+# Drawn by samples/pictures.ts
+/samples/pictures

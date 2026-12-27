@@ -1,17 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
+import { logInWithCreasy } from './support/log-in';
 
-const albumA = '/return-check/a?section=stage';
+const albumA = '/album/color-sports-2026?section=football';
+
+const accountButton = (page: Page, name = 'พลอย') =>
+	page.getByRole('banner').getByRole('button', { name: `บัญชีของฉัน ${name}` });
 
 async function openLoginFromAlbumA(page: Page) {
 	await page.goto(albumA);
-	await page.getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
+	await page.getByRole('banner').getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
 	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
-}
-
-async function logInWithCreasy(page: Page, person: string) {
-	await page.getByRole('checkbox', { name: 'รับทราบ' }).check();
-	await page.getByRole('button', { name: 'ใช้บัญชี Creasy' }).click();
-	await page.getByRole('link', { name: person, exact: true }).click();
 }
 
 test('Creasy login from page A returns to page A', async ({ page }) => {
@@ -19,8 +17,40 @@ test('Creasy login from page A returns to page A', async ({ page }) => {
 	await logInWithCreasy(page, 'ploy');
 
 	await expect(page).toHaveURL(albumA);
-	await expect(page.getByRole('link', { name: 'พลอย' })).toBeVisible();
+	await expect(accountButton(page)).toBeVisible();
 });
+
+for (const width of [360, 1280]) {
+	test(`the profile picture opens the account menu at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 740 });
+		await page.goto('/');
+		const banner = page.getByRole('banner');
+		const height = (await banner.boundingBox())!.height;
+		await banner.getByRole('link', { name: 'เข้าสู่ระบบ' }).click();
+		await logInWithCreasy(page, 'ploy');
+		await expect(page).toHaveURL('/');
+
+		const button = accountButton(page);
+		const menu = page.getByRole('menu');
+		await button.click();
+		await expect(menu).toContainText('พลอย');
+		await expect(menu).toContainText('ploy@example.com');
+		expect((await banner.boundingBox())!.height).toBe(height);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+		await page.keyboard.press('Escape');
+		await expect(button).toBeFocused();
+
+		await button.click();
+		await menu.getByRole('menuitem', { name: 'บัญชีของฉัน' }).click();
+		await expect(page).toHaveURL('/account');
+		await page.goto('/');
+		await button.click();
+		await menu.getByRole('menuitem', { name: 'ออกจากระบบ' }).click();
+		await expect(banner.getByRole('link', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+		await page.goto('/account');
+		await expect(page).toHaveURL('/login?returnTo=%2Faccount');
+	});
+}
 
 test('every login link carries the current address, search included', async ({ page }) => {
 	const target = '/login?returnTo=%2F%3Fcategory%3Dconcert%26sort%3Dphotos';
@@ -38,7 +68,7 @@ test('every login link carries the current address, search included', async ({ p
 	await expect(page.getByRole('link', { name: 'เข้าสู่ระบบ' })).toHaveCount(0);
 	await logInWithCreasy(page, 'ploy');
 	await expect(page).toHaveURL('/?category=concert&sort=photos');
-	await expect(page.getByRole('banner').getByRole('link', { name: 'พลอย' })).toBeVisible();
+	await expect(accountButton(page)).toBeVisible();
 });
 
 test('cancelling keeps page A for the next try', async ({ page }) => {
@@ -117,7 +147,8 @@ test('a passkey added on the account page logs in and returns to page A', async 
 	await page.getByRole('checkbox', { name: 'รับทราบ' }).check();
 	await page.getByRole('button', { name: 'ใช้ passkey' }).click();
 	await expect(page).toHaveURL(albumA);
-	await expect(page.getByRole('link', { name: 'EasyDonate' })).toBeVisible();
+	await accountButton(page, 'EasyDonate').click();
+	await expect(page.getByRole('menu')).not.toContainText('@');
 });
 
 test('login waits until the policy and terms are ticked', async ({ page, request, baseURL }) => {
@@ -166,7 +197,7 @@ test.describe('inside the Facebook app', () => {
 		await expect(page.getByRole('button', { name: 'ใช้บัญชี Google' })).toHaveCount(0);
 		await expect(page.getByRole('link', { name: 'เปิดในเบราว์เซอร์' })).toHaveAttribute(
 			'href',
-			/^intent:\/\/localhost:4173\/login\?returnTo=%2Freturn-check%2Fa%3Fsection%3Dstage#Intent;scheme=http;/
+			/^intent:\/\/localhost:4173\/login\?returnTo=%2Falbum%2Fcolor-sports-2026%3Fsection%3Dfootball#Intent;scheme=http;/
 		);
 	});
 });

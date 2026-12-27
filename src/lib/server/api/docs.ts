@@ -56,6 +56,8 @@ export const docs = new Elysia()
 				},
 				tags: [
 					{ name: 'Albums', description: 'Albums that anyone can see' },
+					{ name: 'Photos', description: 'The photos in those albums' },
+					{ name: 'Favorites', description: 'The photos a person has marked with a heart' },
 					{ name: 'System', description: 'Whether the service works' }
 				]
 			},

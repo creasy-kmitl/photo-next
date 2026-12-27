@@ -59,7 +59,7 @@ test('searches albums from the missing page, also without JavaScript', async ({ 
 		await page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' }).fill('winter');
 		await page.getByRole('button', { name: 'ค้นหา', exact: true }).click();
 		await expect(page).toHaveURL('/?q=winter');
-		await expect(page.getByRole('main').locator('a[href^="/album/"]')).toHaveCount(1);
+		await expect(page.getByRole('main').locator('a[href*="/album/"]')).toHaveCount(1);
 		await context.close();
 	}
 });

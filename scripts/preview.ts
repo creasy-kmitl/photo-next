@@ -40,7 +40,7 @@ await d1.close();
 // The build itself must not hold the sample pictures, so they go into a copy.
 const assets = join(storage.directory, 'site');
 cpSync(client, assets, { recursive: true });
-for (const folder of ['photos', 'logos']) {
+for (const folder of ['photos', 'avatars', 'logos', 'pictures']) {
 	cpSync(join('samples', folder), join(assets, 'samples', folder), { recursive: true });
 }
 

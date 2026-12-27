@@ -30,6 +30,8 @@
 	--chart-4: oklch(0.532 0.157 131.589);
 	--chart-5: oklch(0.453 0.124 130.933);
 	--radius: 0.875rem;
+	/* The photos in an album and the buttons above them. */
+	--album-corner: 1rem;
 	--sidebar: oklch(0.985 0 0);
 	--sidebar-foreground: oklch(0.141 0.005 285.823);
 	--sidebar-primary: oklch(0.648 0.2 131.684);
@@ -111,6 +113,7 @@
 	--radius-sm: calc(var(--radius) * 0.6);
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
+	--radius-album: var(--album-corner);
 	--radius-xl: calc(var(--radius) * 1.4);
 	--radius-2xl: calc(var(--radius) * 1.8);
 	--radius-3xl: calc(var(--radius) * 2.2);
@@ -130,7 +133,7 @@
 	/* Room for the bar at the top, so that it never covers what the keyboard moves to. Not
 	   scroll-padding on the page: with that, typing in the bar's own search box scrolls the page. */
 	:is(main, footer) :is(a, button, input, [tabindex]):not([data-top-bar] *) {
-		scroll-margin-top: 7.5rem;
+		scroll-margin-top: 8rem;
 	}
 }
 

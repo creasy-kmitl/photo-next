@@ -32,7 +32,7 @@ test('shows the web coder while another page takes long', async ({ page }) => {
 
 test('waits in the place of the albums, and leaves the search box', async ({ page }) => {
 	await page.goto('/');
-	const albums = page.getByRole('main').locator('a[href^="/album/"]');
+	const albums = page.getByRole('main').locator('a[href*="/album/"]');
 	const release = await holdPages(page);
 	const search = page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
 	await search.fill('Freshy');

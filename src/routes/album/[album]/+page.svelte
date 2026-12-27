@@ -1,0 +1,477 @@
+<script lang="ts">
+	import { tick, type Snippet } from 'svelte';
+	import HeartIcon from '@lucide/svelte/icons/heart';
+	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
+	import LogInIcon from '@lucide/svelte/icons/log-in';
+	import PlayIcon from '@lucide/svelte/icons/play';
+	import XIcon from '@lucide/svelte/icons/x';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
+	import { AlbumPhotos, type AlbumPhoto } from '#lib/album-photos.svelte.js';
+	import keepsake from '#lib/assets/keepsake.svg';
+	import keepsakeStill from '#lib/assets/keepsake-still.svg';
+	import shooting from '#lib/assets/shooting.svg';
+	import shootingStill from '#lib/assets/shooting-still.svg';
+	import AlbumAbout from '#lib/components/album/album-about.svelte';
+	import BackToTop from '#lib/components/album/back-to-top.svelte';
+	import DownloadButton from '#lib/components/album/download-button.svelte';
+	import LayoutMenu from '#lib/components/album/layout-menu.svelte';
+	import LoginDialog from '#lib/components/album/login-dialog.svelte';
+	import PhotoGrid from '#lib/components/album/photo-grid.svelte';
+	import PhotoViewer from '#lib/components/album/photo-viewer.svelte';
+	import ShareButton from '#lib/components/album/share-button.svelte';
+	import Slideshow from '#lib/components/album/slideshow.svelte';
+	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import SiteFooter from '#lib/components/site-footer.svelte';
+	import SiteHeader from '#lib/components/site-header.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Empty from '#lib/components/ui/empty/index.js';
+	import { Favorites } from '#lib/favorites.svelte.js';
+	import { localized } from '#lib/localized.js';
+	import { loginPath } from '#lib/login-path.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { photoLayoutCookie, type PhotoLayout } from '#lib/photo-layout.js';
+	import { PhotoSelection } from '#lib/photo-selection.js';
+	import { topBar } from '#lib/top-bar.svelte.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const album = $derived(data.album);
+	const name = $derived(localized(album.name, album.nameEn));
+	const number = new Intl.NumberFormat(getLocale() === 'th' ? 'th-TH' : 'en-GB');
+
+	const photos = $derived(
+		new AlbumPhotos(
+			album.slug,
+			data.favorites ? { favorites: true } : { section: data.section || undefined },
+			data.first,
+			...(data.opened ? [data.opened.page] : [])
+		)
+	);
+
+	type Place = { section?: string; favorites?: boolean; photo?: string };
+	function address({ section = data.section, favorites = data.favorites, photo = '' }: Place) {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only used to write the address
+		const query = new URLSearchParams();
+		if (favorites) query.set('favorites', '1');
+		else if (section) query.set('section', section);
+		if (photo) query.set('photo', photo);
+		return `/album/${encodeURIComponent(album.slug)}${query.size ? `?${query}` : ''}`;
+	}
+	const photoAddress = (photo: AlbumPhoto) => address({ photo: photo.id });
+	/** To send to others, who have other favorites. */
+	const shareAddress = (photo: AlbumPhoto) => address({ photo: photo.id, favorites: false });
+
+	const favorites = $derived(new Favorites(album.favorites));
+	let problem = $state('');
+	let problemTimer: ReturnType<typeof setTimeout> | undefined;
+	function say(text: string) {
+		problem = text;
+		clearTimeout(problemTimer);
+		problemTimer = setTimeout(() => (problem = ''), 5000);
+	}
+	let askingToLogIn = $state(false);
+	let loginReturn = $state('');
+	async function toggleFavorite(photo: AlbumPhoto) {
+		const askToLogIn = () => {
+			loginReturn = photoAddress(photo);
+			askingToLogIn = true;
+		};
+		if (!data.user) return askToLogIn();
+		problem = '';
+		// Pages are counted from the start, so the rest has to be here before one drops out.
+		if (data.favorites) await photos.needUpTo(photos.total - 1);
+		const before = data.album;
+		const status = await favorites.toggle(photo);
+		if (status === 401) return askToLogIn();
+		if (status !== undefined) {
+			say(status === 403 ? m.account_suspended() : m.photo_favorite_failed());
+		}
+		// Another section was opened meanwhile, perhaps before this was saved.
+		else if (data.album !== before) await invalidateAll();
+	}
+
+	// The address decides which photo is open. Before any press, that is the one the server found.
+	const open = $derived(page.state.photo === undefined ? data.opened : page.state.photo);
+	let openedHere = false;
+
+	function openPhoto(index: number) {
+		openedHere = true;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+		void goto(photoAddress(photos.at(index)!), { shallow: true, state: { photo: { index } } });
+	}
+	function follow(index: number) {
+		const photo = photos.at(index);
+		if (!open || !photo) return;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+		void goto(photoAddress(photo), { shallow: true, replace: true, state: { photo: { index } } });
+	}
+	async function close(index: number) {
+		if (openedHere) history.back();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+		else await goto(address({}), { shallow: true, replace: true, state: { photo: null } });
+		openedHere = false;
+		// Back in the list, show where people are now.
+		await photos.needUpTo(index);
+		await tick();
+		const tile = grid?.focus(index);
+		if (!tile) return;
+		const { top, bottom } = tile.getBoundingClientRect();
+		if (top < 128 || bottom > innerHeight) tile.scrollIntoView({ block: 'center' });
+	}
+
+	let slideshowButton = $state<HTMLElement | null>(null);
+	function openSlideshow() {
+		// An entry of its own, so that the back button closes it.
+		const state = { photo: null, slideshow: true };
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+		void goto(address({}), { shallow: true, state });
+	}
+	const slideshowClosed = () => {
+		return () => void tick().then(() => slideshowButton?.focus({ preventScroll: true }));
+	};
+
+	// The row of sections stays in its own place on the page until it reaches the top. There it sits
+	// below the bar, or takes the bar's place while that is away. `top` does this and not a shift, as
+	// a shift would also move the row while it is still in its own place.
+	let rowPlace = $state(Infinity);
+	let ownPlace: HTMLElement | undefined;
+	const lookAtRow = () => (rowPlace = ownPlace?.getBoundingClientRect().top ?? Infinity);
+	const watchRow = (element: HTMLElement) => {
+		ownPlace = element;
+		lookAtRow();
+	};
+	// From where it touches the bar, 12px before it stops there. The line then moves from the bar to it.
+	const rowAtTop = $derived(rowPlace < (topBar.away ? 1 : 60));
+
+	let layout = $derived(data.layout);
+	async function changeLayout(next: PhotoLayout) {
+		// For a year. The server reads it for the next page.
+		document.cookie = `${photoLayoutCookie}=${next}; path=/; max-age=31536000; samesite=lax`;
+		// Further down the page, the first photo in full view stays where it is.
+		const from = rowAtTop ? 116 : Infinity;
+		const tile = [...(results?.querySelectorAll('[data-photo]') ?? [])].find(
+			(photo) => photo.getBoundingClientRect().top >= from
+		);
+		const before = tile?.getBoundingClientRect().top ?? 0;
+		layout = next;
+		await tick();
+		if (!tile) return;
+		scrollBy({ top: tile.getBoundingClientRect().top - before, behavior: 'instant' });
+		topBar.ignoreScroll();
+	}
+
+	let grid = $state<{
+		placeOf: (element: Element | null) => number | undefined;
+		focus: (place: number) => HTMLElement | undefined;
+	}>();
+	let selection = $state.raw<PhotoSelection>();
+	let startButton = $state<HTMLElement | null>(null);
+	let stopButton = $state<HTMLElement | null>(null);
+	/** Moves the focus along when what had it is gone: to the same photo, or to the button that undoes this. */
+	async function keepFocus() {
+		const before = document.activeElement;
+		const place = grid?.placeOf(before);
+		await tick();
+		if (before?.isConnected) return;
+		if (place !== undefined) grid?.focus(place);
+		else (selection ? stopButton : startButton)?.focus({ preventScroll: true });
+	}
+	function startChoosing() {
+		void keepFocus();
+		return (selection = new PhotoSelection());
+	}
+	function stopChoosing() {
+		void keepFocus();
+		selection = undefined;
+	}
+	let results = $state<HTMLElement>();
+	let choices: HTMLElement | undefined;
+	/** On phones the row is wider than the screen. Not scrollIntoView(), which can move the page. */
+	function showCurrentChoice() {
+		const current = choices?.querySelector('[aria-current]')?.getBoundingClientRect();
+		if (!choices || !current) return;
+		const { left, right } = choices.getBoundingClientRect();
+		if (current.right > right) choices.scrollLeft += current.right - right;
+		else if (current.left < left + 16) choices.scrollLeft += current.left - left - 16;
+	}
+	const watchChoices = (element: HTMLElement) => {
+		choices = element;
+		showCurrentChoice();
+		return () => (choices = undefined);
+	};
+	afterNavigate(({ shallow, type, from, to }) => {
+		if (shallow) return;
+		showCurrentChoice();
+		selection = undefined;
+		if (type !== 'link' || from?.route.id !== to?.route.id || !results) return;
+		// Another section starts at its first photo, right below the bar.
+		const top = results.getBoundingClientRect().top - 128;
+		if (top < 0) scrollBy({ top, behavior: 'instant' });
+	});
+</script>
+
+<svelte:window onscroll={lookAtRow} onresize={lookAtRow} />
+
+<svelte:head>
+	<title>{name} · CreasyPhoto NEXT</title>
+</svelte:head>
+
+{#snippet choice(href: string, current: boolean, text: string, photos?: number, picture?: Snippet)}
+	<Button
+		{href}
+		variant="outline"
+		class={[
+			'h-11 rounded-album bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
+			picture && 'pl-1'
+		]}
+		aria-current={current ? 'true' : undefined}
+		data-sveltekit-reset={false}
+	>
+		{@render picture?.()}
+		<span class="flex flex-col items-start pt-0.5">
+			<span class="leading-4.5">{text}</span>
+			{#if photos !== undefined}
+				<span class="text-xs leading-4 font-normal opacity-70">
+					{m.album_photos({ count: photos, text: number.format(photos) })}
+				</span>
+			{/if}
+		</span>
+	</Button>
+{/snippet}
+
+<!-- With the border, the picture is 5px from the edge of the button. Its corner follows the button's. -->
+{#snippet sectionLink(slug: string, text: string, photos: number, url: string | null | undefined)}
+	{#snippet picture()}
+		<img
+			src={url}
+			alt=""
+			class="size-8.5 rounded-[calc(var(--album-corner)-5px)] bg-muted object-cover"
+		/>
+	{/snippet}
+	{@render choice(
+		address({ section: slug, favorites: false }),
+		!data.favorites && slug === data.section,
+		text,
+		photos,
+		url ? picture : undefined
+	)}
+{/snippet}
+
+{#snippet heart()}
+	<span
+		class="flex size-8.5 items-center justify-center rounded-[calc(var(--album-corner)-5px)] bg-muted text-foreground"
+	>
+		<HeartIcon class="size-4.5" />
+	</span>
+{/snippet}
+
+<!-- Without scroll anchoring: changeLayout() already keeps the place. -->
+<div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 [overflow-anchor:none] sm:px-6">
+	<SiteHeader user={data.user} row={rowAtTop} />
+
+	<main class="flex flex-1 flex-col gap-6 pt-3 pb-16">
+		<AlbumAbout {album}>
+			{#snippet buttons()}
+				<!-- The same width. Alone, the share button keeps its own. -->
+				<div class="grid shrink-0 auto-cols-fr grid-flow-col gap-3 self-start">
+					{#if album.photos}
+						<Button
+							bind:ref={slideshowButton}
+							variant="outline"
+							class="bg-transparent"
+							disabled={!photos.total}
+							onclick={openSlideshow}
+						>
+							<PlayIcon data-icon="inline-start" />
+							{m.slideshow()}
+						</Button>
+					{/if}
+					<ShareButton
+						title={name}
+						href={address({ section: '', favorites: false })}
+						variant="outline"
+						class="w-full bg-transparent"
+					/>
+				</div>
+			{/snippet}
+		</AlbumAbout>
+		{#if album.photos}
+			<div class="-my-3 h-0" {@attach watchRow}></div>
+			<!-- The 12px above it are below the bar, so that nothing shows between the two on the move. -->
+			<div
+				data-top-bar
+				class={[
+					'sticky z-30 -my-3 flex items-center gap-3 py-3 transition-[top] duration-200 ease-out full-width-background motion-reduce:transition-none',
+					rowAtTop && 'full-width-line',
+					topBar.away ? 'top-0 motion-reduce:top-12' : 'top-12'
+				]}
+			>
+				{#if selection}
+					<!-- In place of the sections, because another section would drop the chosen photos. -->
+					<div class="flex min-w-0 flex-1">
+						<Button
+							bind:ref={stopButton}
+							class="h-11 rounded-album bg-foreground text-background tabular-nums hover:bg-foreground/85"
+							title={m.photos_select_stop()}
+							onclick={stopChoosing}
+						>
+							<XIcon data-icon="inline-start" />
+							{m.photos_selecting({ count: number.format(selection.size) })}
+						</Button>
+					</div>
+				{:else}
+					<nav
+						{@attach watchChoices}
+						aria-label={m.album_sections()}
+						data-sveltekit-preload-data="tap"
+						class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
+					>
+						{@render sectionLink(
+							'',
+							m.albums_all(),
+							album.photos,
+							album.coverUrl ?? album.sections[0]?.thumbUrl
+						)}
+						{@render choice(
+							address({ favorites: true }),
+							data.favorites,
+							m.photos_favorites(),
+							data.user ? favorites.count : undefined,
+							heart
+						)}
+						{#each album.sections as section (section.slug)}
+							{@render sectionLink(
+								section.slug,
+								localized(section.name, section.nameEn),
+								section.photos,
+								section.thumbUrl
+							)}
+						{/each}
+					</nav>
+				{/if}
+				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
+				{#if selection}
+					<DownloadButton
+						album={album.slug}
+						{photos}
+						{selection}
+						ondone={stopChoosing}
+						onfail={() => say(m.photos_failed())}
+					/>
+				{:else}
+					<Button
+						bind:ref={startButton}
+						variant="outline"
+						class="h-11 rounded-album bg-transparent"
+						disabled={!photos.total}
+						onclick={startChoosing}
+					>
+						<ListChecksIcon data-icon="inline-start" />
+						{m.photos_select()}
+					</Button>
+				{/if}
+			</div>
+			<div bind:this={results}>
+				{#if photos.total}
+					<PhotoGrid
+						bind:this={grid}
+						{photos}
+						{layout}
+						{selection}
+						onstart={startChoosing}
+						onstop={stopChoosing}
+						{favorites}
+						showHearts={data.favorites}
+						href={photoAddress}
+						onopen={openPhoto}
+						onfavorite={toggleFavorite}
+					/>
+				{:else if data.favorites}
+					<Empty.Root class="flex-none rounded-2xl border">
+						<Empty.Header>
+							<Empty.Media>
+								<MovingPicture
+									picture={{ moving: keepsake, still: keepsakeStill }}
+									class="h-44 w-auto"
+								/>
+							</Empty.Media>
+							{#if data.locked === 'login'}
+								<Empty.Title>{m.favorites_login()}</Empty.Title>
+								<Empty.Description>{m.favorites_login_hint()}</Empty.Description>
+							{:else if data.locked === 'suspended'}
+								<Empty.Title>{m.account_suspended()}</Empty.Title>
+							{:else}
+								<Empty.Title>{m.favorites_empty()}</Empty.Title>
+								<Empty.Description>{m.favorites_empty_hint()}</Empty.Description>
+							{/if}
+						</Empty.Header>
+						{#if data.locked === 'login'}
+							<Empty.Content>
+								<Button href={loginPath(address({}))}>
+									<LogInIcon data-icon="inline-start" />
+									{m.login_title()}
+								</Button>
+							</Empty.Content>
+						{/if}
+					</Empty.Root>
+				{/if}
+			</div>
+		{:else}
+			<Empty.Root class="flex-none rounded-2xl border">
+				<Empty.Header>
+					<Empty.Media>
+						<MovingPicture
+							picture={{ moving: shooting, still: shootingStill }}
+							class="h-44 w-auto"
+						/>
+					</Empty.Media>
+					<Empty.Title>{m.album_empty()}</Empty.Title>
+					<Empty.Description>{m.album_empty_hint()}</Empty.Description>
+				</Empty.Header>
+			</Empty.Root>
+		{/if}
+	</main>
+
+	<SiteFooter user={data.user} />
+</div>
+
+<BackToTop />
+
+{#if open}
+	<PhotoViewer
+		{photos}
+		{favorites}
+		start={open.index}
+		album={name}
+		href={shareAddress}
+		onfavorite={toggleFavorite}
+		onshow={follow}
+		onclose={close}
+	/>
+{/if}
+{#if page.state.slideshow}
+	<div class="contents" {@attach slideshowClosed}>
+		<Slideshow
+			{photos}
+			{album}
+			href={address({ section: '', favorites: false })}
+			onclose={() => history.back()}
+		/>
+	</div>
+{/if}
+<!-- Only while it is open, so that it comes after the photo in full screen and lies above it. -->
+{#if askingToLogIn}
+	<LoginDialog bind:open={askingToLogIn} returnTo={loginReturn} />
+{/if}
+{#if problem}
+	<!-- Above the photo in full screen too. -->
+	<p
+		role="alert"
+		class="fixed inset-x-3 top-16 z-60 mx-auto w-fit rounded-md bg-destructive px-4 py-2 text-sm text-white shadow-lg"
+	>
+		{problem}
+	</p>
+{/if}

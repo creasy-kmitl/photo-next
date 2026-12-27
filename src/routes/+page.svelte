@@ -209,58 +209,61 @@
 			</div>
 		{/if}
 
-		<!-- Always here for screen readers. While empty, it takes no space. -->
-		<div role="status" class={slow.current ? 'flex justify-center py-10' : 'absolute'}>
-			{#if slow.current}
-				<LoadingScene />
-			{/if}
-		</div>
+		<!-- Never hidden, so that showFirstResults() can always tell where the list starts. -->
+		<div bind:this={results}>
+			<!-- Always here for screen readers. While empty, it takes no space. -->
+			<div role="status" class={slow.current ? 'flex justify-center py-10' : 'absolute'}>
+				{#if slow.current}
+					<LoadingScene />
+				{/if}
+			</div>
 
-		<!-- Hidden and not removed, so that the pictures do not load again if the list stays. -->
-		<div bind:this={results} class={['flex flex-col gap-5', slow.current && 'hidden']}>
-			{#if data.albums.length}
-				<div class="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-					{#each data.albums as album, index (album.slug)}
-						<AlbumCard {album} first={index === 0} />
-					{/each}
-				</div>
-			{:else if noAlbums}
-				<Empty.Root class="flex-none rounded-2xl border">
-					<Empty.Header>
-						<Empty.Media variant="icon"><ImagesIcon /></Empty.Media>
-						<Empty.Title>{m.albums_none()}</Empty.Title>
-						<Empty.Description>{m.albums_none_hint()}</Empty.Description>
-					</Empty.Header>
-				</Empty.Root>
-			{:else}
-				<Empty.Root class="flex-none rounded-2xl border" role="status">
-					<Empty.Header>
-						<Empty.Media>
-							<MovingPicture
-								picture={{ moving: unplugged, still: unpluggedStill }}
-								class="h-44 w-auto"
-							/>
-						</Empty.Media>
-						<Empty.Title>{m.albums_not_found()}</Empty.Title>
-					</Empty.Header>
-					<Empty.Content>
-						<Button href="/" variant="outline">
-							<ImagesIcon data-icon="inline-start" />
-							{m.albums_show_all()}
-						</Button>
-					</Empty.Content>
-				</Empty.Root>
-			{/if}
+			<!-- Hidden and not removed, so that the pictures do not load again if the list stays. -->
+			<div class={['flex flex-col gap-5', slow.current && 'hidden']}>
+				{#if data.albums.length}
+					<div class="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+						{#each data.albums as album, index (album.slug)}
+							<AlbumCard {album} first={index === 0} />
+						{/each}
+					</div>
+				{:else if noAlbums}
+					<Empty.Root class="flex-none rounded-2xl border">
+						<Empty.Header>
+							<Empty.Media variant="icon"><ImagesIcon /></Empty.Media>
+							<Empty.Title>{m.albums_none()}</Empty.Title>
+							<Empty.Description>{m.albums_none_hint()}</Empty.Description>
+						</Empty.Header>
+					</Empty.Root>
+				{:else}
+					<Empty.Root class="flex-none rounded-2xl border" role="status">
+						<Empty.Header>
+							<Empty.Media>
+								<MovingPicture
+									picture={{ moving: unplugged, still: unpluggedStill }}
+									class="h-44 w-auto"
+								/>
+							</Empty.Media>
+							<Empty.Title>{m.albums_not_found()}</Empty.Title>
+						</Empty.Header>
+						<Empty.Content>
+							<Button href="/" variant="outline">
+								<ImagesIcon data-icon="inline-start" />
+								{m.albums_show_all()}
+							</Button>
+						</Empty.Content>
+					</Empty.Root>
+				{/if}
 
-			{#if data.pages > 1}
-				<div class="mt-6">
-					<Pagination
-						page={data.page}
-						pages={data.pages}
-						address={(page: number) => address({ page })}
-					/>
-				</div>
-			{/if}
+				{#if data.pages > 1}
+					<div class="mt-6">
+						<Pagination
+							page={data.page}
+							pages={data.pages}
+							address={(page: number) => address({ page })}
+						/>
+					</div>
+				{/if}
+			</div>
 		</div>
 	</main>
 

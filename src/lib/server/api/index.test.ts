@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import type { AuthUser } from '../auth';
 import { withEnv } from '../env';
 import { app } from './index';
 
@@ -20,4 +21,30 @@ test('passes /api/auth requests to Better Auth', async () => {
 
 test('answers 500, not ok, when the database binding is broken', async () => {
 	expect((await get('/api/internal/health')).status).toBe(500);
+});
+
+test('favorites need someone who is logged in and not suspended', async () => {
+	const ask = async (path: string, method: string, user: Partial<AuthUser> | null) => {
+		const request = new Request(`http://localhost:5173/api/v1/${path}`, { method });
+		const response = await withEnv(env, () => app.handle(request), user as AuthUser | null);
+		return [response.status, (await response.json<{ code: string }>()).code];
+	};
+	const suspended = { id: 'one', role: 'user', suspendedAt: new Date() } as const;
+	for (const [path, method] of [
+		['photos/a/favorite', 'PUT'],
+		['photos/a/favorite', 'DELETE'],
+		['albums/a/photos?favorites=true', 'GET']
+	]) {
+		expect(await ask(path, method, null)).toEqual([401, 'login-needed']);
+		expect(await ask(path, method, suspended)).toEqual([403, 'account-suspended']);
+	}
+});
+
+test('a ZIP needs between one and 100 photos', async () => {
+	const ask = async (count: number) =>
+		(await get(`/api/v1/albums/a/download?photos=${Array(count).fill('id').join(',')}`)).status;
+	expect(await ask(0)).toBe(422);
+	expect(await ask(101)).toBe(422);
+	// It gets as far as the database, which is not there.
+	expect(await ask(100)).toBe(500);
 });

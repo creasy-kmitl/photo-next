@@ -1,4 +1,13 @@
-import { index, integer, primaryKey, snakeCase, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+	foreignKey,
+	index,
+	integer,
+	primaryKey,
+	snakeCase,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
+import type { Exif } from '../../exif';
 
 const id = () => text().primaryKey();
 const time = () => integer({ mode: 'timestamp_ms' });
@@ -12,18 +21,28 @@ export const roles = ['user', 'staff', 'admin', 'super_admin'] as const;
 
 // Better Auth reads and writes the next five tables. Its field names must stay as they are.
 
-export const user = snakeCase.table('user', {
-	id: id(),
-	name: text().notNull(),
-	email: text().notNull().unique(),
-	emailVerified: integer({ mode: 'boolean' }).notNull().default(false),
-	image: text(),
-	createdAt: createdAt(),
-	updatedAt: updatedAt(),
-	role: text({ enum: roles }).notNull().default('user'),
-	/** Set while the account is suspended. */
-	suspendedAt: time()
-});
+export const user = snakeCase.table(
+	'user',
+	{
+		id: id(),
+		name: text().notNull(),
+		email: text().notNull().unique(),
+		emailVerified: integer({ mode: 'boolean' }).notNull().default(false),
+		image: text(),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+		/** Letters a to z, digits and hyphens. Null until the person chooses one. */
+		username: text(),
+		/** Off when the person does not want their name on the photos they uploaded. */
+		showCredit: integer({ mode: 'boolean' }).notNull().default(true),
+		role: text({ enum: roles }).notNull().default('user'),
+		/** Set while the account is suspended. */
+		suspendedAt: time()
+	},
+	// Not unique() on the column: SQLite then has to rebuild the table, and D1 would delete every
+	// session and account along with the old one.
+	(t) => [uniqueIndex('one_username').on(t.username)]
+);
 
 export const session = snakeCase.table(
 	'session',
@@ -215,6 +234,27 @@ export const albumTag = snakeCase.table(
 	(t) => [primaryKey({ columns: [t.albumId, t.tagId] }), index('album_by_tag').on(t.tagId)]
 );
 
+/** A group of photos inside one album. */
+export const section = snakeCase.table(
+	'section',
+	{
+		id: id(),
+		albumId: text()
+			.notNull()
+			.references(() => album.id, { onDelete: 'cascade' }),
+		name: text().notNull(),
+		nameEn: text(),
+		slug: text().notNull(),
+		position: integer().notNull().default(0),
+		createdAt: createdAt()
+	},
+	(t) => [
+		uniqueIndex('section_slug').on(t.albumId, t.slug),
+		// photo_section refers to both columns.
+		uniqueIndex('section_in_album').on(t.id, t.albumId)
+	]
+);
+
 export const photo = snakeCase.table(
 	'photo',
 	{
@@ -247,7 +287,7 @@ export const photo = snakeCase.table(
 		height: integer(),
 		/** From EXIF, or the upload time when the file has none. */
 		takenAt: time().notNull(),
-		exif: text({ mode: 'json' }),
+		exif: text({ mode: 'json' }).$type<Exif>(),
 		createdAt: createdAt()
 	},
 	(t) => [index('photo_by_storage').on(t.storageConnectionId)]
@@ -276,4 +316,41 @@ export const albumPhoto = snakeCase.table(
 		index('album_photo_order').on(t.albumId, t.takenAt, t.photoId),
 		index('album_by_photo').on(t.photoId)
 	]
+);
+
+/** The keys make sure that a photo and its section are in the same album. */
+export const photoSection = snakeCase.table(
+	'photo_section',
+	{
+		albumId: text().notNull(),
+		sectionId: text().notNull(),
+		photoId: text().notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.sectionId, t.photoId] }),
+		index('section_by_photo').on(t.albumId, t.photoId),
+		foreignKey({
+			columns: [t.sectionId, t.albumId],
+			foreignColumns: [section.id, section.albumId]
+		}).onDelete('cascade'),
+		foreignKey({
+			columns: [t.albumId, t.photoId],
+			foreignColumns: [albumPhoto.albumId, albumPhoto.photoId]
+		}).onDelete('cascade')
+	]
+);
+
+/** The photos a person has marked with a heart. */
+export const favorite = snakeCase.table(
+	'favorite',
+	{
+		userId: text()
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		photoId: text()
+			.notNull()
+			.references(() => photo.id, { onDelete: 'cascade' }),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.photoId] }), index('favorite_by_photo').on(t.photoId)]
 );

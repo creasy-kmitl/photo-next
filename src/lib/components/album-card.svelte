@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
+	import { resolve } from '$app/paths';
 	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -30,9 +31,8 @@
 	]);
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- there is no album page to resolve yet -->
 <a
-	href="/album/{album.slug}"
+	href={resolve('/album/[album]', { album: album.slug })}
 	class="group flex min-w-0 flex-col gap-3 rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 >
 	<div

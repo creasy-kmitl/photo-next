@@ -1,0 +1,57 @@
+<script lang="ts">
+	import LogOutIcon from '@lucide/svelte/icons/log-out';
+	import UserRoundIcon from '@lucide/svelte/icons/user-round';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import PersonAvatar from '#lib/components/person-avatar.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import type { Me } from '#lib/me.js';
+	import { m } from '#lib/paraglide/messages.js';
+
+	let { user }: { user: Me } = $props();
+
+	const roles = { staff: m.role_staff(), admin: m.role_admin(), super_admin: m.role_super_admin() };
+	const role = $derived(user.role === 'user' ? undefined : roles[user.role]);
+
+	let logOut: HTMLFormElement;
+</script>
+
+<!-- Outside the menu, which is gone as soon as something in it is chosen. -->
+<form bind:this={logOut} method="POST" action="/account?/logout" hidden></form>
+<DropdownMenu.Root>
+	<DropdownMenu.Trigger>
+		{#snippet child({ props })}
+			<!-- No border, so that the picture fills the button. -->
+			<Button {...props} variant="ghost" size="icon" class="border-0">
+				<PersonAvatar person={user} class="size-full text-sm" />
+				<span class="sr-only">{m.account_title()} {user.name}</span>
+			</Button>
+		{/snippet}
+	</DropdownMenu.Trigger>
+	<!-- A solid background, as in the language menu. -->
+	<DropdownMenu.Content align="end" class="w-64 bg-popover">
+		<div class="flex items-center gap-3 p-3">
+			<PersonAvatar person={user} class="size-10" />
+			<div class="flex min-w-0 flex-col items-start">
+				<p class="w-full truncate text-sm font-medium">{user.name || m.account_title()}</p>
+				{#if user.email}
+					<p class="w-full truncate text-xs text-muted-foreground">{user.email}</p>
+				{/if}
+				{#if role}
+					<Badge variant="secondary" class="mt-1.5">{role}</Badge>
+				{/if}
+			</div>
+		</div>
+		<DropdownMenu.Separator />
+		<DropdownMenu.Item onSelect={() => goto(resolve('/account'))}>
+			<UserRoundIcon />
+			{m.account_title()}
+		</DropdownMenu.Item>
+		<DropdownMenu.Item onSelect={() => logOut.requestSubmit()}>
+			<LogOutIcon />
+			{m.account_logout()}
+		</DropdownMenu.Item>
+	</DropdownMenu.Content>
+</DropdownMenu.Root>

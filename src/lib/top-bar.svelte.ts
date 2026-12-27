@@ -28,6 +28,10 @@ export const topBar = {
 		else away = now > last;
 		last = now;
 	},
+	/** The page itself has just scrolled. Nobody chose a direction, so the bar stays as it is. */
+	ignoreScroll: () => {
+		last = scrollY;
+	},
 	showForKeyboard: () => {
 		if (inUse()) away = false;
 	}

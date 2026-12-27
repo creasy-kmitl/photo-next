@@ -485,3 +485,86 @@ export function crew() {
 			T(682, 811, 0.8, laptop())
 	);
 }
+
+const heart = [
+	[0, 30],
+	[-30, 0],
+	[-33, -16],
+	[-20, -29],
+	[-7, -26],
+	[0, -15],
+	[7, -26],
+	[20, -29],
+	[33, -16],
+	[30, 0]
+];
+/** Favorites: the network keeper and the event photographer under the prints they like best. */
+export function keepsake({ moving = false } = {}) {
+	reseed(83);
+	const css = `
+.float{animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px)}}
+.beat{animation:beat 1.8s ease-in-out infinite}
+@keyframes beat{0%,40%,100%{transform:none}12%{transform:scale(1.14)}24%{transform:scale(.97)}}`;
+
+	const pinned = (x, y, size, kind, r) =>
+		T(x, y, size, photo(1, 0, kind) + T(30, 28, 0.42, P(heart, C.coral, { s: 16 })), r, 'float');
+	return wrap(
+		460,
+		400,
+		(moving ? `<style>${css}</style>` : '') +
+			pinned(66, 96, 1.2, 0, -8) +
+			pinned(394, 96, 1.2, 2, 8) +
+			T(230, 76, 1.5, P(heart, C.coral, { s: 20 }), 0, 'beat') +
+			T(140, 390, 0.84, networkKeeper()) +
+			T(320, 390, 0.84, eventPhotographer())
+	);
+}
+
+/**
+ * Liking a photo: the web coder gives a large print a heart. Fills the top of a dialog, so it has
+ * its own background and the coder is cut off by the lower edge.
+ */
+export function liking({ moving = false } = {}) {
+	reseed(84);
+	const cycle = 3.6;
+	const css = `
+.pop{animation:pop ${cycle}s ease-out infinite}
+@keyframes pop{0%,14%{transform:scale(0)}22%{transform:scale(1.25)}28%{transform:scale(.92)}34%,94%{transform:none}100%{transform:scale(0)}}
+.nod{animation:nod ${cycle}s ease-in-out infinite}
+@keyframes nod{0%,14%,40%,100%{transform:none}24%{transform:translateY(-7px)}}
+.sway{animation:sway 4s ease-in-out infinite}
+@keyframes sway{50%{transform:rotate(3deg)}}
+${[0, 1, 2, 3]
+	.map((i) => {
+		const start = 20 + i * 7;
+		return `.rise-${i}{animation:rise-${i} ${cycle}s ease-out infinite}
+@keyframes rise-${i}{0%,${start}%{opacity:0;transform:translateY(46px) scale(.3)}${start + 10}%{opacity:1}${start + 34}%,100%{opacity:0;transform:translateY(-34px)}}`;
+	})
+	.join('\n')}`;
+	const small = (x, y, size, i, r) =>
+		T(x, y, size, P(heart, i % 2 ? [0.8, 0.12, 20] : C.coral, { s: 18 }), r, `rise-${i}`);
+	return wrap(
+		480,
+		230,
+		(moving ? `<style>${css}</style>` : '') +
+			P(R(-10, -10, 500, 250), grad([0.93, 0.045, 20], [0.96, 0.04, 70], 0, 230), {
+				s: 70,
+				z: 0,
+				j: 0.01
+			}) +
+			T(62, 84, 1.25, photo(1, 0, 0), -12, 'sway') +
+			T(196, 252, 1.12, webCoder(), 0, 'nod') +
+			T(
+				350,
+				118,
+				2.5,
+				photo(1, 0, 2) + T(23, 23, 0.46, P(heart, C.coral, { s: 15 }), 0, 'pop'),
+				6
+			) +
+			small(262, 52, 0.42, 0, -12) +
+			small(446, 48, 0.5, 1, 14) +
+			small(118, 40, 0.34, 2, 10) +
+			small(450, 128, 0.32, 3, -8)
+	);
+}

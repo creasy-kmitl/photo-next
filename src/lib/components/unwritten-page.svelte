@@ -4,10 +4,11 @@
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import type { Me } from '#lib/me.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/** Holds the address of a page until its text is written. */
-	let { title, user }: { title: string; user: { name: string } | null } = $props();
+	let { title, user }: { title: string; user: Me | null } = $props();
 </script>
 
 <svelte:head>

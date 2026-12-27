@@ -4,6 +4,7 @@
 	import CalendarArrowUpIcon from '@lucide/svelte/icons/calendar-arrow-up';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
+	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -26,7 +27,11 @@
 			<Button {...props} variant="outline" size="lg" class="h-11 bg-transparent">
 				<ArrowUpDownIcon />
 				<span class="sr-only">{m.albums_sort()}</span>
-				<span class="max-sm:sr-only">{looks[sort].name}</span>
+				<SteadyLabel
+					options={options.map(({ name }) => name)}
+					current={looks[sort].name}
+					class="max-sm:sr-only"
+				/>
 			</Button>
 		{/snippet}
 	</DropdownMenu.Trigger>
