@@ -5,6 +5,7 @@ import { StorageError, StorageFull, type StorageAccount, type StorageProvider } 
 /** Creasy File checks the token again once it has the whole file, so it must outlast a slow upload. */
 const longestUpload = 10 * 60 * 1000;
 const longestAnswer = 30 * 1000;
+const longestWarmUp = 5 * 60 * 1000;
 
 const extensions: Record<string, string> = {
 	'image/jpeg': 'jpg',
@@ -116,6 +117,14 @@ export const creasyFile: StorageProvider = {
 		await remove(account, key).catch((error: unknown) => {
 			if (!(error instanceof Refusal && error.status === 404)) throw error;
 		});
+	},
+	/**
+	 * Creasy File takes 10 to 40 seconds to hand over a file for the first time, and about one second
+	 * after that. Waiting does not help, and neither does asking for a part of the file.
+	 */
+	async warmUp(account, key) {
+		const body = await creasyFile.read(account, key);
+		await body.pipeTo(new WritableStream(), { signal: AbortSignal.timeout(longestWarmUp) });
 	},
 	async usage(account) {
 		const answer = await call(account, '/api/apps/usage', quick());

@@ -28,6 +28,11 @@ export type StorageProvider = {
 	read(account: StorageAccount, ref: string): Promise<ReadableStream<Uint8Array>>;
 	/** Deletes an original for good. One that is gone already is fine. */
 	delete(account: StorageAccount, ref: string): Promise<void>;
+	/**
+	 * Makes the first download of a new original as fast as the later ones. Only for a provider where
+	 * it is slow. Can take a minute.
+	 */
+	warmUp?(account: StorageAccount, ref: string): Promise<void>;
 	/** Bytes in the account, for a provider that can tell. Includes files that are not ours. */
 	usage?(account: StorageAccount): Promise<{ used: number; total: number }>;
 };

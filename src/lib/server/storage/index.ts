@@ -29,6 +29,7 @@ export function openStorage({ provider: name, ...account }: Storage) {
 		upload: (original: NewOriginal) => provider.upload(account, original),
 		read: (ref: string) => provider.read(account, ref),
 		delete: (ref: string) => provider.delete(account, ref),
+		warmUp: async (ref: string) => provider.warmUp?.(account, ref),
 		usage: async () => (await provider.usage?.(account)) ?? null
 	};
 }

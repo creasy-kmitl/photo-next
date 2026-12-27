@@ -14,6 +14,7 @@ import { createAlbum } from '../album-edit';
 import { createDb } from '../db';
 import { account, album, photo, storageConnection, user } from '../db/schema';
 import { deleteAccount } from '../delete-account';
+import { warmUpPhoto } from '../download';
 import { withEnv } from '../env';
 import { cleanUp } from '../remove';
 import { albumStorage, uploadPhoto } from '../upload';
@@ -58,7 +59,8 @@ beforeEach(async () => {
 		unlisted: false,
 		tokenLife: 900,
 		renewals: 0,
-		revoked: 0
+		revoked: 0,
+		downloads: 0
 	});
 });
 
@@ -251,6 +253,22 @@ test('stores a photo in the folder of its album, opens it and deletes it', async
 	await run(() => cleanUp(db));
 	expect(creasy.files.stored.size).toBe(0);
 	expect(await db.select().from(photo)).toEqual([]);
+});
+
+test('reads a new original once, so that its first download is fast', async () => {
+	await connect();
+	const id = await newAlbum();
+	const sent = await send(id, 'photo');
+	// Not finished yet, so nobody can download it.
+	expect(await run(() => warmUpPhoto(db, id, sent!.id))).toBeUndefined();
+	await db.update(photo).set({ status: 'ready' });
+
+	expect(await run(() => warmUpPhoto(db, id, sent!.id))).toBe(true);
+	expect(creasy.files.downloads).toBe(1);
+	expect(await run(() => warmUpPhoto(db, id, 'other'))).toBeUndefined();
+
+	creasy.files.stored.clear();
+	await expect(run(() => warmUpPhoto(db, id, sent!.id))).rejects.toThrow('404');
 });
 
 test('deleting a file that its owner deleted already is fine', async () => {

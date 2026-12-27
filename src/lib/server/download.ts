@@ -4,7 +4,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { getOriginal, getOriginals } from './album';
 import type { createDb } from './db';
-import { readOriginal, StorageError } from './storage';
+import { openStorage, readOriginal, StorageError } from './storage';
 import { zip } from './zip';
 
 /** Sends a photo's original as a file to save. Undefined when this viewer may not have it. */
@@ -46,6 +46,15 @@ export async function downloadPhotos(
 		})
 	);
 	return send(body, 'application/zip', `${localized(found.album.name, found.album.nameEn)}.zip`);
+}
+
+/** Gets a new photo ready for its first download. Undefined when the album does not have it. */
+export async function warmUpPhoto(db: ReturnType<typeof createDb>, album: string, id: string) {
+	const found = await getOriginals(db, album, [id], true);
+	if (!found) return;
+	const [{ storage, ref }] = found.originals;
+	if (ref) await openStorage(storage).warmUp(ref);
+	return true;
 }
 
 const send = (body: ReadableStream, type: string, name: string) =>
