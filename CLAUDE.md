@@ -6,12 +6,13 @@ What the site should do, such as who may do what, how uploads work and how to ad
 
 ## Working on a change
 
-- Build only what was asked. Do not start another feature, and do not deploy, until the owner says so.
+- Build only what was asked. Do not start another feature until the owner says so.
+- A merge into `main` puts the change on staging by itself. Never deploy from this computer, and never to production until the owner says so.
 - For a new page or a new look, make 2 or 3 clearly different versions to compare before building one.
 - Show work by leaving `bun run dev` running with the samples and sending the localhost link. Send screenshots only when asked.
 - What the owner looks at is always on port 5173, with the newest version. When you need your own server, start it with `DEV_PORT=5181 bun run dev` or another free port, and stop it when you are done. Do not change the port in the code. Google login works only on 5173.
 - Write to the owner in short, everyday Thai. Decide small things that are easy to change yourself, and say what you chose. Ask only when the answer changes what people see or can do.
-- Before asking for a review, `bun run check`, `bun run lint` and `bun run test` pass, and so does the Security workflow on the pull request.
+- Before asking for a review, `bun run check`, `bun run lint` and `bun run test` pass, and so do the CI and Security workflows on the pull request.
 - Before saying that a page is done, try it in Safari on the Mac and in the iPhone simulator, not only in Chromium. Say what you could not try.
 - Leave the older `it3k` project alone: do not change it, copy from it or use it as a reference.
 

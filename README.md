@@ -1,6 +1,6 @@
 # CreasyPhoto@NEXT
 
-ตอนนี้มีหน้าแรกที่รวมอัลบั้ม หน้าอัลบั้ม ระบบ login และสตูดิโอของทีมงาน ยังไม่ผูกกับบัญชี Cloudflare ใด ทุกอย่างรันในเครื่อง
+ตอนนี้มีหน้าแรกที่รวมอัลบั้ม หน้าอัลบั้ม ระบบ login และสตูดิโอของทีมงาน พัฒนาในเครื่องได้โดยไม่ต้องมีบัญชี Cloudflare ส่วน `main` ขึ้นเว็บทดลอง (staging) ที่ https://next.stg-photo.creasy.club เอง
 
 ## เริ่มใช้งาน
 
@@ -81,6 +81,30 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/routes/fonts.css`: สลับหน้าที่ของสองฟอนต์ได้ที่นี่
 - `src/routes/layout.css`: ธีมจาก shadcn-svelte preset `b38BnVzik`
 
+## เทสต์และ deploy อัตโนมัติ
+
+`.github/workflows/ci.yml` ทำงานสองช่วง
+
+- **Pull request**: ตรวจ type, lint, unit test และ e2e ยังไม่ขึ้นเว็บไหน
+- **เข้า `main`**: เทสต์ชุดเดิมอีกรอบ ถ้าผ่านจึง deploy ขึ้น staging ในบัญชี Cloudflare ชื่อ Creasy แล้วเช็กว่าเว็บ ฐานข้อมูล และที่เก็บไฟล์ตอบ
+
+เว็บจริงยังไม่มี เมื่อถึงเวลาให้เพิ่ม stage และโดเมนใน `hosts` ของ `alchemy.run.ts` กับ job ใหม่ใน workflow และให้ข้อมูลไม่ถูกลบตาม stack ด้วย `RemovalPolicy.retain()`
+
+ค่าลับอยู่ใน GitHub ที่ Settings > Environments > `staging`
+
+| ชื่อ                                         | ใช้ทำอะไร                                                     |
+| ------------------------------------------ | ------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`                     | ต้องมี ไม่อย่างนั้น deploy ไม่ได้ สิทธิ์อยู่ด้านล่าง                        |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | ปุ่ม login ด้วย Google                                          |
+| `CREASY_CLIENT_ID`, `CREASY_CLIENT_SECRET` | ปุ่ม login ด้วย Creasy และที่เก็บรูป ถ้าไม่มีจะสร้างอัลบั้มบน staging ไม่ได้ |
+| `SUPER_ADMIN_EMAIL`                        | อีเมลของ super admin คนแรก                                    |
+
+- สิทธิ์ของ token ระดับบัญชี Creasy: Workers Scripts, Workers R2 Storage, D1 และ Secrets Store เป็น Edit กับ Account Settings เป็น Read ระดับโซน `creasy.club`: Workers Routes เป็น Edit และ Zone เป็น Read
+- Redirect URI ของ staging ที่ต้องเพิ่มใน client คือ `https://next.stg-photo.creasy.club/api/auth/callback/google` และ `.../callback/creasy`
+- เปลี่ยนค่าลับแล้วต้องกด Re-run ที่ deploy ล่าสุด ค่าใหม่จึงจะขึ้นเว็บ
+- `BETTER_AUTH_SECRET` ของ staging สร้างเองตอน deploy ครั้งแรก
+- Alchemy จำว่า deploy อะไรไว้แล้วใน Worker `photo-next-state` ห้ามลบ และแยกจาก `alchemy-state-store` ที่โปรเจกต์อื่นในบัญชีใช้
+
 ## ตรวจความปลอดภัย
 
 `.github/workflows/security.yml` รันใน pull request, บน `main` และทุกวันจันทร์
@@ -99,7 +123,6 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 
 ## ข้อควรรู้
 
-- ไม่มีคำสั่ง deploy โดยตั้งใจ จนกว่าจะเลือกบัญชี Cloudflare และโดเมน เมื่อถึงตอนนั้นให้ทบทวน `state` ใน `alchemy.run.ts` ด้วย
 - `bun run dev` แยก `ALCHEMY_HOME` ไว้ในโปรเจกต์ จึงไม่แตะบัญชีที่ล็อกอินไว้ในเครื่อง
 - Alchemy v2 รับเฉพาะ migration ของ Drizzle v1 จึงใช้ Drizzle รุ่น RC ตารางประกาศด้วย `snakeCase.table()` แทน option `casing` เดิม
 - Workers ไม่ยอมให้สร้างโค้ดระหว่างรับ request จึงคอมไพล์ route ของ Elysia ตอน build (`aot` ใน `vite.config.ts`) โค้ดใน `src/lib/server/api/` จึง import `$app/server` ไม่ได้ ให้ใช้ `getEnv()`

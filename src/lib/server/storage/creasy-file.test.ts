@@ -379,7 +379,7 @@ test('asks to connect again when the secret of the site has changed', async () =
 	const changed = {
 		...env,
 		BETTER_AUTH_SECRET: 'another-secret-that-is-long-enough-too'
-	} as unknown as App.Platform['env'];
+	};
 
 	expect(await withEnv(changed, () => ownCreasyFile(db, 'u1'))).toMatchObject({
 		status: 'reconnect'
