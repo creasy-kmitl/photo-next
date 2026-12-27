@@ -60,6 +60,18 @@ test('has the language, privacy and terms in the footer', async ({ page }) => {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms of service');
 });
 
+test('says whom to write to, and names the services that see visitors', async ({ page }) => {
+	for (const path of ['/privacy', '/terms']) {
+		await page.goto(path);
+		const contact = page.getByRole('main').getByRole('link', { name: 'me@suwizx.dev' });
+		await expect(contact.first()).toHaveAttribute('href', 'mailto:me@suwizx.dev');
+	}
+	await page.goto('/privacy');
+	for (const service of ['Cloudflare', 'Creasy', 'Google', 'OpenFreeMap']) {
+		await expect(page.getByRole('main').getByText(service, { exact: true })).toBeVisible();
+	}
+});
+
 test('serves Better Auth', async ({ request }) => {
 	expect(await (await request.get('/api/auth/ok')).json()).toEqual({ ok: true });
 });
