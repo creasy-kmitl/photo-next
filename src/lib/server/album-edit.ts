@@ -5,7 +5,7 @@ import { longestSlug, slugify } from '../slug';
 import { findAlbumId } from './album';
 import type { createDb } from './db';
 import { album, albumPhoto, albumTag, category, photo, tag } from './db/schema';
-import { ownStorage } from './storage/connection';
+import { ownStorage, type StorageChoice } from './storage/connection';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -110,9 +110,13 @@ async function setTags(db: Db, albumId: string, names: string[]) {
 	]);
 }
 
-/** Makes an album that keeps its photos in this person's own storage. */
-export async function createAlbum(db: Db, values: AlbumValues, userId: string) {
-	const storage = await ownStorage(db, userId);
+/** Makes an album that keeps its photos in this person's own storage. That never changes afterwards. */
+export async function createAlbum(
+	db: Db,
+	{ storage: provider, ...values }: AlbumValues & { storage: StorageChoice },
+	userId: string
+) {
+	const storage = await ownStorage(db, userId, provider);
 	if (!storage) throw new NoStorage();
 	const category = await categoryId(db, values.category);
 	if (values.slug && !(await isSlugFree(db, values.slug))) throw new SlugTaken();

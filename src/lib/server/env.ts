@@ -27,6 +27,12 @@ export const getEnv = () => current().env;
 /** The person who sent the current request, or null when nobody is logged in. */
 export const getUser = () => current().user;
 
+/** Lets this work finish even if the person leaves in the meantime. */
+export function finish<T>(work: Promise<T>) {
+	current().waitUntil?.(work.catch(() => undefined));
+	return work;
+}
+
 /** Goes on with this work after the answer is sent. A failure is logged and reaches nobody. */
 export function afterwards(work: () => Promise<unknown>) {
 	const running = work().catch((error: unknown) => console.error(error));

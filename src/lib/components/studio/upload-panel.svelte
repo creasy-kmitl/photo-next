@@ -51,6 +51,7 @@
 		network: () => m.upload_network(),
 		storage: () => m.upload_storage(),
 		disconnected: () => m.upload_disconnected(),
+		full: () => m.upload_full(),
 		login: () => m.upload_login(),
 		'album-gone': () => m.upload_album_gone(),
 		'section-gone': () => m.upload_section_gone(),

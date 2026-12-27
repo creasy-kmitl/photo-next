@@ -13,6 +13,7 @@ import {
 	orderSections,
 	renameSection
 } from '../../sections';
+import { storageChoices } from '../../storage/connection';
 import { text } from '../fields';
 import { problem } from '../problem';
 import { found, requireScope } from '../request';
@@ -118,7 +119,7 @@ export const manageAlbums = new Elysia()
 			detail: {
 				summary: 'Create an album',
 				description:
-					'Makes an empty album whose photos will be kept in the storage of the person who asks. Only staff can see it unless `visibility` says otherwise. For admins. Scope: `albums:write`.',
+					'Makes an empty album whose photos will be kept in the storage of the person who asks. The storage cannot be changed afterwards. Only staff can see it unless `visibility` says otherwise. For admins. Scope: `albums:write`.',
 				tags: ['Albums']
 			},
 			body: t.Object({
@@ -126,6 +127,10 @@ export const manageAlbums = new Elysia()
 				slug: slug(
 					'Name in the URL: small letters, digits, and single hyphens. Made from `name` if left out.'
 				),
+				storage: t.UnionEnum([...storageChoices], {
+					description:
+						'Where the photos will be kept: `creasy-file` for the Creasy File that the person has connected, or `local` for a stand-in that only works on a development computer'
+				}),
 				...optionalFields
 			}),
 			response: {
@@ -133,7 +138,7 @@ export const manageAlbums = new Elysia()
 				401: loginNeeded,
 				403: notAdmin,
 				409: problem(
-					'`slug-taken` when another album has this slug, or `storage-needed` when the person has not connected a storage'
+					'`slug-taken` when another album has this slug, or `storage-needed` when the person has not connected this storage, or has to connect it again'
 				),
 				422: problem('A value has the wrong form, or `no-such-category` for an unknown category'),
 				500: noDatabase

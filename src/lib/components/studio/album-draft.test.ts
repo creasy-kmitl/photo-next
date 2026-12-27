@@ -22,6 +22,7 @@ const saved: StudioAlbum = {
 	coverUrl: null,
 	logoUrl: null,
 	storage: 'active',
+	ownStorage: true,
 	photos: 4,
 	unsorted: 2,
 	tags: [],

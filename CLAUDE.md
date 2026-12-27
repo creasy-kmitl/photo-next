@@ -113,6 +113,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Shuffle         | `shuffle`                         |
 | Move up, down   | `arrow-up`, `arrow-down`          |
 | Add English     | `languages`                       |
+| Photo storage   | `hard-drive`                      |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
 

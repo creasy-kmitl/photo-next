@@ -21,6 +21,7 @@ import { album, albumPhoto, file, photo, storageConnection } from './db/schema';
 import { getEnv } from './env';
 import { openStorage } from './storage';
 import { forgottenUpload } from './upload';
+import { storageColumns } from './storage/columns';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -146,11 +147,7 @@ export async function cleanUp(db: Db) {
 			.select({
 				id: photo.id,
 				ref: photo.storageRef,
-				storage: {
-					provider: storageConnection.provider,
-					accountId: storageConnection.accountId,
-					credentials: storageConnection.credentials
-				},
+				storage: storageColumns,
 				thumb: { id: thumb.id, key: thumb.key },
 				preview: { id: preview.id, key: preview.key }
 			})

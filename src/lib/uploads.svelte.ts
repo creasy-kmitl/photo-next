@@ -14,6 +14,7 @@ export type UploadProblem =
 	| 'network'
 	| 'storage'
 	| 'disconnected'
+	| 'full'
 	| 'login'
 	| 'album-gone'
 	| 'section-gone'
@@ -28,6 +29,9 @@ const lost: UploadProblem[] = [
 	'album-gone',
 	'section-gone'
 ];
+
+/** These stop the other photos of the album too. They wait until people try again. */
+const stopsAll: UploadProblem[] = ['disconnected', 'full'];
 
 /**
  * Where photos go. `unsaved`: a section that people made and did not save yet. Its slug comes when
@@ -89,6 +93,7 @@ const problems: Record<string, UploadProblem> = {
 	'photo-damaged': 'network',
 	'storage-disconnected': 'disconnected',
 	'storage-failed': 'storage',
+	'storage-full': 'full',
 	'no-such-section': 'section-gone',
 	'original-missing': 'elsewhere',
 	'copy-unusable': 'unreadable',
@@ -255,6 +260,12 @@ export class Uploads {
 			if (signal.aborted) return;
 			item.problem = error instanceof Failure ? error.problem : 'failed';
 			item.status = 'failed';
+			if (stopsAll.includes(item.problem))
+				for (const other of this.items)
+					if (other.status === 'waiting' && other.target.album.id === item.target.album.id) {
+						other.problem = item.problem;
+						other.status = 'failed';
+					}
 			if (!(error instanceof Failure)) console.error(error);
 		}
 	}

@@ -1,5 +1,10 @@
 /** The account at the provider that keeps the original. */
-export type StorageAccount = { accountId: string; credentials: string | null };
+export type StorageAccount = {
+	/** ID of the `storageConnection`. */
+	id: string;
+	accountId: string;
+	credentials: string | null;
+};
 
 export type NewOriginal = {
 	/** ID of the album. Each one has a folder of its own. */
@@ -31,3 +36,9 @@ export type StorageProvider = {
 export class StorageError extends Error {
 	override name = 'StorageError';
 }
+
+/** Nothing works until the owner of the account connects it again. */
+export class StorageDisconnected extends StorageError {}
+
+/** The file does not fit in the account. */
+export class StorageFull extends StorageError {}

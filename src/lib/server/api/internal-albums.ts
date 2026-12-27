@@ -107,6 +107,10 @@ export const internalAlbums = new Elysia()
 						storage: t.UnionEnum(['active', 'reconnect', 'disconnected'], {
 							description: 'Photos can only be uploaded while the storage is `active`'
 						}),
+						ownStorage: t.Boolean({
+							description:
+								'Whether the storage belongs to the person who asks, who can connect it again'
+						}),
 						photos: t.Integer({ description: 'How many photos are ready to view' }),
 						unsorted: t.Integer({ description: 'How many of them are in no section' }),
 						tags: t.Array(t.String(), { description: 'Names of the tags' }),
@@ -130,8 +134,8 @@ export const internalAlbums = new Elysia()
 			}
 		},
 		async ({ params }) => {
-			requireScope('albums:read_hidden');
-			return found(await getStudioAlbum(db(), params.album));
+			const user = requireScope('albums:read_hidden');
+			return found(await getStudioAlbum(db(), params.album, user.id));
 		}
 	)
 	.get(
@@ -316,9 +320,11 @@ export const internalAlbums = new Elysia()
 							description: 'Bytes of the photos that we keep in this storage, of all albums'
 						}),
 						used: bytesOrNull(
-							'Bytes in use, with files that are not ours. Null if the provider does not say.'
+							'Bytes in use, with files that are not ours. Null if the provider does not say, or cannot be reached.'
 						),
-						total: bytesOrNull('Bytes that fit in all. Null if the provider does not say.'),
+						total: bytesOrNull(
+							'Bytes that fit in all. Null if the provider does not say, or cannot be reached.'
+						),
 						uploadsAtOnce: t.Integer({ description: 'How many photos to send at the same time' })
 					},
 					{ description: 'The storage of the person who made the album' }
@@ -327,7 +333,7 @@ export const internalAlbums = new Elysia()
 				403: notStaff,
 				404: noAlbum,
 				422: problem('The slug or ID is too long'),
-				500: problem('The database or the storage cannot be reached')
+				500: noDatabase
 			}
 		},
 		async ({ params }) => {

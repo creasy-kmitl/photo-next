@@ -12,6 +12,7 @@ import { getEnv } from './env';
 import { storePicture, type Picture } from './files';
 import { removePhotos } from './remove';
 import { openStorage } from './storage';
+import { storageColumns } from './storage/columns';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -139,11 +140,7 @@ export async function convertPhoto(db: Db, slugOrId: string, photoId: string) {
 			status: photo.status,
 			ref: photo.storageRef,
 			type: photo.mimeType,
-			storage: {
-				provider: storageConnection.provider,
-				accountId: storageConnection.accountId,
-				credentials: storageConnection.credentials
-			}
+			storage: storageColumns
 		})
 		.from(albumPhoto)
 		.innerJoin(photo, eq(photo.id, albumPhoto.photoId))

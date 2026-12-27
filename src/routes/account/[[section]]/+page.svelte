@@ -5,6 +5,7 @@
 	import ProfileSection from '#lib/components/account/profile-section.svelte';
 	import { accountSections } from '#lib/components/account/sections.js';
 	import SignInSection from '#lib/components/account/sign-in-section.svelte';
+	import StorageSection from '#lib/components/account/storage-section.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -15,9 +16,10 @@
 	// The address without a section is the menu on phones. Wider screens have room for the first
 	// section beside it.
 	const onlyMenu = $derived(params.section === undefined);
-	const current = $derived(
-		accountSections.find(({ id }) => id === params.section) ?? accountSections[0]
+	const sections = $derived(
+		accountSections.filter(({ id }) => id !== 'storage' || data.account.hasStorage)
 	);
+	const current = $derived(sections.find(({ id }) => id === params.section) ?? sections[0]);
 </script>
 
 <svelte:head>
@@ -34,7 +36,7 @@
 		<div class="mt-4 grid grid-cols-1 gap-x-12 md:mt-6 md:grid-cols-[14rem_minmax(0,1fr)]">
 			<nav aria-label={m.account_title()} class={onlyMenu ? undefined : 'max-md:hidden'}>
 				<ul class="flex flex-col max-md:divide-y max-md:rounded-2xl max-md:border md:gap-1">
-					{#each accountSections as section (section.id)}
+					{#each sections as section (section.id)}
 						<li>
 							<a
 								href={resolve('/account/[[section]]', { section: section.id })}
@@ -65,6 +67,10 @@
 							username={data.account.username}
 							locked={data.account.suspended}
 						/>
+					{:else if current.id === 'storage'}
+						{#if data.storage}
+							<StorageSection {...data.storage} locked={data.account.suspended} />
+						{/if}
 					{:else}
 						<SignInSection user={data.user} passkeys={data.passkeys} />
 					{/if}

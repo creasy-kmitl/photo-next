@@ -56,11 +56,8 @@ test('cuts and shows a new picture, and removes it again', async ({ page }) => {
 	const shown = page.locator('main img');
 	const input = page.locator('input[type=file]');
 
-	// The page may still be starting, and then it does not notice the file.
-	await expect(async () => {
-		await input.setInputFiles('package.json');
-		await expect(page.getByRole('alert')).toContainText('เปิดรูปนี้ไม่ได้', { timeout: 500 });
-	}).toPass();
+	await input.setInputFiles('package.json');
+	await expect(page.getByRole('alert')).toContainText('เปิดรูปนี้ไม่ได้');
 
 	// One of the drawings that `bun run preview` makes.
 	await input.setInputFiles('samples/pictures/graduates-portrait-day/0.jpg');

@@ -1,16 +1,23 @@
+import { creasyFile } from './creasy-file';
 import { local } from './local';
 import {
+	StorageDisconnected,
 	StorageError,
+	StorageFull,
 	type NewOriginal,
 	type StorageAccount,
 	type StorageProvider
 } from './provider';
 import { samples } from './samples';
 
-export { StorageError };
+export { StorageDisconnected, StorageError, StorageFull };
 
 /** Add a provider here. Nothing outside this folder checks which one it is. */
-const providers: Record<string, StorageProvider> = { sample: samples, local };
+const providers: Record<string, StorageProvider> = {
+	sample: samples,
+	local,
+	'creasy-file': creasyFile
+};
 
 export type Storage = StorageAccount & { provider: string };
 
@@ -25,5 +32,15 @@ export function openStorage({ provider: name, ...account }: Storage) {
 		usage: async () => (await provider.usage?.(account)) ?? null
 	};
 }
+
+/** How full an account is. Null when its provider does not say, or cannot be reached now. */
+export const storageUsage = (storage: Storage) =>
+	openStorage(storage)
+		.usage()
+		.catch((error: unknown) => {
+			if (!(error instanceof StorageError)) throw error;
+			console.error(error);
+			return null;
+		});
 
 export const readOriginal = async (storage: Storage, ref: string) => openStorage(storage).read(ref);
