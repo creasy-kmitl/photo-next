@@ -226,7 +226,9 @@ test('a cover that is still loading shows when its album becomes the first', asy
 	const released = new Promise<void>((resolve) => (release = resolve));
 	await page.goto('/');
 	const cards = page.getByRole('main').locator('a[href*="/album/"]');
-	const target = await cards.nth(1).getAttribute('href');
+	// The server writes a shorter address, which changes once the page has started.
+	await expect(cards.nth(1)).toHaveAttribute('href', /^\/album\//);
+	const target = (await cards.nth(1).getAttribute('href'))!;
 	const cover = page.locator(`a[href="${target}"] img`).first();
 	const src = (await cover.getAttribute('src'))!;
 	await page.route(
@@ -240,7 +242,7 @@ test('a cover that is still loading shows when its album becomes the first', asy
 	const name = await cards.nth(1).getByRole('heading').innerText();
 	await expect.poll(() => cover.evaluate((image) => image.style.opacity)).toBe('0');
 	await page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' }).fill(name);
-	await expect(cards.first()).toHaveAttribute('href', target!);
+	await expect(cards.first()).toHaveAttribute('href', target);
 	release();
 	await expect(cover).toHaveCSS('opacity', '1');
 });
