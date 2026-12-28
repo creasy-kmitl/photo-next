@@ -9,6 +9,7 @@
 	import leavingStill from '#lib/assets/leaving-still.svg';
 	import undoingPicture from '#lib/assets/undoing.svg';
 	import undoingStill from '#lib/assets/undoing-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -152,7 +153,7 @@
 				{m.changes_leave()}
 			</AlertDialog.Action>
 			<AlertDialog.Action onclick={() => void save(leaving)}>
-				<CheckIcon data-icon="inline-start" />
+				<ButtonIcon icon={CheckIcon} busy={draft.saving} />
 				{m.save()}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>

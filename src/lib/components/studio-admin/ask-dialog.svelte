@@ -11,6 +11,7 @@
 	import refusingStill from '#lib/assets/refusing-still.svg';
 	import unlocking from '#lib/assets/unlocking.svg';
 	import unlockingStill from '#lib/assets/unlocking-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -148,9 +149,10 @@
 					{m.cancel()}
 				</Button>
 				<Button type="submit" variant={needsReason ? 'destructive' : 'default'} disabled={busy}>
-					{#if ask.kind === 'suspend'}<BanIcon data-icon="inline-start" />
-					{:else if ask.kind === 'refuse'}<XIcon data-icon="inline-start" />
-					{:else}<CheckIcon data-icon="inline-start" />{/if}
+					<ButtonIcon
+						icon={ask.kind === 'suspend' ? BanIcon : ask.kind === 'refuse' ? XIcon : CheckIcon}
+						{busy}
+					/>
 					{words.button}
 				</Button>
 			</div>

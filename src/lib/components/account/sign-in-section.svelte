@@ -17,6 +17,7 @@
 	import unlinking from '#lib/assets/unlinking.svg';
 	import unlinkingStill from '#lib/assets/unlinking-still.svg';
 	import { authClient } from '#lib/auth-client.js';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import type { Me } from '#lib/me.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -135,7 +136,7 @@
 				<p>{m.account_passkeys_description()}</p>
 			</div>
 			<Button variant="outline" size="sm" disabled={adding} onclick={addPasskey}>
-				<PlusIcon data-icon="inline-start" />
+				<ButtonIcon icon={PlusIcon} busy={adding} />
 				{m.account_passkey_add()}
 			</Button>
 		</div>

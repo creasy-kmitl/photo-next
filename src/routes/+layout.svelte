@@ -3,6 +3,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import touchIcon from '#lib/assets/apple-touch-icon.png';
 	import { onMount } from 'svelte';
+	import LoadingBar from '#lib/components/loading-bar.svelte';
 	import LoadingScene from '#lib/components/loading-scene.svelte';
 	import { preloadLoadingPicture } from '#lib/loading-picture.js';
 	import { slowNavigation } from '#lib/slow-navigation.svelte.js';
@@ -31,6 +32,7 @@
 	{/await}
 {/if}
 
+<LoadingBar />
 <!-- Always here, because screen readers only announce what changes inside it. -->
 <div role="status">
 	{#if slow.current}

@@ -9,6 +9,7 @@
 	import lightsOutStill from '#lib/assets/lights-out-still.svg';
 	import nameless from '#lib/assets/nameless.svg';
 	import namelessStill from '#lib/assets/nameless-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -142,7 +143,7 @@
 						{m.cancel()}
 					</Button>
 					<Button type="submit" variant="destructive" disabled={busy}>
-						<TrashIcon data-icon="inline-start" />
+						<ButtonIcon icon={TrashIcon} {busy} />
 						{m.account_delete()}
 					</Button>
 				</div>

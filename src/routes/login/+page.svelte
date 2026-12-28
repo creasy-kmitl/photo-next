@@ -9,11 +9,13 @@
 	import { authClient } from '#lib/auth-client.js';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { pageTitle } from '#lib/site-name.js';
@@ -21,7 +23,8 @@
 
 	let { data }: PageProps = $props();
 	let passkeyFailed = $state(false);
-	let waiting = $state(false);
+	/** The way to log in that was pressed. All buttons wait until it leads somewhere. */
+	let pressed = $state<'google' | 'creasy' | 'passkey'>();
 	let copied = $state<boolean>();
 	let accepted = $derived(data.accepted);
 	let acceptBox = $state<HTMLElement | null>(null);
@@ -47,6 +50,18 @@
 		return false;
 	}
 
+	function onsubmit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+		if (!checkAccepted()) return event.preventDefault();
+		const { value } = event.submitter as HTMLButtonElement;
+		// A moment later, because the browser leaves the value of a disabled button out of the form.
+		setTimeout(() => (pressed = value === 'google' ? 'google' : 'creasy'));
+	}
+
+	/** Back from the login of Google or Creasy, the browser can show this page just as it was left. */
+	function onpageshow({ persisted }: PageTransitionEvent) {
+		if (persisted) pressed = undefined;
+	}
+
 	async function copy(address: string) {
 		try {
 			await navigator.clipboard.writeText(address);
@@ -62,12 +77,12 @@
 
 	async function usePasskey() {
 		if (!checkAccepted()) return;
-		waiting = true;
+		pressed = 'passkey';
 		passkeyFailed = false;
 		const { error } = await authClient.signIn.passkey();
 		if (error) {
 			passkeyFailed = true;
-			waiting = false;
+			pressed = undefined;
 		} else {
 			// A full page load, so that every part of the page sees the new session.
 			location.assign(data.returnTo);
@@ -75,10 +90,17 @@
 	}
 </script>
 
+<svelte:window {onpageshow} />
+
 <svelte:head>
 	<title>{pageTitle(m.login_title())}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
+
+<!-- As large as the logo in whose place it turns, so that the text stays where it is. -->
+{#snippet spinner(size: string)}
+	<Spinner class={size} data-icon="inline-start" role="presentation" aria-hidden="true" />
+{/snippet}
 
 <div class="mx-auto flex min-h-dvh max-w-6xl flex-col px-4 sm:px-6">
 	<SiteHeader user={data.user} />
@@ -165,15 +187,7 @@
 							</Field.Content>
 						</Field.Field>
 						{#if data.providers.google || data.providers.creasy}
-							<form
-								id="login"
-								method="POST"
-								novalidate
-								onsubmit={(event) => {
-									if (!checkAccepted()) event.preventDefault();
-								}}
-								class="flex flex-col gap-3"
-							>
+							<form id="login" method="POST" novalidate {onsubmit} class="flex flex-col gap-3">
 								<input type="hidden" name="returnTo" value={data.returnTo} />
 								{#if data.providers.google}
 									<Button
@@ -182,9 +196,15 @@
 										value="google"
 										variant="outline"
 										size="lg"
-										class={brand}
+										class={[brand, pressed === 'google' && 'disabled:opacity-100']}
+										disabled={Boolean(pressed)}
+										aria-busy={pressed === 'google'}
 									>
-										<img src={google} alt="" class="size-5" data-icon="inline-start" />
+										{#if pressed === 'google'}
+											{@render spinner('size-5')}
+										{:else}
+											<img src={google} alt="" class="size-5" data-icon="inline-start" />
+										{/if}
 										{m.login_google()}
 									</Button>
 								{/if}
@@ -195,9 +215,15 @@
 										value="creasy"
 										variant="outline"
 										size="lg"
-										class={brand}
+										class={[brand, pressed === 'creasy' && 'disabled:opacity-100']}
+										disabled={Boolean(pressed)}
+										aria-busy={pressed === 'creasy'}
 									>
-										<img src={creasy} alt="" class="h-4 w-6" data-icon="inline-start" />
+										{#if pressed === 'creasy'}
+											{@render spinner('h-4 w-6')}
+										{:else}
+											<img src={creasy} alt="" class="h-4 w-6" data-icon="inline-start" />
+										{/if}
 										{m.login_creasy()}
 									</Button>
 								{/if}
@@ -211,11 +237,12 @@
 						<Button
 							variant="outline"
 							size="lg"
-							class="bg-background"
+							class={['bg-background', pressed === 'passkey' && 'disabled:opacity-100']}
 							onclick={usePasskey}
-							disabled={waiting}
+							disabled={Boolean(pressed)}
+							aria-busy={pressed === 'passkey'}
 						>
-							<KeyRoundIcon data-icon="inline-start" />
+							<ButtonIcon icon={KeyRoundIcon} busy={pressed === 'passkey'} />
 							{m.login_passkey()}
 						</Button>
 					{/if}

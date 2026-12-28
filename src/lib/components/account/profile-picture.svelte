@@ -2,6 +2,7 @@
 	import ImageUpIcon from '@lucide/svelte/icons/image-up';
 	import TrashIcon from '@lucide/svelte/icons/trash';
 	import { invalidateAll } from '$app/navigation';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import PersonAvatar from '#lib/components/person-avatar.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -60,7 +61,7 @@
 			</Button>
 			{#if user.avatarUrl}
 				<Button variant="outline" disabled={removing} onclick={remove}>
-					<TrashIcon data-icon="inline-start" />
+					<ButtonIcon icon={TrashIcon} busy={removing} />
 					{m.picture_remove()}
 				</Button>
 			{/if}

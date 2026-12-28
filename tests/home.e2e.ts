@@ -227,7 +227,7 @@ test('a list that takes long after a choice in the bar still starts right below 
 
 	// Long enough for the loading picture, which hides the old list.
 	await page.route('**/__data.json*', async (route) => {
-		await new Promise((resolve) => setTimeout(resolve, 900));
+		await new Promise((resolve) => setTimeout(resolve, 1500));
 		await route.continue();
 	});
 	const listTop = async () => Math.round((await cards(page).first().boundingBox())!.y);

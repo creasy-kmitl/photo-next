@@ -43,6 +43,7 @@ Use the same words on the page, in code and in the database:
 - Album cards are in one column on phones.
 - The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Test anything that sticks to the screen in two ways: while a person scrolls, and when a press on a button makes the page scroll by itself.
+- Every press shows at once that it worked. The bar at the very top (`loading-bar.svelte`) does it for pages, and the chosen option changes before its content is here. Photos on their way have empty places (`photo-skeletons.svelte`), and a long wait for a page or for albums has the web coder. Time these with `slow-navigation.svelte.ts`, so that a short wait shows nothing.
 - A mode such as choosing photos always says that it is on and how many are chosen, and shows only the buttons that work in it. While people choose photos, the button that stops it takes the place of the sections, and the download button is at the right.
 - On a computer, photos are chosen like files: Ctrl or Command with A or a click, Shift with a click or an arrow key, and Space. Pressing ? lists the keys, in `shortcuts-dialog.svelte`. Add new ones there. They stay out of the way of text fields and anything that is open on top.
 - Try long text and missing data. Cut long names with `truncate`, and leave out a part that has nothing to show, with its label.
@@ -133,6 +134,8 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Cover, logo     | `image`, `stamp`                  |
 
 `src/error.html` cannot load icons, so it holds copies of their SVG.
+
+A button that takes a moment, such as saving or logging in, is disabled meanwhile, and a spinner takes the place of its icon: `button-icon.svelte`. After a form that leaves the page, make it work again on `pageshow`, for people who come back.
 
 ## Buttons side by side
 
