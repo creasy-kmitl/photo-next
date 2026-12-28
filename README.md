@@ -78,7 +78,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/lib/username.ts`: กฎชื่อผู้ใช้ และชื่อที่สงวนไว้
 - `src/lib/server/public-files.ts`: ไฟล์ใน R2 ที่ใครก็เปิดได้ที่ `/files/...` มีเฉพาะที่อยู่ใต้ `public/` ตอนนี้คือรูปโปรไฟล์
 - `src/routes/studio/albums/`: สตูดิโอ สำหรับ staff ขึ้นไป ส่วนประกอบอยู่ใน `src/lib/components/studio/`
-- `src/lib/uploads.svelte.ts`: คิวส่งรูปในเบราว์เซอร์ รูปย่อทำใน `src/lib/prepare-photo.ts`
+- `src/lib/uploads.svelte.ts`: คิวส่งรูปในเบราว์เซอร์ รูปย่อทำใน `src/lib/prepare-photo.ts` พร้อมภาพเบลอขนาด 10 พิกเซล (`src/lib/blur.ts`) ที่เก็บในคอลัมน์ `blur` ของตาราง `file`
 - `src/lib/server/convert.ts`: แปลง HEIC ที่เบราว์เซอร์เปิดไม่ได้ ด้วย Cloudflare Images ถ้าจะเปลี่ยนเจ้าแก้ที่ไฟล์นี้ไฟล์เดียว
 - `src/routes/album/[album]/`: หน้าอัลบั้ม ส่วนประกอบอยู่ใน `src/lib/components/album/`
 - `samples/`: อัลบั้มและภาพวาดตัวอย่างสำหรับรันในเครื่องเท่านั้น ไม่อยู่ใน build รูปใน `samples/pictures` วาดครั้งแรกครั้งเดียว ราว 60 MB และไม่เข้า git

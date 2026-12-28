@@ -355,6 +355,7 @@ export class Uploads {
 			const form = new FormData();
 			form.set('thumb', small.thumb, 'thumb.jpg');
 			form.set('preview', small.preview, 'preview.jpg');
+			form.set('blur', small.blur);
 			const { width, height } = small;
 			const { takenAt, exif } = facts;
 			form.set('details', JSON.stringify({ width, height, takenAt, exif }));

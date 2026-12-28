@@ -5,7 +5,7 @@ import { eq, like, sql } from 'drizzle-orm';
 import type { Exif } from '../src/lib/exif';
 import type { createDb } from '../src/lib/server/db';
 import * as schema from '../src/lib/server/db/schema';
-import { drawPictures, picture, picturesPerSet, type PictureSet } from './pictures';
+import { blurOf, drawPictures, picture, picturesPerSet, type PictureSet } from './pictures';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -199,12 +199,12 @@ const uploaders = [
 ];
 
 /** Photos of one album, made from its place in the list, so that they are the same every time. */
-function samplePhotos(slug: string, date: string, total: number) {
+async function samplePhotos(slug: string, date: string, total: number) {
 	const set = pictureSets[slug] ?? (slug as PictureSet);
 	const groups = sections[slug] ?? [];
 	// The event starts at 16:00 in Thailand and takes five hours.
 	const start = Date.parse(`${date}T16:00:00+07:00`);
-	return Array.from({ length: total }, (_, index) => {
+	const photos = Array.from({ length: total }, async (_, index) => {
 		const { full, thumb, ...file } = picture(set, (index * 7) % picturesPerSet);
 		const number = String(index + 1);
 		const camera = cameras[Math.floor(index / 9) % cameras.length];
@@ -215,6 +215,7 @@ function samplePhotos(slug: string, date: string, total: number) {
 			fileName: `IMG_${number.padStart(4, '0')}.jpg`,
 			fullUrl: `/${full}`,
 			thumbUrl: `/${thumb}`,
+			blur: await blurOf(thumb),
 			takenAt: start + Math.round((index / total) * 5 * 60 * 60) * 1000,
 			uploadedBy: uploaders[Math.floor(index / 9) % uploaders.length].id,
 			// Some files say nothing about the camera, and some not where they were taken.
@@ -236,6 +237,7 @@ function samplePhotos(slug: string, date: string, total: number) {
 				.map(([section]) => `${sampleId(slug)}-${section}`)
 		};
 	});
+	return Promise.all(photos);
 }
 
 /** Adds the sample albums. Running it again adds what is missing, and brings the texts and logos back. */
@@ -288,6 +290,8 @@ export async function addSamples(db: Db) {
 				uploadedBy: owner
 			})
 		);
+		const blur = await blurOf(`samples/photos/${pictures[slug] ?? slug}.webp`);
+		await db.update(file).set({ blur }).where(eq(file.id, id));
 		await add(
 			db.insert(album).values({
 				id,
@@ -323,7 +327,7 @@ export async function addSamples(db: Db) {
 				})
 			);
 		}
-		const made = samplePhotos(slug, eventDate, photos);
+		const made = await samplePhotos(slug, eventDate, photos);
 		// In parts, because one statement can only take so much.
 		for (let from = 0; from < made.length; from += 500) {
 			await addPhotos(db, id, made.slice(from, from + 500));
@@ -365,20 +369,25 @@ export async function addSamples(db: Db) {
 }
 
 /** Adds many photos with a few statements. Those that are there already get the newest values. */
-async function addPhotos(db: Db, albumId: string, photos: ReturnType<typeof samplePhotos>) {
+async function addPhotos(
+	db: Db,
+	albumId: string,
+	photos: Awaited<ReturnType<typeof samplePhotos>>
+) {
 	const rows = sql`json_each(${JSON.stringify(photos)})`;
 	const value = (name: string) => sql.raw(`(value ->> '${name}')`);
-	for (const [kind, url, size] of [
-		['photo_thumb', 'thumbUrl', 'thumbSize'],
-		['photo_preview', 'fullUrl', 'size']
+	for (const [kind, url, size, blur] of [
+		['photo_thumb', 'thumbUrl', 'thumbSize', 'blur'],
+		['photo_preview', 'fullUrl', 'size', 'none']
 	]) {
 		await db.run(sql`
-			insert into file (id, key, url, kind, mime_type, size, uploaded_by, created_at)
+			insert into file (id, key, url, kind, mime_type, size, blur, uploaded_by, created_at)
 			select ${value('id')} || ${`-${kind}`}, 'samples/' || ${value('id')} || ${`-${kind}`},
 				${value(url)}, ${kind}, ${kind === 'photo_thumb' ? 'image/webp' : 'image/jpeg'},
-				${value(size)}, ${value('uploadedBy')}, ${value('takenAt')}
+				${value(size)}, ${value(blur)}, ${value('uploadedBy')}, ${value('takenAt')}
 			from ${rows} where true
-			on conflict (id) do update set url = excluded.url, size = excluded.size`);
+			on conflict (id) do update set url = excluded.url, size = excluded.size,
+				blur = excluded.blur`);
 	}
 	await db.run(sql`
 		insert into photo

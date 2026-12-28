@@ -1,4 +1,5 @@
 // Runs in the browser of whoever uploads. Loaded only then, because it brings the reader of camera data.
+import { blurSide, toBlur } from './blur';
 import { photoFacts } from './photo-facts';
 import { previewSide, thumbSide } from './picture-sizes';
 
@@ -62,17 +63,32 @@ async function save(canvas: HTMLCanvasElement, type: 'image/jpeg' | 'image/png',
 	return file;
 }
 
+/** Halved again and again, because one large step would only look at some of the pixels. */
+function blurOf(canvas: HTMLCanvasElement) {
+	let small = canvas;
+	const side = () => Math.max(small.width, small.height);
+	while (side() > blurSide) small = draw(small, Math.max(blurSide, Math.ceil(side() / 2)));
+	return toBlur(small.getContext('2d')!.getImageData(0, 0, small.width, small.height));
+}
+
 /** A smaller picture for an album's cover or logo. A PNG keeps its see-through parts. */
 export async function smallPicture(file: Blob, side: number, type: 'image/jpeg' | 'image/png') {
 	const { picture, close } = await openPicture(file);
 	try {
-		return await save(draw(picture, side, type === 'image/jpeg' ? 'white' : undefined), type, 0.85);
+		const small = draw(picture, side, type === 'image/jpeg' ? 'white' : undefined);
+		return { file: await save(small, type, 0.85), blur: blurOf(small) };
 	} finally {
 		close();
 	}
 }
 
-export type SmallCopies = { thumb: Blob; preview: Blob; width: number; height: number };
+export type SmallCopies = {
+	thumb: Blob;
+	preview: Blob;
+	blur: string;
+	width: number;
+	height: number;
+};
 
 /** The small copies of a photo, both JPEG, because Safari cannot make WebP. */
 export async function smallCopies(file: Blob): Promise<SmallCopies> {
@@ -81,9 +97,11 @@ export async function smallCopies(file: Blob): Promise<SmallCopies> {
 		const { width, height } = picture;
 		// The thumb is made from the preview: two smaller steps look better than one, and are faster.
 		const preview = draw(picture, previewSide, 'white');
+		const thumb = draw(preview, thumbSide);
 		return {
 			preview: await save(preview, 'image/jpeg', 0.85),
-			thumb: await save(draw(preview, thumbSide), 'image/jpeg', 0.8),
+			thumb: await save(thumb, 'image/jpeg', 0.8),
+			blur: blurOf(thumb),
 			width,
 			height
 		};

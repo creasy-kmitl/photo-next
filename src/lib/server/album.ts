@@ -202,6 +202,7 @@ export async function listPhotos(
 				height: photo.height,
 				thumbUrl: thumb.url,
 				previewUrl: preview.url,
+				blurUrl: thumb.blur,
 				showCredit: user.showCredit,
 				name: user.name,
 				avatarUrl: user.image,
