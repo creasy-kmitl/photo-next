@@ -85,6 +85,10 @@ export const albums = new Elysia()
 								coverUrl: t.Union([t.String(), t.Null()], {
 									description: 'Address of the cover picture, or null if there is none yet'
 								}),
+								coverBlurUrl: t.Union([t.String(), t.Null()], {
+									description:
+										'A few pixels of the cover as a `data:` address, to show until it is here, or null if there are none'
+								}),
 								logoUrl: t.Union([t.String(), t.Null()], {
 									description: "Address of the album's own logo, or null if it has none"
 								})

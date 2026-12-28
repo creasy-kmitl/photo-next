@@ -78,6 +78,7 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 				date: album.eventDate,
 				photos,
 				coverUrl: cover.url,
+				coverBlurUrl: cover.blur,
 				logoUrl: logo.url
 			})
 			.from(album)

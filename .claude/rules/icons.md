@@ -10,7 +10,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 
 - A text button that does something or goes somewhere has one icon before its text: `<HouseIcon data-icon="inline-start" />`.
 - No icon on choices in a row, such as categories and page numbers, or on links in text and in the footer. The sections of an album have a small picture and the number of photos instead.
-- Only a control everyone knows may be an icon alone: close, clear, previous, next, the heart, back to top (which shows its text the first time), zooming a map, and the profile picture that opens the account menu. Give it an `aria-label`. The sort and photo layout menus and the actions on a photo in full screen also hide their text on phones, but keep it for screen readers.
+- Only a control everyone knows may be an icon alone: close, clear, previous, next, the heart, back to top (which shows its text the first time), zooming a map, the profile picture that opens the account menu, and `ellipsis` for the menu that holds an album's sort, photo layout and choosing photos on phones. Give it an `aria-label`. The actions on a photo in full screen and the favorites of an album also hide their text on phones, but keep it for screen readers.
 - A button that opens a menu has an icon or flag before its text. It may also end with `ChevronDownIcon`.
 - Each option in the sort, year, photo layout and slideshow settings menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
@@ -49,6 +49,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Full screen     | `maximize`                        |
 | Choose photos   | `list-checks`                     |
 | Photo layout    | `layout-grid`, `layout-dashboard` |
+| More options    | `ellipsis`                        |
 | Open a map      | `map-pin`                         |
 | Zoom a map      | `plus`, `minus`                   |
 | Studio          | `images`                          |

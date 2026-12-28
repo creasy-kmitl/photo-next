@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { AlbumPhoto } from '#lib/album-photos.svelte.js';
+	import { blurBehind } from '#lib/blur.js';
 	import { fadeIn } from '#lib/fade-in.js';
 	import FavoriteButton from './favorite-button.svelte';
 	import PhotoCredit from './photo-credit.svelte';
@@ -93,6 +94,7 @@
 				aimed && 'outline-2 outline-offset-2 outline-foreground'
 			]}
 			data-photo={photo.id}
+			style={blurBehind(photo.blurUrl)}
 		>
 			{@render picture()}
 			<Checkbox
@@ -108,6 +110,7 @@
 			{href}
 			aria-label={name}
 			data-photo={photo.id}
+			style={blurBehind(photo.blurUrl)}
 			data-sveltekit-preload-data="off"
 			class="absolute inset-0 scroll-mt-32 scroll-mb-4 overflow-hidden rounded-[inherit] bg-muted outline-none focus-visible:ring-3 focus-visible:ring-foreground"
 		>

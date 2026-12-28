@@ -27,7 +27,7 @@ export async function setAlbumPicture(
 	db: Db,
 	slugOrId: string,
 	which: keyof typeof pictures,
-	bytes: Uint8Array,
+	{ bytes, blur }: { bytes: Uint8Array; blur?: string },
 	userId: string
 ) {
 	const { kind, mimeType, read, side } = pictures[which];
@@ -37,7 +37,7 @@ export async function setAlbumPicture(
 	const id = await findAlbumId(db, slugOrId, true);
 	if (!id) return;
 	const bucket = getEnv().FILES;
-	const stored = await storePicture(bucket, kind, { bytes, mimeType, ...size }, userId);
+	const stored = await storePicture(bucket, kind, { bytes, mimeType, blur, ...size }, userId);
 	try {
 		await db.batch([
 			db.insert(file).values(stored),

@@ -7,6 +7,8 @@ export type AlbumPhoto = {
 	height: number | null;
 	thumbUrl: string | null;
 	previewUrl: string | null;
+	/** A few pixels, to show until a copy is here. */
+	blurUrl: string | null;
 	/** Null when that person does not want to be shown. */
 	uploader: { name: string; avatarUrl: string | null } | null;
 	favorite: boolean;

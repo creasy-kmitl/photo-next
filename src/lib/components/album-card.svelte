@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import { resolve } from '$app/paths';
+	import { blurBehind } from '#lib/blur.js';
 	import { fadeIn } from '#lib/fade-in.js';
 	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -15,6 +16,8 @@
 		date: string | null;
 		photos: number;
 		coverUrl: string | null;
+		/** A few pixels of the cover, to show until it is here. */
+		coverBlurUrl: string | null;
 		logoUrl: string | null;
 	};
 
@@ -38,6 +41,7 @@
 >
 	<div
 		class="relative flex aspect-3/2 items-center justify-center overflow-hidden rounded-2xl bg-muted"
+		style={blurBehind(album.coverBlurUrl)}
 	>
 		{#if album.coverUrl}
 			<img

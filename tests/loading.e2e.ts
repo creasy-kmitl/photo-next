@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { logInWithCreasy } from './support/log-in';
 
 const album = '/album/color-sports-2026';
@@ -434,4 +434,72 @@ test('holds still for people who ask for less motion', async ({ page }) => {
 	expect(await picture(page)).toContain('wrong-turn-still');
 	await page.goto('/?q=nothing-like-this');
 	expect(await picture(page)).toContain('unplugged-still');
+});
+
+/** Holds back pictures whose address matches until the returned function is called. */
+async function holdPictures(page: Page, address: RegExp) {
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.route(address, async (route) => {
+		await released;
+		await route.continue();
+	});
+	return release;
+}
+const behind = (place: Locator) =>
+	place.evaluate((element) => getComputedStyle(element).backgroundImage);
+const opacity = (image: Locator) => image.evaluate((element) => getComputedStyle(element).opacity);
+
+test('covers and photos are a blur until they are here', async ({ page }) => {
+	let release = await holdPictures(page, /\/samples\/photos\//);
+	await page.goto('/', { waitUntil: 'commit' });
+	const card = page.locator('a[href="/album/color-sports-2026"]');
+	expect(await behind(card.locator('div').first())).toMatch(/^url\("data:image\/bmp;base64,/);
+	release();
+
+	release = await holdPictures(page, /\/samples\/pictures\//);
+	await card.click();
+	const photo = page.locator('[data-photo]').first();
+	await expect(photo).toBeVisible();
+	expect(await behind(photo)).toMatch(/^url\("data:image\/bmp;base64,/);
+	await expect.poll(() => opacity(photo.locator('img'))).toBe('0');
+	release();
+	await expect.poll(() => opacity(photo.locator('img'))).toBe('1');
+});
+
+test('a photo in full screen is its small copy, blurred, until the large one is here', async ({
+	page
+}) => {
+	const release = await holdPictures(page, /\/samples\/pictures\/.*\.jpg$/);
+	await page.goto(album);
+	await page.locator('[data-photo]').nth(1).click();
+	const large = page.getByRole('img', { name: 'รูปที่ 2', exact: true });
+	const blur = large.locator('xpath=..').locator('[data-blur]');
+	await expect(blur).toBeVisible();
+	await expect(blur.locator('img')).toHaveAttribute('src', /\.webp$/);
+	await expect.poll(() => opacity(large)).toBe('0');
+	// It is where the photo will be.
+	const [place, room] = [(await blur.boundingBox())!, (await large.boundingBox())!];
+	expect(Math.abs(place.x + place.width / 2 - (room.x + room.width / 2))).toBeLessThan(1);
+	expect(place.width).toBeLessThanOrEqual(room.width + 1);
+	expect(place.height).toBeLessThanOrEqual(room.height + 1);
+
+	release();
+	await expect.poll(() => opacity(large)).toBe('1');
+	await expect(blur).toBeHidden();
+	const shape = await large.evaluate(
+		(image: HTMLImageElement) => image.naturalWidth / image.naturalHeight
+	);
+	expect(place.width / place.height).toBeCloseTo(shape, 1);
+});
+
+test('when the large copy cannot be loaded, the small one is shown sharp', async ({ page }) => {
+	await page.route(/\/samples\/pictures\/.*\.jpg$/, (route) => route.abort());
+	await page.goto(album);
+	await page.locator('[data-photo]').nth(1).click();
+	const large = page.getByRole('img', { name: 'รูปที่ 2', exact: true });
+	const small = large.locator('xpath=..').locator('[data-blur] img');
+	await expect(small).toBeVisible();
+	await expect(small).toHaveCSS('filter', 'none');
+	await expect.poll(() => opacity(large)).toBe('0');
 });

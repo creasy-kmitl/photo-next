@@ -5,7 +5,7 @@ import { previewSide, thumbSide } from '../../../picture-sizes';
 import { convertPhoto, finishPhoto } from '../../copies';
 import { cleanUp, removePhotos } from '../../remove';
 import { largestPhoto, uploadPhoto } from '../../upload';
-import { text, textOrNull } from '../fields';
+import { blur, text, textOrNull } from '../fields';
 import { problem } from '../problem';
 import { found, requireScope } from '../request';
 import { albumParams } from './albums';
@@ -126,6 +126,7 @@ export const managePhotos = new Elysia()
 				preview: t.File({
 					description: `JPEG for the full screen, with at most ${previewSide} pixels on the longer side`
 				}),
+				blur: blur('photo'),
 				details: t.ObjectString(
 					{
 						width: side('Width of the original in pixels, the way it is shown'),
@@ -178,7 +179,7 @@ export const managePhotos = new Elysia()
 				500: problem('The database or the file storage cannot be reached')
 			}
 		},
-		async ({ params, body: { thumb, preview, details } }) => {
+		async ({ params, body: { thumb, preview, blur, details } }) => {
 			const user = requireScope('photos:upload');
 			const read = async (file: File) => new Uint8Array(await file.arrayBuffer());
 			const { takenAt, ...rest } = details;
@@ -186,6 +187,7 @@ export const managePhotos = new Elysia()
 				...rest,
 				thumb: await read(thumb),
 				preview: await read(preview),
+				blur,
 				takenAt: takenAt ? new Date(takenAt) : undefined
 			};
 			return found(

@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
+import { readBlur } from '../scripts/read-blur';
 import { drawPicture } from './draw-picture.mjs';
 
 /** What each album shows. The numbers are colours. */
@@ -59,6 +60,14 @@ export function picture(set: PictureSet, index: number) {
 		size: statSync(`${name}.jpg`).size,
 		thumbSize: statSync(`${name}.webp`).size
 	};
+}
+
+const blurs = new Map<string, Promise<string>>();
+/** A few pixels of a picture. Many photos share one, so each is read only once. */
+export function blurOf(path: string) {
+	const made = blurs.get(path) ?? readBlur(path);
+	blurs.set(path, made);
+	return made;
 }
 
 /** Draws the sets that are not there yet. Takes about a minute the first time. */

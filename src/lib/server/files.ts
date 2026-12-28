@@ -16,6 +16,7 @@ export type Picture = {
 	mimeType: keyof typeof endings;
 	width: number;
 	height: number;
+	blur?: string;
 };
 
 /**
@@ -25,7 +26,7 @@ export type Picture = {
 export async function storePicture(
 	bucket: Bucket,
 	kind: keyof typeof folders,
-	{ bytes, mimeType, width, height }: Picture,
+	{ bytes, mimeType, width, height, blur }: Picture,
 	uploadedBy: string
 ) {
 	const id = crypto.randomUUID();
@@ -41,6 +42,7 @@ export async function storePicture(
 		size: bytes.byteLength,
 		width,
 		height,
+		blur,
 		uploadedBy
 	} satisfies typeof file.$inferInsert;
 }

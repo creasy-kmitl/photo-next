@@ -12,7 +12,7 @@ type Text = (typeof texts)[number];
 type Values = Record<Text, string> & { tags: string[]; visibility: Visibility };
 type Key = keyof Values;
 /** `url` shows it. A picture of their own has a `file`, a cover from the album a `photo`. */
-type Picture = { url: string | null; file?: Blob; photo?: string };
+type Picture = { url: string | null; file?: Blob; blur?: string; photo?: string };
 export type PictureKind = 'cover' | 'logo';
 
 /** A slug that the server made up, because the name had no English letters. */
@@ -116,8 +116,8 @@ export class AlbumDraft {
 		if (before?.file && before.url) URL.revokeObjectURL(before.url);
 		this.#pictures = picture ? { ...others, [kind]: picture } : others;
 	}
-	useFile(kind: PictureKind, file: Blob) {
-		this.#setPicture(kind, { file, url: URL.createObjectURL(file) });
+	useFile(kind: PictureKind, { file, blur }: { file: Blob; blur: string }) {
+		this.#setPicture(kind, { file, blur, url: URL.createObjectURL(file) });
 	}
 	removeLogo() {
 		this.#setPicture('logo', this.#album().logoUrl ? { url: null } : undefined);
@@ -243,7 +243,10 @@ export class AlbumDraft {
 		] as const) {
 			if (!picture) continue;
 			if (picture.file) {
-				const { ok } = await fetch(`/api/v1/albums/${id}/${kind}`, {
+				// Nothing waits for a logo, which is small.
+				const query =
+					kind === 'cover' && picture.blur ? `?blur=${encodeURIComponent(picture.blur)}` : '';
+				const { ok } = await fetch(`/api/v1/albums/${id}/${kind}${query}`, {
 					method: 'PUT',
 					body: picture.file
 				});
