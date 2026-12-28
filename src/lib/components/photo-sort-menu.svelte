@@ -1,8 +1,8 @@
 <script lang="ts">
 	import ArrowUpDownIcon from '@lucide/svelte/icons/arrow-up-down';
-	import CalendarArrowDownIcon from '@lucide/svelte/icons/calendar-arrow-down';
-	import CalendarArrowUpIcon from '@lucide/svelte/icons/calendar-arrow-up';
 	import type { ClassValue } from 'svelte/elements';
+	import { sortLooks } from '#lib/components/photo-sort-looks.js';
+	import PhotoSortOptions from '#lib/components/photo-sort-options.svelte';
 	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
@@ -19,10 +19,7 @@
 	};
 	let { sort, onselect, disabled, class: className, labelClass }: Props = $props();
 
-	const looks = {
-		newest: { name: m.photos_sort_newest(), Icon: CalendarArrowDownIcon },
-		oldest: { name: m.photos_sort_oldest(), Icon: CalendarArrowUpIcon }
-	} satisfies Record<PhotoSort, unknown>;
+	const looks = sortLooks();
 	const names = photoSorts.map((value) => looks[value].name);
 </script>
 
@@ -38,18 +35,6 @@
 	</DropdownMenu.Trigger>
 	<!-- A solid background, as in the language menu. -->
 	<DropdownMenu.Content align="end" class="min-w-44 bg-popover">
-		<DropdownMenu.RadioGroup value={sort} aria-label={m.photos_sort()}>
-			{#each photoSorts as value (value)}
-				{const { name, Icon } = $derived(looks[value])}
-				<DropdownMenu.RadioItem
-					{value}
-					closeOnSelect
-					onSelect={() => value !== sort && onselect(value)}
-				>
-					<Icon />
-					{name}
-				</DropdownMenu.RadioItem>
-			{/each}
-		</DropdownMenu.RadioGroup>
+		<PhotoSortOptions {sort} {onselect} />
 	</DropdownMenu.Content>
 </DropdownMenu.Root>
