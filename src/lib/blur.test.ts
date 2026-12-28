@@ -36,6 +36,16 @@ test('the server takes every size that it can have, and nothing else', () => {
 		expect(bad).not.toMatch(pattern);
 });
 
+test('is drawn smoothly, in its own shape', () => {
+	const url = toBlur(pixels(9, 6));
+	const [, picture] = /^background: url\("data:image\/svg\+xml,([^"<>#]+)"\) center \/ cover$/.exec(
+		blurBehind(url)!
+	)!;
+	const svg = decodeURIComponent(picture);
+	expect(svg).toContain(`viewBox='0 0 9 6'`);
+	expect(svg).toContain(`<image width='9' height='6' filter='url(#b)' href='${url}'/>`);
+});
+
 test('without one there is no style', () => {
 	expect(blurBehind(null)).toBeUndefined();
 });

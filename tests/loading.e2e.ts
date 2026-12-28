@@ -454,14 +454,16 @@ test('covers and photos are a blur until they are here', async ({ page }) => {
 	let release = await holdPictures(page, /\/samples\/photos\//);
 	await page.goto('/', { waitUntil: 'commit' });
 	const card = page.locator('a[href="/album/color-sports-2026"]');
-	expect(await behind(card.locator('div').first())).toMatch(/^url\("data:image\/bmp;base64,/);
+	expect(await behind(card.locator('div').first())).toMatch(
+		/^url\("data:image\/svg\+xml,.*data:image\/bmp;base64,/
+	);
 	release();
 
 	release = await holdPictures(page, /\/samples\/pictures\//);
 	await card.click();
 	const photo = page.locator('[data-photo]').first();
 	await expect(photo).toBeVisible();
-	expect(await behind(photo)).toMatch(/^url\("data:image\/bmp;base64,/);
+	expect(await behind(photo)).toMatch(/^url\("data:image\/svg\+xml,.*data:image\/bmp;base64,/);
 	await expect.poll(() => opacity(photo.locator('img'))).toBe('0');
 	release();
 	await expect.poll(() => opacity(photo.locator('img'))).toBe('1');

@@ -1,4 +1,4 @@
-// A few pixels of a picture, in place of it until it is here. The browser smooths them into a blur.
+// A few pixels of a picture, in place of it until it is here, smoothed into a blur.
 
 /** The longer side, in pixels. */
 export const blurSide = 10;
@@ -42,6 +42,25 @@ export function toBlur({
 	return `data:image/bmp;base64,${btoa(String.fromCharCode(...bytes))}`;
 }
 
+/**
+ * Browsers draw straight lines between so few pixels, which shows them as a grid. This picture
+ * around them blurs them too. It is drawn once, unlike a CSS filter on each of the photos.
+ */
+function smooth(url: string) {
+	const start = url.indexOf(',') + 1;
+	const header = Uint8Array.from(atob(url.slice(start, start + 36)), (c) => c.charCodeAt(0));
+	const view = new DataView(header.buffer);
+	const [width, height] = [view.getInt32(18, true), Math.abs(view.getInt32(22, true))];
+	const svg =
+		`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}'>` +
+		`<filter id='b' color-interpolation-filters='sRGB'><feGaussianBlur stdDeviation='.8'/>` +
+		// A blur gets thin at the edges. This makes it solid again.
+		`<feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer></filter>` +
+		`<image width='${width}' height='${height}' filter='url(#b)' href='${url}'/></svg>`;
+	const escaped = svg.replace(/[<>#]/g, encodeURIComponent);
+	return `data:image/svg+xml,${escaped}`;
+}
+
 /** For the box of a picture that fills it, as `object-cover` does. */
 export const blurBehind = (url: string | null) =>
-	url ? `background: url("${url}") center / cover` : undefined;
+	url ? `background: url("${smooth(url)}") center / cover` : undefined;
