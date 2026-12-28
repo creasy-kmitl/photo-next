@@ -7,7 +7,7 @@ export type CardAlbum = {
 };
 
 /** Raise it after changing how the card looks, so that other sites fetch it again. */
-const look = 1;
+const look = 2;
 
 /** Changes when the card does. In its address, because other sites keep a picture for long. */
 export async function cardVersion({ name, date, coverUrl, category }: CardAlbum) {
