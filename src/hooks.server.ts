@@ -1,3 +1,4 @@
+import { dev } from '$app/env';
 import { redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
@@ -5,6 +6,7 @@ import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { getCopies } from '#lib/server/album.js';
 import { createAuth } from '#lib/server/auth.js';
+import { encodingFor } from '#lib/server/compress.js';
 import { createDb } from '#lib/server/db/index.js';
 import { oldLink, onSite, wantsPicture } from '#lib/server/old-links.js';
 import { isSearchable } from '#lib/server/searchable.js';
@@ -64,8 +66,15 @@ const suspended: Handle = ({ event, resolve }) => {
  */
 const nothingAdded: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
-	if (response.headers.get('content-type')?.startsWith('text/html'))
-		response.headers.set('cache-control', 'private, no-transform');
+	if (!response.headers.get('content-type')?.startsWith('text/html')) return response;
+	response.headers.set('cache-control', 'private, no-transform');
+	// That also stops Cloudflare from compressing the page, so the Worker does it. It only needs the
+	// header. The dev server is not a Worker and would send the page as it is, under a wrong header.
+	const { request, platform } = event;
+	// Cloudflare writes a header of its own over the one of the browser.
+	const accepted = platform?.cf?.clientAcceptEncoding ?? request.headers.get('accept-encoding');
+	const encoding = !dev && response.body && encodingFor(accepted);
+	if (encoding) response.headers.set('content-encoding', encoding);
 	return response;
 };
 

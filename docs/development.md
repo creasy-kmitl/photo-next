@@ -131,6 +131,7 @@ repo นี้เป็น public ทุกคนเห็นโค้ด ปร
 - Redirect URI ที่ต้องเพิ่มใน client คือ `<ที่อยู่>/api/auth/callback/google` และ `<ที่อยู่>/api/auth/callback/creasy` ของทั้งสอง stage
 - หลัง deploy `scripts/check-site.sh` เช็กว่าเว็บตอบ แต่ระบบกันบอทของ `creasy.club` มักไม่ให้เครื่องของ GitHub เข้า ถ้าขึ้นคำเตือนว่าเข้าไม่ได้ ให้เปิดเว็บดูเอง
 - ทุกหน้าส่ง `Cache-Control: no-transform` (`src/hooks.server.ts`) เพราะ Cloudflare จะแทรกสคริปต์นับผู้ชมและจับบอทเข้ามาเอง ซึ่งขัดกับนโยบายความเป็นส่วนตัว
+- `no-transform` ทำให้ Cloudflare ไม่บีบอัดหน้าเว็บให้ด้วย Worker จึงบีบอัดเองเป็น brotli หรือ gzip ตามที่เบราว์เซอร์รับได้ (`src/lib/server/compress.ts`) ยกเว้นตอน `bun run dev`
 - เปลี่ยนค่าลับแล้วต้องกด Re-run ที่ deploy ล่าสุด ค่าใหม่จึงจะขึ้นเว็บ
 - `BETTER_AUTH_SECRET` สร้างเองตอน deploy ครั้งแรก
 - Alchemy จำว่า deploy อะไรไว้แล้วใน Worker `photo-next-state` ห้ามลบ และแยกจาก `alchemy-state-store` ที่โปรเจกต์อื่นในบัญชีใช้
