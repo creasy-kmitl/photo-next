@@ -349,7 +349,7 @@ ${[0, 1, 2]
 	);
 }
 
-/** Another wait: the big-bike rider is on the way, with prints flying out of the bag. */
+/** No albums yet: the big-bike rider is bringing the first ones, strapped to the back of the bike. */
 export function riding({ moving = false } = {}) {
 	reseed(28);
 	const W = 520;
@@ -361,13 +361,27 @@ export function riding({ moving = false } = {}) {
 .trees{animation:pass 5s linear infinite}
 .road{animation:pass 1.6s linear infinite}
 @keyframes pass{to{transform:translateX(-${W}px)}}
-.fly-0,.fly-1{animation:fly 2.4s linear infinite}
-.fly-1{animation-delay:-1.2s}
-@keyframes fly{0%{opacity:0;transform:translate(90px,34px) scale(.3) rotate(60deg)}20%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(-60px,-26px) rotate(-50deg)}}`;
+.album-0,.album-1{animation:hop .9s ease-in-out infinite}
+.album-1{animation-delay:-.4s}
+@keyframes hop{0%,40%,100%{transform:none}20%{transform:translateY(-7px) rotate(-4deg)}}`;
 	// Drawn twice, one width apart, so that the second takes over where the first ends.
 	const twice = (body, cls) => T(0, 0, 1, body + T(W, 0, 1, body), 0, cls);
 	const fade =
 		'<linearGradient id="g"><stop stop-color="#000"/><stop offset=".16" stop-color="#fff"/><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="520" height="370"><path fill="url(#g)" d="M0 0H520V370H0Z"/></mask>';
+	// An album stands on its lowest edge, and hops from there.
+	const album = (x, y, turn, col, kind, i) =>
+		T(
+			x,
+			y,
+			1,
+			F(RR(-29, -70, 66, 68, 3), C.white) +
+				S('M34 -66V-6', C.grey, 1.5) +
+				P(RR(-34, -72, 66, 72, 5), col, { s: 24, z: 0.3 }) +
+				F(R(-34, -68, 9, 64), C.ink, 0.25) +
+				T(4, -36, 0.7, photo(1, 0, kind)),
+			turn,
+			`album-${i}`
+		);
 	const dashes = [0, 130, 260, 390].map((x) => F(RR(x + 20, 351, 70, 6, 2), '#fff')).join('');
 	return wrap(
 		W,
@@ -385,9 +399,18 @@ export function riding({ moving = false } = {}) {
 			F(R(0, 334, W, 36), [0.52, 0.015, 270]) +
 			twice(dashes, 'road') +
 			'</g>' +
-			T(52, 128, 0.72, photo(1, -14, 2), 0, 'fly-0') +
-			T(98, 82, 0.72, photo(1, 10, 0), 0, 'fly-1') +
-			T(278, 350, 0.92, bigBikeRider({ riding: true }), 0, 'bob')
+			T(
+				278,
+				350,
+				0.92,
+				album(-118, -148, -13, C.coral, 0, 0) +
+					album(-96, -140, 5, C.butter, 2, 1) +
+					bigBikeRider({ riding: true }) +
+					// The strap that holds them.
+					S('M-140 -146L-130 -166L-62 -156L-56 -138', C.lime, 5),
+				0,
+				'bob'
+			)
 	);
 }
 
