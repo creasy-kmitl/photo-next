@@ -29,6 +29,8 @@
 		"@cloudflare/workers-types": "5.20261223.1",
 		"@eslint/js": "10.0.1",
 		"@inlang/paraglide-js": "3.5.1",
+		"@inlang/plugin-m-function-matcher": "2.4.6",
+		"@inlang/plugin-message-format": "4.6.4",
 		"@internationalized/date": "3.12.4",
 		"@lucide/svelte": "1.96.0",
 		"@playwright/test": "1.66.1",
