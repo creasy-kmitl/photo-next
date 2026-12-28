@@ -21,9 +21,8 @@ test('stores a large photo while it comes in, and deletes it with its album', as
 
 	const photo = randomBytes(20 * 1024 ** 2);
 	const checksum = createHash('sha256').update(photo).digest('hex');
-	const upload = (query: Record<string, string>, maxRetries = 0) =>
+	const upload = (query: Record<string, string>) =>
 		request.post(`/api/v1/albums/${id}/photos?${new URLSearchParams(query)}`, {
-			maxRetries,
 			data: photo,
 			headers: { 'content-type': 'image/jpeg' }
 		});
@@ -31,7 +30,9 @@ test('stores a large photo while it comes in, and deletes it with its album', as
 	expect((await upload({ name: 'a.jpg', checksum })).status()).toBe(201);
 	expect(await storage()).toMatchObject({ photos: photo.length, used: photo.length });
 	// The answer comes before the whole file is sent, which can cut the connection off.
-	expect((await upload({ name: 'b.jpg', checksum }, 5)).status()).toBe(200);
+	await expect(async () =>
+		expect((await upload({ name: 'b.jpg', checksum })).status()).toBe(200)
+	).toPass();
 	expect((await upload({ name: 'c.jpg', checksum: '0'.repeat(64) })).status()).toBe(422);
 	expect(await storage()).toMatchObject({ photos: photo.length, used: photo.length });
 
