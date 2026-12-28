@@ -10,11 +10,9 @@
 // copied by then is thrown away at the start of the next try.
 //
 // The logs are public. A row, a file name or the address of a dump may never be printed.
-import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { AwsClient } from 'aws4fetch';
 
 type Row = Record<string, unknown>;
 type Listing = {
@@ -118,6 +116,7 @@ const refuse = (name: string, when: string) =>
 /**
  * Refuses the start of work that also changes something at Creasy, so that what is running can still
  * save its result: a token that is used up by renewing it, and a photo that is on its way there.
+ * Originals at Creasy File cannot be opened meanwhile if their token happens to run out.
  */
 export const noNewWork = [
 	refuse(
@@ -126,10 +125,13 @@ export const noNewWork = [
 	),
 	refuse('upload', 'INSERT ON "photo"')
 ].join('\n');
-/** How much of that work is still running at this time. An upload is given up after 15 minutes. */
+/**
+ * How much of that work is still running at this time. A photo is `uploading` until it has its small
+ * copies too, and is given up after 15 minutes.
+ */
 export const runningWork = (now: number) => `SELECT
 	(SELECT COUNT(*) FROM storage_connection WHERE refresh_lock_until > ${now}) +
-	(SELECT COUNT(*) FROM photo WHERE status = 'uploading' AND storage_ref IS NULL AND created_at > ${now - 15 * minute}) AS count`;
+	(SELECT COUNT(*) FROM photo WHERE status = 'uploading' AND created_at > ${now - 15 * minute}) AS count`;
 
 /**
  * Refuses every change of a row. Reading goes on, and for people who are logged in that means that
@@ -179,15 +181,11 @@ async function connect(stage: string) {
 		}
 	}
 	async function api<T>(what: string, path: string, body?: object) {
-		const { status, text } = await ask(
-			what,
-			`https://api.cloudflare.com/client/v4/accounts/${account}${path}`,
-			{
-				method: body ? 'POST' : 'GET',
-				headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-				body: body && JSON.stringify(body)
-			}
-		);
+		const { status, text } = await ask(what, `https://api.cloudflare.com/client/v4${path}`, {
+			method: body ? 'POST' : 'GET',
+			headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+			body: body && JSON.stringify(body)
+		});
 		type Answer = {
 			success: boolean;
 			errors: { code: number }[];
@@ -218,7 +216,10 @@ async function connect(stage: string) {
 		return found[0];
 	}
 	type Database = { uuid: string; name: string };
-	const { result: databases } = await api<Database[]>('Databases', '/d1/database?per_page=1000');
+	const { result: databases } = await api<Database[]>(
+		'Databases',
+		`/accounts/${account}/d1/database?per_page=1000`
+	);
 	const [oldDb, newDb] = [
 		only(databases, (name) => name.startsWith(`photo-next-Database-${stage}-`), 'old database')
 			.uuid,
@@ -226,7 +227,7 @@ async function connect(stage: string) {
 	];
 	const { result: workers } = await api<{ script_name: string }[]>(
 		'Workers',
-		`/workers/scripts-search?name=photo-next-website-${stage}-`
+		`/accounts/${account}/workers/scripts-search?name=photo-next-website-${stage}-`
 	);
 	const { name: worker } = only(
 		workers.map(({ script_name: name }) => ({ name })),
@@ -237,7 +238,7 @@ async function connect(stage: string) {
 	async function hasMoved() {
 		const { result } = await api<{ bindings: { type: string; name: string }[] }>(
 			'Bindings',
-			`/workers/scripts/${worker}/settings`
+			`/accounts/${account}/workers/scripts/${worker}/settings`
 		);
 		const used = JSON.stringify(result.bindings.filter(({ type }) => type === 'd1'));
 		if (used.includes(oldDb) === used.includes(newDb))
@@ -246,8 +247,11 @@ async function connect(stage: string) {
 	}
 
 	const query = async (id: string, sql: string) =>
-		(await api<{ results: Row[] }[]>('Query', `/d1/database/${id}/query`, { sql })).result[0]
-			.results;
+		(
+			await api<{ results: Row[] }[]>('Query', `/accounts/${account}/d1/database/${id}/query`, {
+				sql
+			})
+		).result[0].results;
 	const triggers = async () =>
 		(
 			await query(
@@ -274,13 +278,23 @@ async function connect(stage: string) {
 				);
 			if (Date.now() > giveUp) throw new Failed(`${what} takes too long`);
 			await wait(second / 2);
-			step = (await api<Step>(what, `/d1/database/${id}/${what}`, next(step.at_bookmark))).result;
+			step = (
+				await api<Step>(
+					what,
+					`/accounts/${account}/d1/database/${id}/${what}`,
+					next(step.at_bookmark)
+				)
+			).result;
 		}
 		return step;
 	}
 	async function dump(id: string) {
 		const poll = (current_bookmark?: string) => ({ output_format: 'polling', current_bookmark });
-		const first = await api<Step>('export', `/d1/database/${id}/export`, poll());
+		const first = await api<Step>(
+			'export',
+			`/accounts/${account}/d1/database/${id}/export`,
+			poll()
+		);
 		const { result } = await finish('export', id, first.result, poll);
 		const { ok, status, text } = await ask('Reading the dump', result!.signed_url!);
 		if (!ok) throw new Failed(`The dump cannot be read: ${status}`);
@@ -288,7 +302,7 @@ async function connect(stage: string) {
 	}
 	async function load(id: string, sql: string) {
 		const etag = createHash('md5').update(sql).digest('hex');
-		const path = `/d1/database/${id}/import`;
+		const path = `/accounts/${account}/d1/database/${id}/import`;
 		let { result: step } = await api<Step>('import', path, { action: 'init', etag });
 		if (step.upload_url) {
 			const sent = await ask('Sending the dump', step.upload_url, { method: 'PUT', body: sql });
@@ -301,6 +315,11 @@ async function connect(stage: string) {
 
 	return {
 		hasMoved,
+		/** From now on, what the new database has may not be thrown away. */
+		keep: async () => {
+			await query(newDb, `DROP TABLE IF EXISTS ${unfinished}`);
+			console.log('The site uses the new database');
+		},
 		triggers,
 		api,
 		only,
@@ -324,7 +343,7 @@ async function connectFiles(
 ) {
 	const { result } = await api<{ buckets: { name: string }[] }>(
 		'Buckets',
-		'/r2/buckets?per_page=1000&name_contains=photo-next'
+		`/accounts/${account}/r2/buckets?per_page=1000&name_contains=photo-next`
 	);
 	const bucket = (what: string, fits: (name: string) => boolean) =>
 		only(result.buckets, fits, what).name;
@@ -332,46 +351,39 @@ async function connectFiles(
 	const newFiles = bucket('new files', (name) => name === `photo-next-asia-files-${stage}`);
 
 	// R2 takes the token of this deploy as an S3 key, and copies by itself: no file comes through here.
-	const { result: key } = await api<{ id: string }>('Token', '/tokens/verify');
-	const config = join(mkdtempSync(join(tmpdir(), 'aws-')), 'config');
-	writeFileSync(
-		config,
-		'[default]\nregion = auto\ns3 =\n  max_concurrent_requests = 64\n  max_queue_size = 10000\n  multipart_threshold = 100MB\n'
+	const verify = (path: string) => api<{ id: string }>('Token', path);
+	const { result: key } = await verify(`/accounts/${account}/tokens/verify`).catch(() =>
+		// That one knows only the tokens of the account, and this one those of a person.
+		verify('/user/tokens/verify')
 	);
-	async function copyFiles() {
-		const aws = spawn(
-			'aws',
-			[
-				...['s3', 'sync', `s3://${oldFiles}`, `s3://${newFiles}`, '--delete', '--only-show-errors'],
-				...['--endpoint-url', `https://${account}.r2.cloudflarestorage.com`]
-			],
-			{
-				stdio: ['ignore', 'ignore', 'pipe'],
-				env: {
-					PATH: process.env.PATH,
-					AWS_CONFIG_FILE: config,
-					AWS_ACCESS_KEY_ID: key.id,
-					AWS_SECRET_ACCESS_KEY: createHash('sha256').update(token).digest('hex')
-				}
-			}
-		);
-		let errors = '';
-		aws.stderr.setEncoding('utf8').on('data', (text: string) => (errors += text));
-		const status = await new Promise((resolve) => aws.on('error', resolve).on('close', resolve));
-		if (status === 0) return;
-		// The rest of its messages has the names of the files.
-		const codes = new Set(
-			[...errors.matchAll(/An error occurred \((\w+)\)/g)].map(([, code]) => code)
-		);
-		throw new Failed(`The files were not copied: ${[...codes].join(', ') || 'no code'}`);
+	const s3 = new AwsClient({
+		accessKeyId: key.id,
+		secretAccessKey: createHash('sha256').update(token).digest('hex'),
+		service: 's3',
+		region: 'auto',
+		retries: 5
+	});
+	const encoded = (name: string) => name.split('/').map(encodeURIComponent).join('/');
+	async function change(method: 'PUT' | 'DELETE', name: string) {
+		const answer = await s3
+			.fetch(`https://${account}.r2.cloudflarestorage.com/${newFiles}/${encoded(name)}`, {
+				method,
+				headers: method === 'PUT' ? { 'x-amz-copy-source': `/${oldFiles}/${encoded(name)}` } : {},
+				signal: AbortSignal.timeout(minute)
+			})
+			// The next turn tries it again.
+			.catch(() => undefined);
+		const text = await answer?.text().catch(() => '');
+		return answer?.ok ? undefined : `${answer?.status} ${/<Code>(\w+)/.exec(text ?? '')?.[1]}`;
 	}
+
 	async function listFiles(bucket: string) {
 		const files = new Map<string, string>();
 		let cursor: string | undefined;
 		do {
 			const page = await api<Listing[]>(
 				'Files',
-				`/r2/buckets/${bucket}/objects?per_page=1000${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+				`/accounts/${account}/r2/buckets/${bucket}/objects?per_page=1000${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
 			);
 			for (const { key, size, etag, http_metadata, custom_metadata } of page.result)
 				files.set(key, JSON.stringify([size, etag, http_metadata, custom_metadata]));
@@ -379,26 +391,44 @@ async function connectFiles(
 		} while (cursor);
 		return files;
 	}
-	/** Looking at an old photo for the first time still adds a file to the old ones, so it tries again. */
-	async function copyAndCompareFiles() {
-		for (let turn = 1; ; turn++) {
-			await copyFiles();
-			const [before, after] = await Promise.all([listFiles(oldFiles), listFiles(newFiles)]);
-			const wrong = [...before].filter(([name, facts]) => after.get(name) !== facts).length;
-			const extra = [...after.keys()].filter((name) => !before.has(name)).length;
-			if (!wrong && !extra) return before.size;
-			if (turn === 3)
-				throw new Failed(`${wrong} files are missing or differ, ${extra} are too many`);
-		}
-	}
 
-	return { copyFiles, copyAndCompareFiles };
+	/**
+	 * Copies until both buckets have the same files, and returns how many. Looking at an old photo for
+	 * the first time still adds a file to the old one, so it looks a few times.
+	 */
+	return async function copyFiles() {
+		for (let turn = 1; ; turn++) {
+			const [before, after] = await Promise.all([listFiles(oldFiles), listFiles(newFiles)]);
+			const left = [
+				...[...before]
+					.filter(([name, facts]) => after.get(name) !== facts)
+					.map(([name]) => ['PUT', name] as const),
+				...[...after.keys()]
+					.filter((name) => !before.has(name))
+					.map((name) => ['DELETE', name] as const)
+			];
+			if (!left.length) return before.size;
+			if (turn > 4) throw new Failed(`${left.length} files still differ`);
+			console.log(`${left.length} files to copy or delete`);
+			const problems = new Set<string>();
+			const next = left.values();
+			await Promise.all(
+				Array.from({ length: 50 }, async () => {
+					for (const [method, name] of next) {
+						const problem = await change(method, name);
+						if (problem) problems.add(problem);
+					}
+				})
+			);
+			if (problems.size) console.log(`Some were refused: ${[...problems].join(', ')}`);
+		}
+	};
 }
 
 async function move(stage: string) {
 	const connection = await connect(stage);
-	const { hasMoved, oldDb, newDb } = connection;
-	if (await hasMoved()) return console.log('The site uses the new database. Nothing to do.');
+	const { hasMoved, keep, oldDb, newDb } = connection;
+	if (await hasMoved()) return keep();
 
 	// If the deploy ran a migration and then failed, Alchemy would not run it again on the next copy.
 	const done = await oldDb.query('SELECT name FROM __alchemy_migrations');
@@ -415,7 +445,7 @@ async function move(stage: string) {
 		console.log('Throwing away what an earlier try copied');
 		await newDb.query(tables.map((name) => `DROP TABLE "${name}";`).join('\n'));
 	}
-	const { copyFiles, copyAndCompareFiles } = await connectFiles(stage, connection);
+	const copyFiles = await connectFiles(stage, connection);
 
 	const time = () => Math.round(performance.now() / second);
 	console.log('Copying the files while the site is in use');
@@ -425,7 +455,7 @@ async function move(stage: string) {
 
 	console.log(`Waiting for uploads at ${time()} s`);
 	await oldDb.query(noNewWork);
-	const giveUp = Date.now() + 2 * minute;
+	const giveUp = Date.now() + 3 * minute;
 	while ((await oldDb.query(runningWork(Date.now())))[0].count) {
 		if (Date.now() > giveUp) throw new Failed('Someone is still uploading. Try again later');
 		await wait(2 * second);
@@ -433,7 +463,7 @@ async function move(stage: string) {
 	console.log(`Locking the old database at ${time()} s`);
 	await oldDb.query(lock);
 
-	const [before, files] = await Promise.all([oldDb.dump(), copyAndCompareFiles()]);
+	const [before, files] = await Promise.all([oldDb.dump(), copyFiles()]);
 	await newDb.load(importable(before));
 	const [old, copy] = [before, await newDb.dump()].map(statementsOf);
 	const wrong = lacking(old, copy) + lacking(copy, old);
@@ -442,11 +472,8 @@ async function move(stage: string) {
 }
 
 async function settle(stage: string) {
-	const { hasMoved, triggers, oldDb, newDb } = await connect(stage);
-	if (await hasMoved()) {
-		await newDb.query(`DROP TABLE IF EXISTS ${unfinished}`);
-		return console.log('The site uses the new database');
-	}
+	const { hasMoved, keep, triggers, oldDb } = await connect(stage);
+	if (await hasMoved()) return keep();
 	const locks = await triggers();
 	if (locks.length)
 		await oldDb.query(locks.map((name) => `DROP TRIGGER IF EXISTS "${name}";`).join('\n'));
