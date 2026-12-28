@@ -286,6 +286,19 @@ export const album = snakeCase.table(
 	]
 );
 
+/** Slugs that albums had before, so that links with them go on working. No other album may take one. */
+export const earlierSlug = snakeCase.table(
+	'earlier_slug',
+	{
+		slug: text().primaryKey(),
+		albumId: text()
+			.notNull()
+			.references(() => album.id, { onDelete: 'cascade' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('earlier_slug_by_album').on(t.albumId)]
+);
+
 export const tag = snakeCase.table('tag', {
 	id: id(),
 	name: text().notNull(),

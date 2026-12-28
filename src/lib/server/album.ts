@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, exists, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { PhotoSort } from '../photo-sort';
 import type { createDb } from './db';
@@ -7,6 +7,7 @@ import {
 	albumPhoto,
 	albumTag,
 	category,
+	earlierSlug,
 	favorite,
 	file,
 	photo,
@@ -43,13 +44,25 @@ const ready = eq(photo.status, 'ready');
 /** Leaves out hidden albums, unless the viewer may see them. Unlisted ones stay. */
 const visible = (seeHidden: boolean) => (seeHidden ? undefined : ne(album.visibility, 'hide'));
 
-/** The album with this slug, or else with this ID. A slug wins, because people can choose it. */
+/**
+ * The album with this slug, or else with this ID, or else the one that had this slug before. A slug
+ * wins, because people can choose it.
+ */
 export async function findAlbumId(db: Db, slugOrId: string, seeHidden: boolean) {
+	const had = db
+		.select({ id: earlierSlug.albumId })
+		.from(earlierSlug)
+		.where(eq(earlierSlug.slug, slugOrId));
 	const [found] = await db
 		.select({ id: album.id })
 		.from(album)
-		.where(and(or(eq(album.slug, slugOrId), eq(album.id, slugOrId)), visible(seeHidden)))
-		.orderBy(sql`${album.slug} = ${slugOrId} desc`)
+		.where(
+			and(
+				or(eq(album.slug, slugOrId), eq(album.id, slugOrId), inArray(album.id, had)),
+				visible(seeHidden)
+			)
+		)
+		.orderBy(sql`${album.slug} = ${slugOrId} desc`, sql`${album.id} = ${slugOrId} desc`)
 		.limit(1);
 	return found?.id;
 }
