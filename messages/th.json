@@ -473,6 +473,7 @@
 	"photos_deleted": "ลบแล้ว {text} รูป",
 	"photos_delete_failed": "ลบไม่ครบ ลองอีกครั้ง",
 	"studio_resize": "ปรับความกว้าง: {panel}",
+	"photos_more": "ตัวเลือกเพิ่มเติม",
 	"photos_sort": "เรียงรูปตาม",
 	"photos_sort_newest": "ใหม่สุดก่อน",
 	"photos_sort_oldest": "เก่าสุดก่อน",

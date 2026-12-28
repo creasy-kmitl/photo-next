@@ -269,7 +269,7 @@ for (const width of [360, 1280])
 		// Closed after the last file, there is nothing left to do.
 		await page.keyboard.press('Escape');
 		await expect(files).toBeHidden();
-		await expect(page.getByRole('button', { name: 'เลือกรูป' })).toBeVisible();
+		await expect(sections(page)).toBeVisible();
 	});
 
 test('photos that cannot be loaded are not left out of a download in silence', async ({ page }) => {
@@ -474,66 +474,125 @@ test('the keyboard alone chooses, opens and stops', async ({ page }) => {
 	await expect.poll(() => focused(page)).toBe(4);
 });
 
-test('choosing photos puts the way out at the left and the download at the right', async ({
-	page
-}) => {
-	await page.setViewportSize({ width: 390, height: 800 });
-	await page.goto(`${album}?section=football`);
-	const top = () =>
-		tiles(page)
-			.first()
-			.evaluate((tile) => tile.getBoundingClientRect().top);
-	const before = await top();
-	const start = page.getByRole('button', { name: 'เลือกรูป' });
-	const choosing = page.getByRole('button', { name: 'กำลังเลือก' });
-	const download = page.getByRole('button', { name: 'ดาวน์โหลด' });
-	// A double click must not reach the download button, which is now in the same place.
-	const { x: startsAt } = (await start.boundingBox())!;
-	await start.dblclick();
-	await expect(choosing).toHaveText('กำลังเลือก 0');
-	await expect(sections(page)).toBeHidden();
-	await expect(download).toBeDisabled();
-	expect(await top()).toBe(before);
-	await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
-	await page.getByRole('checkbox', { name: 'รูปที่ 3', exact: true }).click();
-	await expect(choosing).toHaveText('กำลังเลือก 2');
-	// A chosen photo is larger inside a tile of the same size, which has an outline.
-	const look = (index: number) =>
-		tiles(page)
-			.nth(index)
-			.evaluate((tile) => {
-				const { outlineStyle, overflow } = getComputedStyle(tile);
-				const picture = tile.querySelector('img')!.getBoundingClientRect().width;
-				const { width } = tile.getBoundingClientRect();
-				return { outlineStyle, overflow, width: Math.round(width), larger: picture > width + 5 };
-			});
-	const other = await look(1);
-	expect(other).toMatchObject({ outlineStyle: 'none', larger: false });
-	await expect
-		.poll(() => look(0))
-		.toEqual({ ...other, outlineStyle: 'solid', overflow: 'hidden', larger: true });
-	await expect(download).toBeEnabled();
-	await expect(download).toHaveAccessibleName('ดาวน์โหลด 2 รูป');
-	const [left, right] = [(await choosing.boundingBox())!, (await download.boundingBox())!];
-	expect(left.x).toBe(16);
-	expect(right.x + right.width).toBe(390 - 16);
-	expect(Math.abs(right.x - startsAt)).toBeLessThan(80);
+for (const [width, edge] of [
+	[390, 16],
+	[1280, 88]
+]) {
+	test(`choosing photos puts the way out at the left and the download at the right, ${width}px`, async ({
+		page
+	}) => {
+		const phone = width < 640;
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(`${album}?section=football`);
+		const top = () =>
+			tiles(page)
+				.first()
+				.evaluate((tile) => tile.getBoundingClientRect().top);
+		const before = await top();
+		const start = phone ? moreMenu(page) : page.getByRole('button', { name: 'เลือกรูป' });
+		const item = page.getByRole('menuitem', { name: 'เลือกรูป' });
+		const choosing = page.getByRole('button', { name: 'กำลังเลือก' });
+		const download = page.getByRole('button', { name: 'ดาวน์โหลด' });
+		if (phone) {
+			await start.click();
+			await item.click();
+		} else {
+			// A double click must not reach the download button, which is now in the same place.
+			await start.dblclick();
+		}
+		await expect(choosing).toHaveText('กำลังเลือก 0');
+		await expect(sections(page)).toBeHidden();
+		await expect(download).toBeDisabled();
+		expect(await top()).toBe(before);
+		await page.getByRole('checkbox', { name: 'รูปที่ 1', exact: true }).click();
+		await page.getByRole('checkbox', { name: 'รูปที่ 3', exact: true }).click();
+		await expect(choosing).toHaveText('กำลังเลือก 2');
+		// A chosen photo is larger inside a tile of the same size, which has an outline.
+		const look = (index: number) =>
+			tiles(page)
+				.nth(index)
+				.evaluate((tile) => {
+					const { outlineStyle, overflow } = getComputedStyle(tile);
+					const picture = tile.querySelector('img')!.getBoundingClientRect().width;
+					const { width } = tile.getBoundingClientRect();
+					return { outlineStyle, overflow, width: Math.round(width), larger: picture > width + 5 };
+				});
+		const other = await look(1);
+		expect(other).toMatchObject({ outlineStyle: 'none', larger: false });
+		await expect
+			.poll(() => look(0))
+			.toEqual({ ...other, outlineStyle: 'solid', overflow: 'hidden', larger: true });
+		await expect(download).toBeEnabled();
+		await expect(download).toHaveAccessibleName('ดาวน์โหลด 2 รูป');
+		const [left, right] = [(await choosing.boundingBox())!, (await download.boundingBox())!];
+		expect(left.x).toBe(edge);
+		expect(right.x + right.width).toBe(width - edge);
 
-	await choosing.click();
-	await expect(start).toBeFocused();
-	await page.keyboard.press('Enter');
-	await expect(choosing).toBeFocused();
-	await page.keyboard.press('Enter');
-	await expect(start).toBeFocused();
-	await expect(download).toBeHidden();
-	await expect(page.getByRole('checkbox')).toHaveCount(0);
-	await expect(sections(page).getByRole('link', { name: 'ฟุตบอล' })).toBeInViewport({ ratio: 0.99 });
-	expect(await top()).toBe(before);
-});
+		await choosing.click();
+		await expect(start).toBeFocused();
+		await page.keyboard.press('Enter');
+		if (phone) {
+			await expect(item).toBeFocused();
+			await page.keyboard.press('Enter');
+		}
+		await expect(choosing).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(start).toBeFocused();
+		await expect(download).toBeHidden();
+		await expect(page.getByRole('checkbox')).toHaveCount(0);
+		await expect(sections(page).getByRole('link', { name: 'ฟุตบอล' })).toBeInViewport({
+			ratio: 0.99
+		});
+		expect(await top()).toBe(before);
+	});
+}
 
+for (const width of [360, 390]) {
+	test(`one menu leaves room for the sections at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 740 });
+		await page.goto(album);
+		const row = page.locator('main [data-top-bar]');
+		await expect(row.getByRole('button')).toHaveCount(1);
+		// Everything, the favorites and a good part of the first section.
+		const first = sections(page).getByRole('link').nth(2);
+		const { x } = (await first.boundingBox())!;
+		const strip = (await sections(page).boundingBox())!;
+		expect(strip.x + strip.width - x).toBeGreaterThan(80);
+		await expect(favorites(page)).toHaveAccessibleName('ภาพที่ถูกใจ');
+		expect((await favorites(page).boundingBox())!.width).toBe(44);
+
+		await moreMenu(page).click();
+		await page.getByRole('menuitemradio', { name: 'Masonry' }).click();
+		await expect.poll(() => edges(page)).toHaveLength(2);
+		const newest = await tiles(page).first().getAttribute('data-photo');
+		await moreMenu(page).click();
+		await page.getByRole('menuitemradio', { name: 'เก่าสุดก่อน' }).click();
+		await expect(tiles(page).first()).not.toHaveAttribute('data-photo', newest!);
+
+		await moreMenu(page).click();
+		await page.getByRole('menuitem', { name: 'เลือกรูป' }).click();
+		await tiles(page).first().click();
+		await expect(page.getByRole('button', { name: 'ดาวน์โหลด 1' })).toBeVisible();
+		// Nothing lies over anything else, and all of it is on the screen.
+		const boxes = await row.locator('button:visible').evaluateAll((all) =>
+			all.map((button) => {
+				const { left, right } = button.getBoundingClientRect();
+				return { left, right };
+			})
+		);
+		expect(boxes).toHaveLength(3);
+		boxes.slice(1).forEach((box, i) => expect(box.left).toBeGreaterThanOrEqual(boxes[i].right + 8));
+		expect(boxes[2].right).toBe(width - 16);
+		await moreMenu(page).click();
+		await expect(page.getByRole('menuitem', { name: 'เลือกรูป' })).toHaveCount(0);
+	});
+}
+
+/** On phones, instead of the buttons for the order, the layout and choosing photos. */
+const moreMenu = (page: Page) => page.getByRole('button', { name: 'ตัวเลือกเพิ่มเติม' });
 const layoutMenu = (page: Page) => page.getByRole('button', { name: 'รูปแบบการแสดงรูป' });
 async function chooseLayout(page: Page, name: 'Grid' | 'Masonry') {
-	await layoutMenu(page).click();
+	await layoutMenu(page).or(moreMenu(page)).click();
 	await page.getByRole('menuitemradio', { name }).click();
 	await expect(page.getByRole('menu')).toHaveCount(0);
 }
@@ -550,7 +609,6 @@ for (const [width, columns] of [
 	test(`shows the photos as equal squares at first, ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto(album);
-		await expect(layoutMenu(page)).toHaveAccessibleName(/Grid$/);
 		expect(await edges(page)).toHaveLength(columns);
 		const sizes = await tiles(page).evaluateAll((all) =>
 			all.map((tile) => {
