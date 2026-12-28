@@ -1,3 +1,4 @@
+import creasy from '../../../../brand/creasy-dark.svg?raw';
 import logo from '../../../../brand/logo-dark.svg?raw';
 import { cardHeight, cardWidth } from '../../link-card';
 import { toJpeg } from '../convert';
@@ -12,8 +13,19 @@ import { toLines } from './lines';
 const margin = 64;
 const nameSize = 76;
 const detailSize = 34;
+const creditSize = 28;
 const coverAddress = 'https://cover.invalid';
 const dateFormat = new Intl.DateTimeFormat('th-TH', { dateStyle: 'long', timeZone: 'UTC' });
+
+/** "Powered by Creasy" in the top right corner, level with the logo in the left one. */
+async function credit() {
+	const measure = await textMeasure(creditSize);
+	const name = cardWidth - margin - measure('Creasy');
+	const mark = name - 10 - 54;
+	return `${textLine('Powered by', mark - 12 - measure('Powered by'), 90, creditSize)}
+${creasy.replace('<svg ', `<svg x="${mark}" y="62" width="54" height="36" `)}
+${textLine('Creasy', name, 90, creditSize)}`;
+}
 
 /** In Thai, as the apps that ask for it do not say which language they want. */
 export async function albumCardSvg({ name, date, category }: CardAlbum, hasCover: boolean) {
@@ -31,11 +43,12 @@ export async function albumCardSvg({ name, date, category }: CardAlbum, hasCover
 	if (details) text.push(textLine(details, margin, cardHeight - margin, detailSize));
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${cardWidth}" height="${cardHeight}">
 <defs><linearGradient id="shade" x2="0" y2="1">
-<stop stop-opacity=".55" /><stop offset=".3" stop-opacity=".12" /><stop offset=".45" stop-opacity=".2" /><stop offset="1" stop-opacity=".88" />
+<stop stop-opacity=".7" /><stop offset=".16" stop-opacity=".55" /><stop offset=".34" stop-opacity=".12" /><stop offset=".45" stop-opacity=".2" /><stop offset="1" stop-opacity=".88" />
 </linearGradient></defs>
 <rect width="100%" height="100%" fill="#171717" />
 ${hasCover ? `<image href="${coverAddress}" width="${cardWidth}" height="${cardHeight}" preserveAspectRatio="xMidYMid slice" /><rect width="100%" height="100%" fill="url(#shade)" />` : ''}
 ${logo.replace('<svg ', `<svg x="${margin - 8}" y="44" width="245" height="72" `)}
+${await credit()}
 ${text.join('\n')}
 </svg>`;
 }
