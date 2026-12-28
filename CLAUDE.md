@@ -7,14 +7,22 @@ What the site should do, such as who may do what, how uploads work and how to ad
 ## Working on a change
 
 - Build only what was asked. Do not start another feature until the owner says so.
-- A merge into `main` puts the change on staging by itself. Production is deployed by running the CI workflow by hand on `main`, only when the owner says so. Never deploy from this computer.
+- Ship every finished change without asking again: open a pull request, review the code, wait for CI and Security to pass, merge, then deploy to production. Stop and ask first when the review finds that data could be lost or exposed.
+- A merge into `main` puts the change on staging by itself. Production is deployed by running the CI workflow by hand on `main`. A change that alters nothing on the site, such as one to this file, needs no production deploy of its own. Never deploy from this computer.
 - For a new page or a new look, make 2 or 3 clearly different versions to compare before building one.
 - Show work by leaving `bun run dev` running with the samples and sending the localhost link. Send screenshots only when asked.
 - What the owner looks at is always on port 5173, with the newest version. When you need your own server, start it with `DEV_PORT=5181 bun run dev` or another free port, and stop it when you are done. Do not change the port in the code. Google login works only on 5173.
 - Write to the owner in short, everyday Thai. Decide small things that are easy to change yourself, and say what you chose. Ask only when the answer changes what people see or can do.
-- Before asking for a review, `bun run check`, `bun run lint` and `bun run test` pass, and so do the CI and Security workflows on the pull request.
+- Before merging, `bun run check`, `bun run lint` and `bun run test` pass, and so do the CI and Security workflows on the pull request.
 - Before saying that a page is done, try it in Safari on the Mac and in the iPhone simulator, not only in Chromium. Say what you could not try.
+- A computer of our own is too fast to show what is slow. After deploying something that loads photos or lists, try its speed on production, in an album with many photos.
 - Leave the older `it3k` project alone: do not change it, copy from it or use it as a reference.
+
+## Real data
+
+- Keep no real data on staging, such as real people's accounts or photos. Delete test data, wherever it is, once you are done with it.
+- Never delete, move or change the originals in Creasy File that the old site still uses, in a migration, a script or by hand. The site must not do it either: when someone deletes such a photo here, only our own record of it goes. People can delete their own photos on the site as usual.
+- Before any work of ours that deletes or moves real data, make a backup and check that it can be read. Backups hold real people's data, so they never go into git.
 
 ## Words
 
@@ -40,6 +48,7 @@ Use the same words on the page, in code and in the database:
 - Corners come from the shared sizes in `layout.css`, never from a number of their own. Photos and the buttons right above them use `rounded-album`. Capsules are fine where they suit, but a button with a picture in it looks better as a rounded rectangle.
 - Things in a row have the same size and their edges line up, however long their text is.
 - Nothing moves or changes size when someone picks another option or mode. A button that shows the chosen option of its menu has the same width for every option: `steady-label.svelte`.
+- Everything that people wait for shows that it is loading. A button that starts something shows a spinner in place of its icon, keeps its width and cannot be pressed again until it is done.
 - Album cards are in one column on phones.
 - The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Test anything that sticks to the screen in two ways: while a person scrolls, and when a press on a button makes the page scroll by itself.
@@ -160,7 +169,7 @@ Two or more action buttons next to each other have the same width: put them in `
 
 ## Links and search engines
 
-- The site is called "Creasy Photo" everywhere that visitors can see. NEXT is only our own name for the project.
+- The site is called "Creasy Photo" everywhere that visitors can see. NEXT is only our own name for the project: never show it on a page, in a title, on a link's card or in an email.
 - A page that anyone can open has `PageHead`, with a description. Other pages set their title with `pageTitle()`.
 - Only `publish` albums are for search engines: in the sitemap, and without `noindex`. An `unlist` album has a card for its link. For a `hide` album there is no card and there are no tags, also when staff ask.
 
@@ -168,7 +177,8 @@ Two or more action buttons next to each other have the same width: put them in `
 
 - Someone who turned their credit off is named nowhere: not on pages, on hover, in the slideshow or in the API.
 - A `hide` album never has a QR code.
-- When visitors' browsers get anything from another company's service, add it to the list in `README.md` in the same change. The privacy policy must name everything on it before the site opens.
+- When visitors' browsers get anything from another company's service, add it to the list in `README.md` in the same pull request.
+- A pull request that adds an outside service, or stores something new about people, also updates the privacy policy at `/privacy` and its date.
 
 ## API routes
 
