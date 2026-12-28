@@ -11,8 +11,10 @@ const optionalSecret = (name: string) =>
 	Config.Redacted(name).pipe(Config.withDefault(Redacted.make('')));
 
 /** Where each stage that runs on Cloudflare is served. Everything else runs on this computer. */
-const sites: Record<string, { host: string; passkeyDomain?: string }> = {
-	staging: { host: 'next.stg-photo.creasy.club' },
+const sites: Record<string, { host: string; passkeyDomain?: string; inAsia?: boolean }> = {
+	// Set `inAsia` in the same change that adds `scripts/move-to-asia.ts` to the deploy of the stage.
+	// Without that, the site would start with an empty database.
+	staging: { host: 'next.stg-photo.creasy.club', inAsia: true },
 	production: {
 		host: 'next.photo.creasy.club',
 		// The site moves there later. A passkey made for this one works on both, so nobody loses theirs.
@@ -33,10 +35,38 @@ const protectInProduction = Alchemy.RemovalPolicy.protect(
 /** Creasy. Other projects live there too, so this one keeps its state in a store of its own. */
 const accountId = '4c7f0ddced4059062cf4ddbb74a316b9';
 
-export const Database = Cloudflare.D1.Database('Database', { migrations: './drizzle' }).pipe(
-	protectInProduction
-);
+/**
+ * Where the visitors are. A database or a bucket never moves, so these were made anew in Singapore,
+ * by hand and with a name of their own, and `scripts/move-to-asia.ts` filled them. Cloudflare places
+ * a new one near whoever makes it: `apac` alone may also mean Tokyo or Hong Kong.
+ */
+const inAsia = (what: string) =>
+	Effect.map(Alchemy.Stage, (stage) => ({
+		name: `photo-next-asia-${what}-${stage}`,
+		hint: 'apac' as const
+	}));
+export const AsiaDatabase = Cloudflare.D1.Database(
+	'AsiaDatabase',
+	Effect.map(inAsia('database'), ({ name, hint }) => ({
+		name,
+		primaryLocationHint: hint,
+		migrations: './drizzle'
+	}))
+).pipe(protectInProduction);
+export const AsiaFiles = Cloudflare.R2.Bucket(
+	'AsiaFiles',
+	Effect.map(inAsia('files'), ({ name, hint }) => ({ name, locationHint: hint }))
+).pipe(protectInProduction);
 
+/**
+ * What `bun run dev` uses, and a site that has not moved. For one that has, these are the old ones in
+ * the United States: nothing uses them, and they stay until the owner says that they may go.
+ */
+export const Database = Cloudflare.D1.Database(
+	'Database',
+	// The old one is locked, so a migration that changes rows would fail there.
+	Effect.map(currentSite, (site) => (site?.inAsia ? {} : { migrations: './drizzle' }))
+).pipe(protectInProduction);
 export const Files = Cloudflare.R2.Bucket('Files').pipe(protectInProduction);
 
 export const Website = Cloudflare.Website.SvelteKit(
@@ -49,8 +79,8 @@ export const Website = Cloudflare.Website.SvelteKit(
 			// One address only, because login works on no other.
 			workersDev: !site,
 			env: {
-				DB: Database,
-				FILES: Files,
+				DB: site?.inAsia ? AsiaDatabase : Database,
+				FILES: site?.inAsia ? AsiaFiles : Files,
 				// Opens HEIC photos for browsers that cannot. On this computer it cannot open them either.
 				IMAGES: Cloudflare.Images.Images('IMAGES'),
 				// Elysia sends error details to the client unless this is set.
@@ -102,6 +132,10 @@ export default Alchemy.Stack(
 		// A plain `alchemy deploy` would otherwise put a site with the settings of this computer online.
 		if (!(yield* Alchemy.AlchemyContext).dev && !(yield* currentSite))
 			return yield* Effect.die(new Error(`Choose a stage: ${Object.keys(sites).join(', ')}`));
+		if ((yield* currentSite)?.inAsia) {
+			yield* Database;
+			yield* Files;
+		}
 		const site = yield* Website;
 		return { url: site.url };
 	})
