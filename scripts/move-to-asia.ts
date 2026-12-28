@@ -173,7 +173,10 @@ async function move(stage: string) {
 	) {
 		let step = first;
 		while (step.status !== 'complete') {
-			if (step.status === 'error') throw new Error(`${what} failed`);
+			// Asked just after the end, D1 says this. The comparison shows whether the rows are there.
+			if (step.error?.startsWith('Not currently importing')) break;
+			if (step.status === 'error')
+				throw new Error(`${what} failed: ${/SQLITE_\w+/.exec(step.error ?? '')?.[0] ?? 'no code'}`);
 			await new Promise((resolve) => setTimeout(resolve, 500));
 			step = (await api<Step>(what, `/d1/database/${id}/${what}`, next(step.at_bookmark))).result;
 		}
