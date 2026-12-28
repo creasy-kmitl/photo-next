@@ -54,13 +54,18 @@ function smooth(url: string) {
 	const svg =
 		`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}'>` +
 		`<filter id='b' color-interpolation-filters='sRGB'><feGaussianBlur stdDeviation='.8'/>` +
-		// A blur gets thin at the edges. This makes it solid again.
-		`<feComponentTransfer><feFuncA type='linear' slope='0' intercept='1'/></feComponentTransfer></filter>` +
+		// A blur gets thin at the edges. This makes it solid again, but not where there is nothing yet.
+		`<feComponentTransfer><feFuncA type='linear' slope='100'/></feComponentTransfer></filter>` +
 		`<image width='${width}' height='${height}' filter='url(#b)' href='${url}'/></svg>`;
 	const escaped = svg.replace(/[<>#]/g, encodeURIComponent);
 	return `data:image/svg+xml,${escaped}`;
 }
 
-/** For the box of a picture that fills it, as `object-cover` does. */
+/**
+ * For the box of a picture that fills it, as `object-cover` does. The pixels are there twice: Safari
+ * draws the smooth picture a moment later than the page, and shows the plain one until then.
+ */
 export const blurBehind = (url: string | null) =>
-	url ? `background: url("${smooth(url)}") center / cover` : undefined;
+	url
+		? `background: url("${smooth(url)}") center / cover, url("${url}") center / cover`
+		: undefined;
