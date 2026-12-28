@@ -281,11 +281,13 @@ test('on the way back between sections the page stays where it is', async ({ pag
 	await page.goto(album);
 	await page.getByRole('button', { name: 'รูปแบบการแสดงรูป' }).click();
 	await page.getByRole('menuitemradio', { name: 'Grid' }).click();
+	const newest = (await page.locator('[data-photo]').first().getAttribute('data-photo'))!;
 	await page
 		.getByRole('navigation', { name: 'ช่วงงาน' })
 		.locator('a[href$="section=football"]')
 		.click();
 	await expect(page).toHaveURL(`${album}?section=football`);
+	await expect(page.locator('[data-photo]').first()).not.toHaveAttribute('data-photo', newest);
 	// Further down than the empty places reach.
 	const place = 1800;
 	await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), place);

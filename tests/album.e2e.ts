@@ -96,6 +96,7 @@ for (const width of [1280, 390]) {
 			await section.click();
 			await expect(section).toHaveAttribute('aria-current', 'true');
 			await page.waitForTimeout(300);
+			await expect(tiles(page).first()).toBeVisible();
 			expect(await lines()).toEqual([false, true]);
 			const [bar, row, photo] = await Promise.all(
 				['header [data-top-bar]', 'main [data-top-bar]', 'main [data-photo]'].map((place) =>
@@ -614,7 +615,7 @@ test('remembers the layout, and opens in it before any script runs', async ({ pa
 	await chooseLayout(page, 'Masonry');
 	await sections(page).getByRole('link', { name: 'ฟุตบอล' }).click();
 	await expect(page).toHaveURL(`${album}?section=football`);
-	expect(await edges(page)).toHaveLength(3);
+	await expect.poll(() => edges(page)).toHaveLength(3);
 	await page.goto('/album/winter-market-2026');
 	await expect(layoutMenu(page)).toHaveAccessibleName(/Masonry$/);
 

@@ -192,17 +192,18 @@ for (const viewport of [
 		await barToRest(page);
 
 		// A choice in the bar shows the start of the new list, right below the bar.
-		const listTop = () => cards(page).first().boundingBox();
+		// Out of sight, and without a place, until the new list is here.
+		const listTop = async () => Math.round((await cards(page).first().boundingBox())?.y ?? 0);
 		await categories.getByRole('link', { name: 'ประเพณี' }).click();
 		await expect(page).toHaveURL('/?category=culture');
-		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(120);
+		await expect.poll(listTop).toBe(120);
 		await barToRest(page);
 
 		const inBar = header.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
 		await inBar.pressSequentially('ลอย', { delay: 60 });
 		await expect(page).toHaveURL(/q=.*&category=culture/);
 		await expect(cards(page)).toHaveCount(1);
-		await expect.poll(async () => Math.round((await listTop())!.y)).toBe(120);
+		await expect.poll(listTop).toBe(120);
 		await expect(inBar).toBeFocused();
 
 		// Typing carries on in the page's own box when it comes back.
