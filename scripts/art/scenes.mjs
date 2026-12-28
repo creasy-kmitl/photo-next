@@ -510,6 +510,112 @@ export function crew() {
 	);
 }
 
+/**
+ * The top of README.md: the event photographer takes pictures among the others, and the prints hang
+ * above. One file for everyone, so it asks the device itself whether it may move.
+ */
+export function welcome() {
+	reseed(97);
+	const W = 1200,
+		H = 460;
+	const cycle = 8;
+	const kinds = [0, 1, 2, 0, 1, 2];
+	const css = `
+.flash{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+.nod{animation:nod ${cycle / 4}s ease-in-out infinite}
+@keyframes nod{0%,30%,100%{transform:none}12%{transform:translateY(3px) rotate(3deg)}}
+.lift{animation:lift ${cycle / 4}s ease-in-out infinite}
+@keyframes lift{0%,30%,100%{transform:none}12%{transform:translateY(-9px)}}
+.flash{animation:flash ${cycle / 4}s linear infinite}
+@keyframes flash{0%,11%{opacity:0;transform:scale(.2)}14%{opacity:1;transform:scale(1)}24%,100%{opacity:0;transform:scale(1.35)}}
+${kinds.map((_, i) => `.sway-${i}{animation:sway ${3 + (i % 3) * 0.5}s ${-i * 0.7}s ease-in-out infinite}`).join('\n')}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+}`;
+	const star = Array.from({ length: 16 }, (_, i) => {
+		const a = (i * Math.PI) / 8,
+			r = i % 2 ? 17 : i % 4 ? 38 : 56;
+		return [Math.cos(a) * r, Math.sin(a) * r];
+	});
+	const print = ([x, y], i) =>
+		T(
+			x,
+			y,
+			1,
+			T(0, 38, 1.05, photo(1, 0, kinds[i])) + P(RR(-5, -8, 10, 20, 2), C.lime, { s: 8 }),
+			0,
+			`sway-${i}`
+		);
+	return wrap(
+		W,
+		H,
+		`<style>${css}</style><clipPath id="edge"><rect width="${W}" height="${H}" rx="28"/></clipPath><g clip-path="url(#edge)">` +
+			P(R(-20, -20, W + 40, 400), grad([0.8, 0.1, 235], [0.95, 0.05, 110], 0, 360), {
+				s: 100,
+				z: 0,
+				j: 0.012
+			}) +
+			hill(
+				[
+					[-30, 380],
+					[130, 190],
+					[250, 270],
+					[380, 170],
+					[600, 380]
+				],
+				[0.78, 0.075, 225]
+			) +
+			hill(
+				[
+					[560, 380],
+					[770, 180],
+					[900, 260],
+					[1050, 160],
+					[1240, 380]
+				],
+				[0.82, 0.07, 215]
+			) +
+			hill(
+				[
+					[-20, 420],
+					[-20, 320],
+					[260, 290],
+					[600, 322],
+					[920, 288],
+					[1220, 318],
+					[1220, 420]
+				],
+				[0.82, 0.15, 128],
+				56
+			) +
+			pine(44, 372, 1.25) +
+			pine(478, 352, 0.9) +
+			pine(1160, 368, 1.3) +
+			P(R(-20, 362, W + 40, 120), [0.75, 0.17, 131], { s: 62, z: 0.04 }) +
+			S('M-10 8L150 34L400 50L600 54L800 50L1050 34L1210 8', [0.55, 0.08, 52], 3) +
+			[
+				[120, 29],
+				[270, 42],
+				[430, 51],
+				[770, 51],
+				[930, 42],
+				[1080, 29]
+			]
+				.map(print)
+				.join('') +
+			T(250, 428, 0.92, bigBikeRider()) +
+			T(600, 436, 1, eventPhotographer({ shooting: true })) +
+			T(600, 290, 1.1, F(star, C.butter) + T(0, 0, 0.6, F(star, '#fff')), 0, 'flash') +
+			T(790, 422, 0.96, networkKeeper()) +
+			T(985, 396, 0.94, webCoder()) +
+			P(R(892, 406, 12, 46), [0.55, 0.08, 52], { s: 12 }) +
+			P(R(1066, 406, 12, 46), [0.55, 0.08, 52], { s: 12 }) +
+			P(RR(876, 394, 218, 14, 3), [0.68, 0.09, 60], { s: 26 }) +
+			T(985, 395, 0.82, laptop()) +
+			'</g>'
+	);
+}
+
 const heart = [
 	[0, 30],
 	[-30, 0],

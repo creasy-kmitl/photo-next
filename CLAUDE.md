@@ -1,6 +1,6 @@
 # CreasyPhoto@NEXT
 
-Setup, commands and known limits are in `README.md`.
+Setup, commands and known limits are in `docs/development.md`. `README.md` is for everyone, also people who do not write code: keep it short, in everyday Thai and without technical terms.
 
 What the site should do, such as who may do what, how uploads work and how to add a storage provider, is in the [design doc](https://claude.ai/artifact/A8Mn16rjgBxVmjy3fPHNDp) (private, in Thai). It marks what is still a proposal. Read the part you are about to build. Where the doc differs from this file or the rule files below, follow the files.
 
