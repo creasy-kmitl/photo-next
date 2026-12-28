@@ -588,6 +588,47 @@ for (const width of [360, 390]) {
 	});
 }
 
+test('arrows show that there are more sections, and lead to them', async ({ page }) => {
+	await page.goto(album);
+	const left = page.getByRole('button', { name: 'เลื่อนไปทางซ้าย' });
+	const right = page.getByRole('button', { name: 'เลื่อนไปทางขวา' });
+	const last = sections(page).getByRole('link').last();
+	await expect(right).toBeVisible();
+	await expect(left).toBeHidden();
+	await expect(last).not.toBeInViewport({ ratio: 1 });
+	const before = await sections(page).boundingBox();
+	// A few presses too many open no section at the end of the row.
+	const { x, y, width, height } = (await right.boundingBox())!;
+	for (let i = 0; i < 4; i++) {
+		await page.mouse.click(x + width / 2, y + height / 2);
+		await page.waitForTimeout(100);
+	}
+	await expect(right).toBeHidden();
+	await expect(left).toBeVisible();
+	await expect(last).toBeInViewport({ ratio: 1 });
+	await expect(page).toHaveURL(album);
+	expect(await sections(page).boundingBox()).toEqual(before);
+
+	// The chosen section is clear of the arrows.
+	await sections(page).getByRole('link', { name: 'กีฬาพื้นบ้าน' }).click();
+	await expect(page).toHaveURL(`${album}?section=folk-games`);
+	await page.reload();
+	await expect(right).toBeVisible();
+	const chosen = (await sections(page).locator('[aria-current]').boundingBox())!;
+	expect(chosen.x + chosen.width).toBeLessThanOrEqual((await right.boundingBox())!.x);
+
+	await page.goto('/album/winter-market-2026');
+	await expect(sections(page).getByRole('link')).toHaveCount(6);
+	await expect(right).toBeHidden();
+});
+
+test('phones have no arrows beside the sections', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 740 });
+	await page.goto(`${album}?section=football`);
+	await expect(sections(page).getByRole('link', { name: 'ฟุตบอล' })).toBeInViewport({ ratio: 1 });
+	await expect(page.getByRole('button', { name: /^เลื่อนไปทาง/ })).toHaveCount(0);
+});
+
 /** On phones, instead of the buttons for the order, the layout and choosing photos. */
 const moreMenu = (page: Page) => page.getByRole('button', { name: 'ตัวเลือกเพิ่มเติม' });
 const layoutMenu = (page: Page) => page.getByRole('button', { name: 'รูปแบบการแสดงรูป' });

@@ -24,6 +24,7 @@ paths:
 - A photo or a cover that is on its way is a blur of itself, never an empty grey place. The blur is a few pixels, which come with the page as `blurUrl` (`blur.ts`). In full screen it is the small copy, blurred, until the large one is here.
 - Album cards are in one column on phones.
 - On phones the row of sections is for the sections. The order, the layout and choosing photos are in one menu at its end, `photos-menu.svelte`, and long names of sections are cut. A new button for the photos goes in that menu too.
+- When there are more sections than fit, the row fades at the end that has more, with an arrow button on larger screens. The arrows lie over the row, so that nothing moves, and never over the current section: `section-row.svelte`.
 - The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Test anything that sticks to the screen in two ways: while a person scrolls, and when a press on a button makes the page scroll by itself.
 - A mode such as choosing photos always says that it is on and how many are chosen, and shows only the buttons that work in it. While people choose photos, the button that stops it takes the place of the sections, and the download button is at the right.

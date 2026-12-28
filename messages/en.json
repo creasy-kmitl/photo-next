@@ -236,6 +236,8 @@
 	"account_passkey_delete_what": "You can no longer log in with it. You can add a new one at any time.",
 	"account_passkey_failed": "That did not work. If you logged in a while ago, log out and back in first.",
 	"album_sections": "Sections",
+	"sections_left": "Scroll left",
+	"sections_right": "Scroll right",
 	"album_empty": "No photos in this album yet",
 	"album_empty_hint": "The photographers are on it. Come back soon.",
 	"photo_number": "Photo {number}",
