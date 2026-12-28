@@ -3,6 +3,7 @@ import { cardHeight, cardWidth } from '../../link-card';
 import { toJpeg } from '../convert';
 import { isLocal } from '../storage/local';
 import { getEnv } from '../env';
+import { fetchOldPicture } from '../old-pictures';
 import { openPublicFile, publicPath } from '../public-files';
 import type { CardAlbum } from './card-version';
 import { drawable, drawPng, textLine, textMeasure } from './draw';
@@ -42,13 +43,13 @@ ${text.join('\n')}
 async function readCover(url: string) {
 	const path = publicPath(url);
 	// The sample albums have their covers outside R2.
-	const { BETTER_AUTH_URL, FILES } = getEnv();
+	const env = getEnv();
 	const file =
 		path === undefined
 			? isLocal()
-				? await fetch(new URL(url, BETTER_AUTH_URL))
+				? await fetch(new URL(url, env.BETTER_AUTH_URL))
 				: undefined
-			: await openPublicFile(FILES, path);
+			: ((await openPublicFile(env.FILES, path)) ?? (await fetchOldPicture(env, path)));
 	if (!file?.ok || !file.body) return;
 	return file.headers.get('content-type') === 'image/jpeg'
 		? new Uint8Array(await file.arrayBuffer())
