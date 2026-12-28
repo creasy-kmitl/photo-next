@@ -77,6 +77,19 @@ test('lets Cloudflare add nothing to a page', async ({ request }) => {
 		expect((await request.get(path)).headers()['cache-control'], path).toContain('no-transform');
 });
 
+test('sends pages compressed to browsers that can read that', async ({ request }) => {
+	for (const path of ['/', '/album/color-sports-2026', '/no-such-page']) {
+		const get = async (accepted: string) => {
+			const answer = await request.get(path, { headers: { 'accept-encoding': accepted } });
+			return { encoding: answer.headers()['content-encoding'], text: await answer.text() };
+		};
+		const plain = await get('identity');
+		expect(plain.encoding, path).toBeUndefined();
+		expect(await get('gzip, deflate, br, zstd'), path).toEqual({ ...plain, encoding: 'br' });
+		expect(await get('gzip'), path).toEqual({ ...plain, encoding: 'gzip' });
+	}
+});
+
 test('serves Better Auth', async ({ request }) => {
 	expect(await (await request.get('/api/auth/ok')).json()).toEqual({ ok: true });
 });
