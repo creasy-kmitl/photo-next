@@ -17,6 +17,7 @@ const sites: Record<string, { host: string; passkeyDomain?: string; inAsia?: boo
 	staging: { host: 'next.stg-photo.creasy.club', inAsia: true },
 	production: {
 		host: 'next.photo.creasy.club',
+		inAsia: true,
 		// The site moves there later. A passkey made for this one works on both, so nobody loses theirs.
 		passkeyDomain: 'photo.creasy.club'
 	}
