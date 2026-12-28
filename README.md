@@ -6,7 +6,8 @@
 
 <p align="center">
   รวมภาพกิจกรรมของคณะไอที ลาดกระบัง ไว้ในที่เดียว<br>
-  ให้ทุกคนย้อนดู ค้นหา และดาวน์โหลดเก็บไว้ได้
+  ให้ทุกคนย้อนดู ค้นหา และดาวน์โหลดเก็บไว้ได้<br>
+  <sub>โดยชุมนุม Creasy และชุมนุม Photo</sub>
 </p>
 
 <div align="center">
@@ -48,21 +49,6 @@
 - **เอารูปไปใช้ต่อได้** ไม่ต้องขอก่อน ลิขสิทธิ์ยังเป็นของคนถ่าย และอย่าใช้ในทางที่ทำให้คนในรูปเสียหาย อ่านเพิ่มได้ใน[ข้อกำหนดการใช้งาน][ข้อกำหนด]
 - **ไม่อยากให้มีรูปตัวเองบนเว็บ** ขอให้เอาออกได้ ไม่ต้องมีบัญชี วิธีอยู่ใน[นโยบายความเป็นส่วนตัว][ความเป็นส่วนตัว]
 - **ไม่มีโฆษณา** ไม่มีเครื่องมือติดตามผู้ชม และไม่มีการค้นหาด้วยใบหน้า
-
-## ใครทำเว็บนี้
-
-ชุมนุม Creasy (ชุมนุมเทคโนโลยี คณะไอที สจล.) ทำร่วมกับชุมนุม Photo และมีสี่คนนี้คอยอยู่ตามหน้าต่างๆ ของเว็บ
-
-<table>
-  <tr>
-    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/shooting-still.svg"><img src="src/lib/assets/shooting.svg" height="130" alt=""></picture><br><b>ช่างภาพงาน</b><br>เก็บทุกช่วงของงาน</td>
-    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/riding-still.svg"><img src="src/lib/assets/riding.svg" height="130" alt=""></picture><br><b>คนขี่บิ๊กไบค์</b><br>ขนรูปมาส่งถึงที่</td>
-  </tr>
-  <tr>
-    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/unplugged-still.svg"><img src="src/lib/assets/unplugged.svg" height="130" alt=""></picture><br><b>คนดูแลเน็ตเวิร์ก</b><br>คอยเสียบสายให้เว็บไม่ล่ม</td>
-    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/building-still.svg"><img src="src/lib/assets/building.svg" height="130" alt=""></picture><br><b>คนเขียนเว็บ</b><br>พิมพ์อยู่หลังจอตลอด</td>
-  </tr>
-</table>
 
 ## อยากช่วยทำ
 
