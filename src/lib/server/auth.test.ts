@@ -287,7 +287,7 @@ test('does not link an account with an unverified email', async () => {
 	});
 });
 
-test('a passkey can belong to the address that the site will move to', async () => {
+test('a passkey can belong to another address than the site, one above it', async () => {
 	const domainOf = async (changes: Partial<App.Platform['env']>) => {
 		const { handler } = createAuth({ ...env, ...changes });
 		const response = await handler(
