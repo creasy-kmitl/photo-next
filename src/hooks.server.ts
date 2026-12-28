@@ -3,8 +3,27 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { getCopies } from '#lib/server/album.js';
 import { createAuth } from '#lib/server/auth.js';
+import { createDb } from '#lib/server/db/index.js';
+import { oldLink, onSite, wantsPicture } from '#lib/server/old-links.js';
 import { isSearchable } from '#lib/server/searchable.js';
+
+/** Leads links to the old site, and to where this one was before, to their place here. */
+const oldLinks: Handle = async ({ event, resolve }) => {
+	const place = event.platform && oldLink(event.url);
+	if (place === undefined) return resolve(event);
+	if (!place) return new Response('Not found', { status: 404 });
+	const { BETTER_AUTH_URL: site, DB } = event.platform.env;
+	let address = onSite(site, place);
+	if (place.picture && wantsPicture(event.request.headers)) {
+		const url = (await getCopies(createDb(DB), place.picture.photo))?.[place.picture.copy];
+		if (!url) return new Response('Not found', { status: 404 });
+		address = new URL(url, site).href;
+	}
+	// Not 301, which browsers keep for good, for as long as the old site may have to come back.
+	return new Response(null, { status: 302, headers: { location: address } });
+};
 
 const language: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) =>
@@ -57,4 +76,11 @@ const outOfSearch: Handle = ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle = sequence(nothingAdded, outOfSearch, language, currentUser, suspended);
+export const handle = sequence(
+	oldLinks,
+	nothingAdded,
+	outOfSearch,
+	language,
+	currentUser,
+	suspended
+);
