@@ -9,11 +9,13 @@
   ให้ทุกคนย้อนดู ค้นหา และดาวน์โหลดเก็บไว้ได้
 </p>
 
-<p align="center">
+<div align="center">
 
 **[เปิดเว็บ Creasy Photo →][เว็บ]**
 
-</p>
+</div>
+
+<br>
 
 <p align="center">
   <img src="docs/pictures/home.webp" width="100%" alt="หน้าแรกของเว็บ มีช่องค้นหา หมวดของงาน และอัลบั้มเรียงเป็นแถว">
