@@ -42,10 +42,12 @@
 
 <table>
   <tr>
-    <td align="center" width="25%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/shooting-still.svg"><img src="src/lib/assets/shooting.svg" height="130" alt=""></picture><br><b>ช่างภาพงาน</b><br>เก็บทุกช่วงของงาน</td>
-    <td align="center" width="25%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/riding-still.svg"><img src="src/lib/assets/riding.svg" height="130" alt=""></picture><br><b>คนขี่บิ๊กไบค์</b><br>ขนรูปมาส่งถึงที่</td>
-    <td align="center" width="25%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/unplugged-still.svg"><img src="src/lib/assets/unplugged.svg" height="130" alt=""></picture><br><b>คนดูแลเน็ตเวิร์ก</b><br>คอยเสียบสายให้เว็บไม่ล่ม</td>
-    <td align="center" width="25%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/building-still.svg"><img src="src/lib/assets/building.svg" height="130" alt=""></picture><br><b>คนเขียนเว็บ</b><br>พิมพ์อยู่หลังจอตลอด</td>
+    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/shooting-still.svg"><img src="src/lib/assets/shooting.svg" height="130" alt=""></picture><br><b>ช่างภาพงาน</b><br>เก็บทุกช่วงของงาน</td>
+    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/riding-still.svg"><img src="src/lib/assets/riding.svg" height="130" alt=""></picture><br><b>คนขี่บิ๊กไบค์</b><br>ขนรูปมาส่งถึงที่</td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/unplugged-still.svg"><img src="src/lib/assets/unplugged.svg" height="130" alt=""></picture><br><b>คนดูแลเน็ตเวิร์ก</b><br>คอยเสียบสายให้เว็บไม่ล่ม</td>
+    <td align="center" width="50%"><picture><source media="(prefers-reduced-motion: reduce)" srcset="src/lib/assets/building-still.svg"><img src="src/lib/assets/building.svg" height="130" alt=""></picture><br><b>คนเขียนเว็บ</b><br>พิมพ์อยู่หลังจอตลอด</td>
   </tr>
 </table>
 
