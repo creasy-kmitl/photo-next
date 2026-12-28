@@ -1,4 +1,5 @@
 import { creasyFile } from './creasy-file';
+import { creasyPhoto } from './creasy-photo';
 import { local } from './local';
 import {
 	StorageDisconnected,
@@ -16,7 +17,8 @@ export { StorageDisconnected, StorageError, StorageFull };
 const providers: Record<string, StorageProvider> = {
 	sample: samples,
 	local,
-	'creasy-file': creasyFile
+	'creasy-file': creasyFile,
+	'creasy-photo': creasyPhoto
 };
 
 export type Storage = StorageAccount & { provider: string };
