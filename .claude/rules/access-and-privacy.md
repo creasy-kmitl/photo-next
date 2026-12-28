@@ -25,5 +25,5 @@ paths:
 
 - Someone who turned their credit off is named nowhere: not on pages, on hover, in the slideshow or in the API.
 - A `hide` album never has a QR code.
-- When visitors' browsers get anything from another company's service, add it to the list in `README.md` in the same pull request.
+- When visitors' browsers get anything from another company's service, add it to the list of outside services in `docs/development.md` in the same pull request.
 - A pull request that adds an outside service, or stores something new about people, also updates the privacy policy at `/privacy` and its date.

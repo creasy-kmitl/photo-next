@@ -1,4 +1,4 @@
-// Draws the character pictures in src/lib/assets and src/error.html. Run it again after changing scripts/art.
+// Draws the character pictures in src/lib/assets, src/error.html and docs/pictures. Run it again after changing scripts/art.
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
 	brokenLaptop,
@@ -33,6 +33,7 @@ import {
 	unlinking,
 	unlocking,
 	unsorting,
+	welcome,
 	wrongTurn
 } from './art/scenes.mjs';
 
@@ -40,6 +41,7 @@ const assets = new URL('../src/lib/assets/', import.meta.url);
 
 writeFileSync(new URL('crew.svg', assets), crew());
 writeFileSync(new URL('broken-laptop.svg', assets), brokenLaptop());
+writeFileSync(new URL('../docs/pictures/welcome.svg', import.meta.url), welcome());
 // The still ones are for people who ask their device for less motion.
 for (const [name, draw] of Object.entries({
 	building,
