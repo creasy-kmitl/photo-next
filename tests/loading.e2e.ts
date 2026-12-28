@@ -136,22 +136,26 @@ test('only the last chosen order ends the wait', async ({ page }) => {
 
 test('on the way back between sections the page stays where it is', async ({ page }) => {
 	await page.goto(album);
+	await page.getByRole('button', { name: 'รูปแบบการแสดงรูป' }).click();
+	await page.getByRole('menuitemradio', { name: 'Grid' }).click();
 	await page
 		.getByRole('navigation', { name: 'ช่วงงาน' })
 		.locator('a[href$="section=football"]')
 		.click();
 	await expect(page).toHaveURL(`${album}?section=football`);
-	await page.mouse.move(600, 500);
-	await page.mouse.wheel(0, 2500);
-	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(2000);
-	const before = await page.evaluate(() => scrollY);
+	// Further down than the empty places reach.
+	const place = 1800;
+	await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), place);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(place);
 
 	const release = await holdPages(page);
 	await page.goBack();
 	await expect(page.locator('[data-loading-bar]')).toBeVisible();
+	await page.waitForTimeout(200);
+	expect(await page.evaluate(() => scrollY)).toBe(place);
 	release();
 	await expect(page.locator('[data-loading-bar]')).toHaveCount(0);
-	expect(await page.evaluate(() => scrollY)).toBe(before);
+	expect(await page.evaluate(() => scrollY)).toBe(place);
 });
 
 test('favorites without a login promise no photos', async ({ page }) => {
