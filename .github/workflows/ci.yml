@@ -111,6 +111,13 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
+      # Does its work once, and can go when the old database is deleted.
+      - name: Move the database and the files to Asia
+        run: bun scripts/move-to-asia.ts staging
+        timeout-minutes: 10
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 4c7f0ddced4059062cf4ddbb74a316b9 # The same as in alchemy.run.ts.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # The first run also makes the store that remembers what is deployed (`--yes` allows it).
       - run: bun alchemy deploy --stage staging --yes
         env:
@@ -121,6 +128,13 @@ jobs:
           CREASY_CLIENT_ID: ${{ secrets.CREASY_CLIENT_ID }}
           CREASY_CLIENT_SECRET: ${{ secrets.CREASY_CLIENT_SECRET }}
           SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
+      - name: Finish the move, or take the lock off when it did not work
+        if: always()
+        run: bun scripts/move-to-asia.ts staging settle
+        timeout-minutes: 5
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 4c7f0ddced4059062cf4ddbb74a316b9 # The same as in alchemy.run.ts.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Check that the site, database and storage answer
         run: scripts/check-site.sh https://next.stg-photo.creasy.club
 
