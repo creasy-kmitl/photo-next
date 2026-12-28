@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://next.photo.creasy.club"><img src="docs/pictures/welcome.svg" width="100%" alt="ช่างภาพงานกำลังกดชัตเตอร์อยู่กลางสนามหญ้า ข้างๆ มีคนขี่บิ๊กไบค์ คนดูแลเน็ตเวิร์ก และคนเขียนเว็บ ด้านบนมีรูปแขวนเรียงกัน"></a>
+  <img src="docs/pictures/welcome.svg" width="100%" alt="ช่างภาพงานกำลังกดชัตเตอร์อยู่กลางสนามหญ้า ข้างๆ มีคนขี่บิ๊กไบค์ คนดูแลเน็ตเวิร์ก และคนเขียนเว็บ ด้านบนมีรูปแขวนเรียงกัน">
 </p>
 
 <h1 align="center">Creasy Photo</h1>
@@ -10,7 +10,13 @@
 </p>
 
 <p align="center">
-  <a href="https://next.photo.creasy.club"><b>เปิดเว็บ Creasy Photo →</b></a>
+
+**[เปิดเว็บ Creasy Photo →][เว็บ]**
+
+</p>
+
+<p align="center">
+  <img src="docs/pictures/home.webp" width="100%" alt="หน้าแรกของเว็บ มีช่องค้นหา หมวดของงาน และอัลบั้มเรียงเป็นแถว">
 </p>
 
 ## มาหารูปตัวเองกัน
@@ -26,14 +32,19 @@
 
 ใช้ได้ทั้งมือถือและคอมพิวเตอร์ มีภาษาไทยและภาษาอังกฤษ
 
+<p align="center">
+  <img src="docs/pictures/phones.webp" width="100%" alt="เว็บบนมือถือสามหน้า: หน้าแรก หน้าอัลบั้มกีฬาสี และรูปหนึ่งรูปแบบเต็มจอ"><br>
+  <sub>รูปในภาพหน้าจอเป็นภาพวาดจากอัลบั้มตัวอย่าง ไม่ใช่งานจริง</sub>
+</p>
+
 ## ถ้าคุณเป็นคนถ่ายรูป
 
 ทีมงานมีสตูดิโอไว้อัปโหลดรูป แบ่งช่วงงาน และเลือกว่าใครเห็นอัลบั้มบ้าง ชื่อคนอัปโหลดขึ้นเป็นเครดิตให้เอง ถ้าไม่อยากให้ขึ้นก็ปิดได้ในหน้าบัญชี
 
 ## เรื่องที่ควรรู้
 
-- **เอารูปไปใช้ต่อได้** ไม่ต้องขอก่อน ลิขสิทธิ์ยังเป็นของคนถ่าย และอย่าใช้ในทางที่ทำให้คนในรูปเสียหาย อ่านเพิ่มได้ใน[ข้อกำหนดการใช้งาน](https://next.photo.creasy.club/terms)
-- **ไม่อยากให้มีรูปตัวเองบนเว็บ** ขอให้เอาออกได้ ไม่ต้องมีบัญชี วิธีอยู่ใน[นโยบายความเป็นส่วนตัว](https://next.photo.creasy.club/privacy)
+- **เอารูปไปใช้ต่อได้** ไม่ต้องขอก่อน ลิขสิทธิ์ยังเป็นของคนถ่าย และอย่าใช้ในทางที่ทำให้คนในรูปเสียหาย อ่านเพิ่มได้ใน[ข้อกำหนดการใช้งาน][ข้อกำหนด]
+- **ไม่อยากให้มีรูปตัวเองบนเว็บ** ขอให้เอาออกได้ ไม่ต้องมีบัญชี วิธีอยู่ใน[นโยบายความเป็นส่วนตัว][ความเป็นส่วนตัว]
 - **ไม่มีโฆษณา** ไม่มีเครื่องมือติดตามผู้ชม และไม่มีการค้นหาด้วยใบหน้า
 
 ## ใครทำเว็บนี้
@@ -60,3 +71,7 @@
 ---
 
 **In English:** Creasy Photo collects event photos of the School of Information Technology at KMITL, Bangkok. Anyone can browse, search and download them, without an account. It is made by the Creasy club together with the Photo club. The site is in Thai and English, and the [developer guide](docs/development.md) is in Thai.
+
+[เว็บ]: https://next.photo.creasy.club
+[ข้อกำหนด]: https://next.photo.creasy.club/terms
+[ความเป็นส่วนตัว]: https://next.photo.creasy.club/privacy

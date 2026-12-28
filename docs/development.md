@@ -85,7 +85,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 - `src/routes/album/[album]/`: หน้าอัลบั้ม ส่วนประกอบอยู่ใน `src/lib/components/album/`
 - `samples/`: อัลบั้มและภาพวาดตัวอย่างสำหรับรันในเครื่องเท่านั้น ไม่อยู่ใน build รูปใน `samples/pictures` วาดครั้งแรกครั้งเดียว ราว 60 MB และไม่เข้า git
 - `src/lib/components/logo.svelte`: โลโก้บนหน้าเว็บ ส่วน `brand/` เป็นไฟล์โลโก้สำหรับใช้นอกเว็บ
-- `docs/pictures/`: รูปใน README ภาพตัวละครวาดด้วย `scripts/draw-characters.mjs`
+- `docs/pictures/`: รูปใน README ภาพตัวละครวาดด้วย `scripts/draw-characters.mjs` ภาพหน้าจอถ่ายจากอัลบั้มตัวอย่างเท่านั้น เพราะ repo เป็น public
 - `messages/`: ข้อความไทยและอังกฤษ ภาษาหลักคือไทย
 - `src/routes/+error.svelte`: หน้า 404 และหน้า error ที่ผู้ใช้เห็น โดยดูจาก status เท่านั้น ไม่แสดงข้อความของ error
 - `src/lib/components/loading-scene.svelte`: ภาพระหว่างรอ ขึ้นเมื่อเปลี่ยนหน้านานเกินสามวินาที ก่อนหน้านั้นเป็นช่องสีเทา
