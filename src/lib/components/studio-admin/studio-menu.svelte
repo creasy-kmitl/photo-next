@@ -1,15 +1,13 @@
 <script lang="ts">
 	import type { ClassValue } from 'svelte/elements';
-	import { page } from '$app/state';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { studioSections } from './sections';
 
-	/** Beside the page, and on phones a row above it. `appeals`: how many wait for an answer. */
-	let { appeals, class: className }: { appeals: number; class?: ClassValue } = $props();
-	const current = $derived(
-		studioSections.find(({ path }) => `${page.url.pathname}/`.startsWith(`${path}/`))
-	);
+	/** Beside the page, and on phones a row above it. `appeals`: how many wait for an answer. `path`: the page that is open or on its way. */
+	type Props = { appeals: number; path: string; class?: ClassValue };
+	let { appeals, path: at, class: className }: Props = $props();
+	const current = $derived(studioSections.find(({ path }) => `${at}/`.startsWith(`${path}/`)));
 </script>
 
 <nav

@@ -2,27 +2,37 @@
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { resolve } from '$app/paths';
+	import { navigating, page } from '$app/state';
 	import DeleteSection from '#lib/components/account/delete-section.svelte';
 	import ProfileSection from '#lib/components/account/profile-section.svelte';
 	import { accountSections } from '#lib/components/account/sections.js';
 	import SignInSection from '#lib/components/account/sign-in-section.svelte';
 	import StorageSection from '#lib/components/account/storage-section.svelte';
 	import Suspended from '#lib/components/account/suspended.svelte';
+	import RowSkeletons from '#lib/components/row-skeletons.svelte';
 	import SiteFooter from '#lib/components/site-footer.svelte';
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { pageTitle } from '#lib/site-name.js';
+	import { atOnce, longWait } from '#lib/slow-navigation.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { data, params }: PageProps = $props();
 
+	/** Another section that is on its way. Its name and the menu change at once. */
+	const next = $derived(
+		navigating.to?.route.id === page.route.id ? navigating.to?.params : undefined
+	);
+	const waiting = longWait(() => next !== undefined && next !== null, atOnce);
+	const chosen = $derived((waiting.current && next ? next : params).section);
+
 	// The address without a section is the menu on phones. Wider screens have room for the first
 	// section beside it.
-	const onlyMenu = $derived(params.section === undefined);
+	const onlyMenu = $derived(chosen === undefined);
 	const sections = $derived(
 		accountSections.filter(({ id }) => id !== 'storage' || data.account.hasStorage)
 	);
-	const current = $derived(sections.find(({ id }) => id === params.section) ?? sections[0]);
+	const current = $derived(sections.find(({ id }) => id === chosen) ?? sections[0]);
 </script>
 
 <svelte:head>
@@ -67,7 +77,9 @@
 						{m.account_title()}
 					</a>
 					<h2 id="section" class="mb-6 text-xl font-semibold">{current.name()}</h2>
-					{#if data.user}
+					{#if waiting.current}
+						<RowSkeletons count={3} />
+					{:else if data.user}
 						{#if current.id === 'profile'}
 							<ProfileSection
 								user={data.user}

@@ -5,7 +5,7 @@
 	import LogInIcon from '@lucide/svelte/icons/log-in';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, invalidate, invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { createApi } from '#lib/api.js';
 	import building from '#lib/assets/building.svg';
 	import buildingStill from '#lib/assets/building-still.svg';
@@ -17,8 +17,10 @@
 	import NewAlbum from '#lib/components/studio/new-album.svelte';
 	import PhotoBench from '#lib/components/studio/photo-bench.svelte';
 	import SaveBar from '#lib/components/studio/save-bar.svelte';
+	import TileSkeletons from '#lib/components/studio/tile-skeletons.svelte';
 	import UploadButton from '#lib/components/studio/upload-button.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Resizable from '#lib/components/ui/resizable/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
@@ -26,6 +28,7 @@
 	import { loginPath } from '#lib/login-path.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { StorageChoice } from '#lib/server/storage/connection.js';
+	import { atOnce, longWait } from '#lib/slow-navigation.svelte.js';
 	import { narrowest, writePanels } from '#lib/studio-panels.js';
 	import { uploads } from '#lib/uploads.svelte.js';
 	import { pageTitle } from '#lib/site-name.js';
@@ -50,6 +53,30 @@
 	const albumName = $derived(album && localized(album.name, album.nameEn));
 	const asked = $derived(data.photos);
 	const section = $derived(asked?.filter.section);
+
+	/** Another album or section that is on its way. It is chosen at once, before its photos are here. */
+	const next = $derived.by(() => {
+		const { to } = navigating;
+		if (to?.route.id !== page.route.id) return;
+		const { searchParams } = to.url;
+		return {
+			album: to.params?.album,
+			section: searchParams.get('section') ?? undefined,
+			unsorted: searchParams.has('unsorted') || undefined
+		};
+	});
+	const waiting = longWait(() => next !== undefined, atOnce);
+	const coming = $derived(waiting.current ? next : undefined);
+	const otherAlbum = $derived(coming !== undefined && coming.album !== page.params.album);
+	/** Whether an album is open, or a new one is being made. On phones it then has the whole page. */
+	const deep = $derived(otherAlbum ? Boolean(coming?.album) : Boolean(album || data.choices));
+	const otherPhotos = $derived(
+		coming &&
+			!otherAlbum &&
+			(coming.section !== section || Boolean(coming.unsorted) !== Boolean(asked?.filter.unsorted))
+			? { section: coming.section, unsorted: coming.unsorted }
+			: undefined
+	);
 
 	type Place = {
 		album?: string;
@@ -265,14 +292,14 @@
 					class={[
 						'flex md:max-lg:w-72 md:max-lg:flex-none! md:max-lg:border-r',
 						!width && 'lg:w-(--list) lg:flex-none!',
-						(album || data.choices) && 'max-md:hidden'
+						deep && 'max-md:hidden'
 					]}
 				>
 					<AlbumList
 						list={data.list}
 						query={data.query}
 						page={data.page}
-						open={album?.id}
+						open={otherAlbum ? coming?.album : album?.id}
 						isAdmin={data.isAdmin}
 						{dragging}
 						address={(place: Place) => address({ album: album?.id, ...place })}
@@ -290,8 +317,24 @@
 				{@render handle(m.studio_all_albums())}
 				<Resizable.Pane
 					minSize={share(narrowest.photos + narrowest.details, width)}
-					class={['flex min-w-0 flex-col', !album && !data.choices && 'max-md:hidden']}
+					class={['relative flex min-w-0 flex-col', !deep && 'max-md:hidden']}
 				>
+					{#if otherAlbum}
+						<!-- Lies over the open album, which stays until the next one is here. -->
+						<div class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background">
+							<div class="flex items-center gap-2 px-4 py-3">
+								<h2 class="min-w-0 flex-1 truncate text-lg font-semibold">
+									{nameOf(coming?.album ?? '')}
+								</h2>
+							</div>
+							<div class="flex gap-2 px-4 pb-3">
+								{#each [6, 8, 7] as width, index (index)}
+									<Skeleton class="h-9" style="width: {width}rem" />
+								{/each}
+							</div>
+							<TileSkeletons />
+						</div>
+					{/if}
 					{#if album && draft && asked && target}
 						<div
 							class="min-h-0 flex-1"
@@ -319,6 +362,7 @@
 												bind:this={bench}
 												{draft}
 												photos={asked}
+												coming={otherPhotos}
 												isAdmin={data.isAdmin}
 												{dragging}
 												address={(place: Place) => address({ album: album.id, ...place })}

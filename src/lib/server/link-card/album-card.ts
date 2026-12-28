@@ -6,7 +6,7 @@ import { isLocal } from '../storage/local';
 import { getEnv } from '../env';
 import { fetchOldPicture } from '../old-pictures';
 import { openPublicFile, publicPath } from '../public-files';
-import type { CardAlbum } from './card-version';
+import type { CardAlbum } from '../../card-version';
 import { drawable, drawPng, textLine, textMeasure } from './draw';
 import { toLines } from './lines';
 

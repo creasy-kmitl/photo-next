@@ -111,7 +111,7 @@ test('keeps every choice made while the page is still loading', async ({ page })
 		await page.getByRole('menuitemradio', { name: 'รูปเยอะสุด' }).click();
 	};
 	// Every new list takes a second, so the next choice always comes before it.
-	await page.route('**/__data.json*', async (route) => {
+	await page.route('**/api/v1/albums?*', async (route) => {
 		await new Promise((done) => setTimeout(done, 1000));
 		await route.continue().catch(() => {});
 	});
@@ -225,12 +225,12 @@ test('a list that takes long after a choice in the bar still starts right below 
 	await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
 	await barToRest(page);
 
-	// Long enough for the loading picture, which hides the old list.
-	await page.route('**/__data.json*', async (route) => {
+	// Long enough for the empty places, which hide the old list.
+	await page.route('**/api/v1/albums?*', async (route) => {
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 		await route.continue();
 	});
-	const listTop = async () => Math.round((await cards(page).first().boundingBox())!.y);
+	const listTop = async () => Math.round((await cards(page).first().boundingBox())?.y ?? 0);
 	await page.getByRole('link', { name: 'ประเพณี' }).click();
 	await expect(page.getByRole('main').getByText('กำลังโหลด')).toBeVisible();
 	await expect(page).toHaveURL('/?category=culture');

@@ -27,19 +27,10 @@ test('offers to try again when a page fails to load', async ({ page }) => {
 	await page.goto('/privacy');
 	// A click before the page has started asks the server for the next one, which does not fail.
 	await expect(page.locator('#svelte-announcer')).toBeAttached();
-	const data = (url: URL) => url.pathname.endsWith('__data.json');
-	await page.route(data, async (route) => {
-		// Only the page itself fails. When everything does, the browser asks the server again.
-		const response = await route.fetch();
-		const [answer] = (await response.text()).split('\n');
-		const body = JSON.parse(answer) as { nodes: unknown[] };
-		body.nodes[body.nodes.length - 1] = {
-			type: 'error',
-			status: 500,
-			error: { status: 500, message: 'secret detail' }
-		};
-		await route.fulfill({ response, body: JSON.stringify(body) + '\n' });
-	});
+	const data = '**/api/v1/albums?*';
+	await page.route(data, (route) =>
+		route.fulfill({ status: 500, json: { status: 500, title: 'secret detail' } })
+	);
 	await page.getByRole('link', { name: 'อัลบั้ม', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('เปิดหน้านี้ไม่ได้');
 	await expect(page.getByText('secret detail')).toBeHidden();

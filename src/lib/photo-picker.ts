@@ -7,6 +7,8 @@ type Options = {
 	list: () => HTMLElement;
 	/** `total` can be more than `shown`, and `more` loads the next ones. */
 	photos: () => { shown: { length: number }; total: number; more: () => Promise<void> };
+	/** Other photos are about to come in their place, so the keys leave these alone. */
+	waiting?: () => boolean;
 	/** The chosen photos, or undefined while nobody is choosing. */
 	selection: () => PhotoSelection | undefined;
 	/** Someone chose a photo while nobody was choosing. */
@@ -126,7 +128,7 @@ export class PhotoPicker {
 
 	/** For the whole window. */
 	onkeydown = (event: KeyboardEvent) => {
-		const { selection, photos, stop, open, help } = this.#options;
+		const { selection, photos, waiting, stop, open, help } = this.#options;
 		const { key, shiftKey, altKey, repeat } = event;
 		const target = event.target instanceof Element ? event.target : document.body;
 		if (event.isComposing || !photos().total) return;
@@ -136,10 +138,10 @@ export class PhotoPicker {
 		if ((event.metaKey || event.ctrlKey) && !shiftKey && !altKey && isKey(event, 'a', 'KeyA')) {
 			// Not the texts of the page.
 			event.preventDefault();
-			if (!repeat) this.#selection().all(photos().total);
+			if (!repeat && !waiting?.()) this.#selection().all(photos().total);
 			return;
 		}
-		if (event.metaKey || event.ctrlKey || altKey) return;
+		if (event.metaKey || event.ctrlKey || altKey || waiting?.()) return;
 
 		const place = this.placeOf(target);
 		if (key === 'Enter' && open && selection() && place !== undefined) {

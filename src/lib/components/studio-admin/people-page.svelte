@@ -4,7 +4,9 @@
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { navigating, page as current } from '$app/state';
 	import Pagination from '#lib/components/pagination.svelte';
+	import RowSkeletons from '#lib/components/row-skeletons.svelte';
 	import PersonAvatar from '#lib/components/person-avatar.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -16,6 +18,7 @@
 	import { roleName } from './roles';
 	import ShortMessage from './short-message.svelte';
 	import { pageTitle } from '#lib/site-name.js';
+	import { atOnce, longWait } from '#lib/slow-navigation.svelte.js';
 	import type { PeopleList, Person } from './types';
 
 	/** A list of people, and the open one beside it. On phones one of the two. */
@@ -34,6 +37,14 @@
 		{ id: 'team', name: m.people_team },
 		{ id: 'suspended', name: m.people_suspended }
 	];
+	/** A person who is on their way. The rest of the page stays. */
+	const next = $derived.by(() => {
+		const { to } = navigating;
+		const id = to?.route.id === current.route.id ? to?.params?.person : undefined;
+		return id === person?.id ? undefined : id;
+	});
+	const waiting = longWait(() => next !== undefined, atOnce);
+	const open = $derived((waiting.current && next) || person?.id);
 	const title = $derived(at === 'members' ? m.studio_members() : m.studio_appeals());
 
 	type Place = { person?: string; query?: string; filter?: string; page?: number };
@@ -77,7 +88,7 @@
 
 <nav
 	aria-label={title}
-	class={['flex min-h-0 flex-col max-md:flex-1 md:w-80 md:border-r', person && 'max-md:hidden']}
+	class={['flex min-h-0 flex-col max-md:flex-1 md:w-80 md:border-r', open && 'max-md:hidden']}
 >
 	{#if at === 'members'}
 		<div class="flex flex-col gap-3 p-3">
@@ -139,7 +150,7 @@
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- address() starts at the root -->
 				<a
 					href={address({ person: one.id })}
-					aria-current={one.id === person?.id ? 'page' : undefined}
+					aria-current={one.id === open ? 'page' : undefined}
 					class="flex items-center gap-3 rounded-xl p-2 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-muted"
 				>
 					<PersonAvatar person={one} class="size-10" />
@@ -175,8 +186,10 @@
 		</div>
 	{/if}
 </nav>
-<main class={['min-h-0 min-w-0 flex-1 overflow-y-auto', !person && 'max-md:hidden']}>
-	{#if person}
+<main class={['min-h-0 min-w-0 flex-1 overflow-y-auto', !open && 'max-md:hidden']}>
+	{#if waiting.current}
+		<div class="mx-auto max-w-xl p-4 md:p-8"><RowSkeletons count={5} /></div>
+	{:else if person}
 		<div class="mx-auto max-w-xl p-4 md:p-8">
 			<Button
 				variant="ghost"

@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition';
-	import { atOnce, slowNavigation } from '#lib/slow-navigation.svelte.js';
+	import { isArriving } from '#lib/arriving.svelte.js';
+	import { atOnce, longWait, slowNavigation } from '#lib/slow-navigation.svelte.js';
 
 	// Says that a press worked, for every page that is not there at once. Longer waits show more.
-	const waiting = slowNavigation(() => true, atOnce);
+	const page = slowNavigation(() => true, atOnce);
+	const content = longWait(isArriving, atOnce);
+	const waiting = $derived(page.current || content.current);
 </script>
 
-{#if waiting.current}
+{#if waiting}
 	<div
 		class="pointer-events-none fixed inset-x-0 top-0 z-60 h-0.75"
 		aria-hidden="true"
