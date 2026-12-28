@@ -22,7 +22,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { localized } from '#lib/localized.js';
-	import { slowNavigation } from '#lib/slow-navigation.svelte.js';
+	import { atOnce, slowNavigation } from '#lib/slow-navigation.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
@@ -39,8 +39,12 @@
 		navigating.to?.route.id === '/' ? readAlbumAddress(navigating.to.url) : data
 	);
 
-	// Another list of albums. Going to another page is covered by the layout.
-	const slow = slowNavigation((from, to) => from?.route.id === '/' && to.route.id === '/');
+	// Another list of albums. Going to another page is covered by the layout. The old list fades at
+	// once, so the picture is only for a wait that is really long.
+	const sameList: Parameters<typeof slowNavigation>[0] = (from, to) =>
+		from?.route.id === '/' && to.route.id === '/';
+	const waiting = slowNavigation(sameList, atOnce);
+	const slow = slowNavigation(sameList, 1000);
 
 	/** The address of a search for what is in the box now. Any change starts again at page 1. */
 	const address = (change: Partial<Parameters<typeof albumAddress>[0]> = {}) =>
@@ -148,7 +152,7 @@
 		href={address({ category: slug })}
 		variant="outline"
 		class="bg-transparent aria-[current]:bg-foreground aria-[current]:text-background"
-		aria-current={slug === data.category ? 'true' : undefined}
+		aria-current={slug === latest.category ? 'true' : undefined}
 		data-sveltekit-reset={false}
 	>
 		{name}
@@ -190,11 +194,11 @@
 				{#if data.years.length > 1 || data.year}
 					<AlbumYearMenu
 						years={data.years}
-						year={data.year}
+						year={latest.year}
 						onselect={(year: number | undefined) => show({ year })}
 					/>
 				{/if}
-				<AlbumSortMenu sort={data.sort} onselect={(sort: AlbumSort) => show({ sort })} />
+				<AlbumSortMenu sort={latest.sort} onselect={(sort: AlbumSort) => show({ sort })} />
 			</div>
 
 			<!-- Stops below the bar and then moves along with it, with 12px around each row. The margin
@@ -230,7 +234,13 @@
 			</div>
 
 			<!-- Hidden and not removed, so that the pictures do not load again if the list stays. -->
-			<div class={['flex flex-col gap-5', slow.current && 'hidden']}>
+			<div
+				class={[
+					'flex flex-col gap-5 transition-opacity duration-200',
+					waiting.current && 'opacity-40',
+					slow.current && 'hidden'
+				]}
+			>
 				{#if data.albums.length}
 					<div class="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
 						{#each data.albums as album, index (album.slug)}
@@ -273,7 +283,7 @@
 				{#if data.pages > 1}
 					<div class="mt-6">
 						<Pagination
-							page={data.page}
+							page={latest.page}
 							pages={data.pages}
 							address={(page: number) => address({ page })}
 						/>

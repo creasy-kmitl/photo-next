@@ -4,6 +4,7 @@
 	import type { Snippet } from 'svelte';
 	import naming from '#lib/assets/naming.svg';
 	import namingStill from '#lib/assets/naming-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -56,7 +57,7 @@
 					{m.cancel()}
 				</Button>
 				<Button type="submit" disabled={saving}>
-					<CheckIcon data-icon="inline-start" />
+					<ButtonIcon icon={CheckIcon} busy={saving} />
 					{m.save()}
 				</Button>
 			</div>

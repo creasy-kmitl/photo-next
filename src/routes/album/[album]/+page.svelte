@@ -12,7 +12,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { AlbumPhotos, type AlbumPhoto } from '#lib/album-photos.svelte.js';
 	import keepsake from '#lib/assets/keepsake.svg';
 	import keepsakeStill from '#lib/assets/keepsake-still.svg';
@@ -24,6 +24,7 @@
 	import LayoutMenu from '#lib/components/album/layout-menu.svelte';
 	import LoginDialog from '#lib/components/album/login-dialog.svelte';
 	import PhotoGrid from '#lib/components/album/photo-grid.svelte';
+	import PhotoSkeletons from '#lib/components/album/photo-skeletons.svelte';
 	import PhotoViewer from '#lib/components/album/photo-viewer.svelte';
 	import ShareButton from '#lib/components/album/share-button.svelte';
 	import Slideshow from '#lib/components/album/slideshow.svelte';
@@ -46,6 +47,7 @@
 	import { PhotoSelection } from '#lib/photo-selection.js';
 	import { keepPhotoSort, type PhotoSort } from '#lib/photo-sort.js';
 	import { share } from '#lib/share.js';
+	import { atOnce, longWait } from '#lib/slow-navigation.svelte.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
 
@@ -187,6 +189,40 @@
 	// From where it touches the bar, 12px before it stops there. The line then moves from the bar to it.
 	const rowAtTop = $derived(rowPlace < (topBar.away ? 1 : 60));
 
+	/** Another section of this album, or the favorites, whose photos are on their way. */
+	const next = $derived.by(() => {
+		const { to } = navigating;
+		if (to?.route.id !== page.route.id || to?.params?.album !== page.params.album) return;
+		const { searchParams } = to.url;
+		return {
+			section: searchParams.get('section') ?? '',
+			favorites: searchParams.has('favorites')
+		};
+	});
+	/** The order that is on its way. */
+	let nextSort = $state<PhotoSort>();
+	/** What people chose last. Its button changes at once, before its photos are here. */
+	const chosen = $derived(next ?? data);
+	const waiting = longWait(() => Boolean(next || nextSort), atOnce);
+	const expected = $derived(
+		chosen.favorites
+			? data.user
+				? favorites.count
+				: 0
+			: chosen.section
+				? (album.sections.find(({ slug }) => slug === chosen.section)?.photos ?? 0)
+				: album.photos
+	);
+	// Without photos to expect, such as favorites before logging in, what is here fades instead.
+	// So it does on the way back: the empty places are shorter, and people would lose their place.
+	const placesShown = $derived(waiting.current && expected > 0 && navigating.type !== 'popstate');
+	$effect(() => {
+		if (!waiting.current) return;
+		showCurrentChoice();
+		// The empty places start at the first photo, for people who are further down.
+		if (placesShown) untrack(toFirstPhoto);
+	});
+
 	let layout = $derived(data.layout);
 	async function changeLayout(next: PhotoLayout) {
 		// For a year. The server reads it for the next page.
@@ -204,9 +240,18 @@
 		topBar.ignoreScroll();
 	}
 
+	let sorting = 0;
 	async function changeSort(sort: PhotoSort) {
 		keepPhotoSort(sort);
-		await invalidateAll();
+		nextSort = sort;
+		const turn = ++sorting;
+		try {
+			await invalidateAll();
+		} finally {
+			// Unless another order was chosen meanwhile. That one is still on its way.
+			if (turn === sorting) nextSort = undefined;
+		}
+		if (turn !== sorting) return;
 		selection = undefined;
 		await tick();
 		toFirstPhoto();
@@ -348,7 +393,7 @@
 	{/snippet}
 	{@render choice(
 		address({ section: slug, favorites: false }),
-		!data.favorites && slug === data.section,
+		!chosen.favorites && slug === chosen.section,
 		text,
 		photos,
 		url ? picture : undefined
@@ -475,7 +520,7 @@
 						)}
 						{@render choice(
 							address({ favorites: true }),
-							data.favorites,
+							chosen.favorites,
 							m.photos_favorites(),
 							data.user ? favorites.count : undefined,
 							heart
@@ -492,7 +537,7 @@
 				{/if}
 				<!-- On phones only the icon shows, as in the layout menu. -->
 				<PhotoSortMenu
-					sort={data.sort}
+					sort={nextSort ?? data.sort}
 					onselect={(sort: PhotoSort) => void changeSort(sort)}
 					disabled={!photos.total}
 					class="h-11 rounded-album"
@@ -522,50 +567,63 @@
 				{/if}
 			</div>
 			<div bind:this={results}>
-				{#if photos.total}
-					<PhotoGrid
-						bind:this={grid}
-						{photos}
-						{layout}
-						{selection}
-						onstart={startChoosing}
-						onstop={stopChoosing}
-						{favorites}
-						showHearts={data.favorites}
-						href={photoAddress}
-						onopen={openPhoto}
-						onfavorite={toggleFavorite}
-						menu={photoMenu}
-					/>
-				{:else if data.favorites}
-					<Empty.Root class="flex-none rounded-2xl border">
-						<Empty.Header>
-							<Empty.Media>
-								<MovingPicture
-									picture={{ moving: keepsake, still: keepsakeStill }}
-									class="h-44 w-auto"
-								/>
-							</Empty.Media>
-							{#if data.locked === 'login'}
-								<Empty.Title>{m.favorites_login()}</Empty.Title>
-								<Empty.Description>{m.favorites_login_hint()}</Empty.Description>
-							{:else if data.locked === 'suspended'}
-								<Empty.Title>{m.account_suspended()}</Empty.Title>
-							{:else}
-								<Empty.Title>{m.favorites_empty()}</Empty.Title>
-								<Empty.Description>{m.favorites_empty_hint()}</Empty.Description>
-							{/if}
-						</Empty.Header>
-						{#if data.locked === 'login'}
-							<Empty.Content>
-								<Button href={loginPath(address({}))}>
-									<LogInIcon data-icon="inline-start" />
-									{m.login_title()}
-								</Button>
-							</Empty.Content>
-						{/if}
-					</Empty.Root>
+				<!-- Always here, because screen readers only announce what changes inside it. -->
+				<p class="sr-only" role="status">{waiting.current ? m.loading() : ''}</p>
+				{#if placesShown}
+					<PhotoSkeletons count={expected} {layout} />
 				{/if}
+				<!-- Hidden and not removed, so that the photos do not load again if they stay. -->
+				<div
+					class={[
+						'transition-opacity duration-200',
+						placesShown ? 'hidden' : waiting.current && 'opacity-40'
+					]}
+				>
+					{#if photos.total}
+						<PhotoGrid
+							bind:this={grid}
+							{photos}
+							{layout}
+							{selection}
+							onstart={startChoosing}
+							onstop={stopChoosing}
+							{favorites}
+							showHearts={data.favorites}
+							href={photoAddress}
+							onopen={openPhoto}
+							onfavorite={toggleFavorite}
+							menu={photoMenu}
+						/>
+					{:else if data.favorites}
+						<Empty.Root class="flex-none rounded-2xl border">
+							<Empty.Header>
+								<Empty.Media>
+									<MovingPicture
+										picture={{ moving: keepsake, still: keepsakeStill }}
+										class="h-44 w-auto"
+									/>
+								</Empty.Media>
+								{#if data.locked === 'login'}
+									<Empty.Title>{m.favorites_login()}</Empty.Title>
+									<Empty.Description>{m.favorites_login_hint()}</Empty.Description>
+								{:else if data.locked === 'suspended'}
+									<Empty.Title>{m.account_suspended()}</Empty.Title>
+								{:else}
+									<Empty.Title>{m.favorites_empty()}</Empty.Title>
+									<Empty.Description>{m.favorites_empty_hint()}</Empty.Description>
+								{/if}
+							</Empty.Header>
+							{#if data.locked === 'login'}
+								<Empty.Content>
+									<Button href={loginPath(address({}))}>
+										<LogInIcon data-icon="inline-start" />
+										{m.login_title()}
+									</Button>
+								</Empty.Content>
+							{/if}
+						</Empty.Root>
+					{/if}
+				</div>
 			</div>
 		{:else}
 			<Empty.Root class="flex-none rounded-2xl border">

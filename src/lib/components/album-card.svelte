@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import { resolve } from '$app/paths';
+	import { fadeIn } from '#lib/fade-in.js';
 	import { localized } from '#lib/localized.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -44,7 +45,8 @@
 				alt=""
 				loading={first ? 'eager' : 'lazy'}
 				fetchpriority={first ? 'high' : 'auto'}
-				class="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+				{@attach !first && fadeIn}
+				class="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
 			/>
 		{:else}
 			<ImageIcon class="size-8 text-muted-foreground" />

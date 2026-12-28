@@ -6,6 +6,7 @@
 	import creasy from '#lib/assets/creasy.svg';
 	import nextcloud from '#lib/assets/nextcloud.svg';
 	import { connectProblemText } from '#lib/connect-problems.js';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -109,7 +110,7 @@
 				disabled={!choice || creating}
 				onclick={() => oncreate(choice as StorageChoice)}
 			>
-				<PlusIcon data-icon="inline-start" />
+				<ButtonIcon icon={PlusIcon} busy={creating} />
 				{m.new_album_create()}
 			</Button>
 		{/if}

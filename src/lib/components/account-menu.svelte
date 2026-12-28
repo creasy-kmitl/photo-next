@@ -6,6 +6,7 @@
 	import { resolve } from '$app/paths';
 	import PersonAvatar from '#lib/components/person-avatar.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
 	import type { Me } from '#lib/me.js';
@@ -17,16 +18,30 @@
 	const role = $derived(user.role === 'user' ? undefined : roles[user.role]);
 
 	let logOut: HTMLFormElement;
+	let leaving = $state(false);
 </script>
 
+<!-- The browser can show this page again just as it was left. -->
+<svelte:window onpageshow={() => (leaving = false)} />
+
 <!-- Outside the menu, which is gone as soon as something in it is chosen. -->
-<form bind:this={logOut} method="POST" action="/account?/logout" hidden></form>
+<form
+	bind:this={logOut}
+	method="POST"
+	action="/account?/logout"
+	hidden
+	onsubmit={() => (leaving = true)}
+></form>
 <DropdownMenu.Root>
 	<DropdownMenu.Trigger>
 		{#snippet child({ props })}
 			<!-- No border, so that the picture fills the button. -->
-			<Button {...props} variant="ghost" size="icon" class="border-0">
-				<PersonAvatar person={user} class="size-full text-sm" />
+			<Button {...props} variant="ghost" size="icon" class="border-0" aria-busy={leaving}>
+				{#if leaving}
+					<Spinner class="size-5" role="presentation" aria-hidden="true" />
+				{:else}
+					<PersonAvatar person={user} class="size-full text-sm" />
+				{/if}
 				<span class="sr-only">{m.account_title()} {user.name}</span>
 			</Button>
 		{/snippet}

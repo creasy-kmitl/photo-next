@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { AlbumPhoto } from '#lib/album-photos.svelte.js';
+	import { fadeIn } from '#lib/fade-in.js';
 	import FavoriteButton from './favorite-button.svelte';
 	import PhotoCredit from './photo-credit.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -59,6 +60,7 @@
 		alt=""
 		loading={index < 8 ? 'eager' : 'lazy'}
 		decoding="async"
+		{@attach fadeIn}
 		class={[
 			'size-full object-cover transition duration-200 motion-reduce:transition-none',
 			selecting ? selected && 'scale-110' : 'group-hover:brightness-90'
@@ -100,11 +102,13 @@
 			/>
 		</label>
 	{:else}
+		<!-- A press opens the photo from what is here already, so there is nothing to fetch ahead. -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- the page makes the address -->
 		<a
 			{href}
 			aria-label={name}
 			data-photo={photo.id}
+			data-sveltekit-preload-data="off"
 			class="absolute inset-0 scroll-mt-32 scroll-mb-4 overflow-hidden rounded-[inherit] bg-muted outline-none focus-visible:ring-3 focus-visible:ring-foreground"
 		>
 			{@render picture()}

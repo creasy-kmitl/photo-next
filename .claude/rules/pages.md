@@ -17,7 +17,7 @@ paths:
 - Corners come from the shared sizes in `layout.css`, never from a number of their own. Photos and the buttons right above them use `rounded-album`. Capsules are fine where they suit, but a button with a picture in it looks better as a rounded rectangle.
 - Things in a row have the same size and their edges line up, however long their text is.
 - Nothing moves or changes size when someone picks another option or mode. A button that shows the chosen option of its menu has the same width for every option: `steady-label.svelte`.
-- Everything that people wait for shows that it is loading. A button that starts something shows a spinner in place of its icon, keeps its width and cannot be pressed again until it is done.
+- Everything that people wait for shows at once that the press worked. The bar at the very top (`loading-bar.svelte`) does it for pages, and the chosen option changes before its content is here. Photos on their way have empty places (`photo-skeletons.svelte`), and a long wait for a page or for albums has a character. Time these with `slow-navigation.svelte.ts`, so that a short wait shows nothing.
 - Album cards are in one column on phones.
 - The bar at the top leaves on the way down the page and comes back on the way up. On the home page the search box and the categories come with it. On an album page the sections stay, and take its place while it is away. Its rows are 36px high with 12px around them, but the row of sections is 44px high. It never moves the page below it, and it stays put for people who ask for less motion. State is in `top-bar.svelte.ts`.
 - Test anything that sticks to the screen in two ways: while a person scrolls, and when a press on a button makes the page scroll by itself.

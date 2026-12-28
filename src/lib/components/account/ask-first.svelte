@@ -2,6 +2,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import type { Component } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -98,7 +99,7 @@
 					{m.cancel()}
 				</AlertDialog.Cancel>
 				<Button type="submit" variant="destructive" disabled={busy}>
-					<Icon data-icon="inline-start" />
+					<ButtonIcon icon={Icon} {busy} />
 					{button}
 				</Button>
 			</AlertDialog.Footer>

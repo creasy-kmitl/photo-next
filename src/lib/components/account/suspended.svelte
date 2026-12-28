@@ -4,6 +4,7 @@
 	import { createApi } from '#lib/api.js';
 	import unplugged from '#lib/assets/unplugged.svg';
 	import unpluggedStill from '#lib/assets/unplugged-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -106,7 +107,7 @@
 				{#if problem}<Field.Error>{problem}</Field.Error>{/if}
 			</Field.Field>
 			<Button type="submit" disabled={busy}>
-				<SendIcon data-icon="inline-start" />
+				<ButtonIcon icon={SendIcon} {busy} />
 				{m.appeal_send()}
 			</Button>
 		</form>

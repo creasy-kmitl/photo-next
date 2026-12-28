@@ -7,6 +7,7 @@
 	import fallingStill from '#lib/assets/label-falling-still.svg';
 	import labels from '#lib/assets/labels.svg';
 	import labelsStill from '#lib/assets/labels-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { showNumber } from '#lib/components/studio/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -156,10 +157,10 @@
 				</Button>
 				<Button type="submit" variant={removing ? 'destructive' : 'default'} disabled={busy}>
 					{#if removing}
-						<TrashIcon data-icon="inline-start" />
+						<ButtonIcon icon={TrashIcon} {busy} />
 						{m.account_passkey_delete()}
 					{:else}
-						<CheckIcon data-icon="inline-start" />
+						<ButtonIcon icon={CheckIcon} {busy} />
 						{m.save()}
 					{/if}
 				</Button>

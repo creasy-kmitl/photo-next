@@ -25,6 +25,8 @@ test('shows the missing page in English', async ({ page }) => {
 
 test('offers to try again when a page fails to load', async ({ page }) => {
 	await page.goto('/privacy');
+	// A click before the page has started asks the server for the next one, which does not fail.
+	await expect(page.locator('#svelte-announcer')).toBeAttached();
 	const data = (url: URL) => url.pathname.endsWith('__data.json');
 	await page.route(data, async (route) => {
 		// Only the page itself fails. When everything does, the browser asks the server again.

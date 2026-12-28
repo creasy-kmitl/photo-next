@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import type { AlbumPhotos } from '#lib/album-photos.svelte.js';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { downloadPhotos, mostPhotosInZip } from '#lib/download-photos.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -47,7 +48,7 @@
 	onclick={download}
 	disabled={!selection.size || busy}
 >
-	<DownloadIcon data-icon="inline-start" />
+	<ButtonIcon icon={DownloadIcon} {busy} />
 	{#if selection.size}
 		<!-- Small phones have no room for the last word. -->
 		<span class="max-[389px]:hidden">{m.photos_download({ count })}</span>

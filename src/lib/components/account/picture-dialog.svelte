@@ -5,6 +5,7 @@
 	import ZoomOutIcon from '@lucide/svelte/icons/zoom-out';
 	import framing from '#lib/assets/framing.svg';
 	import framingStill from '#lib/assets/framing-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -184,7 +185,7 @@
 				{m.cancel()}
 			</Button>
 			<Button disabled={!ready || saving} onclick={save}>
-				<CheckIcon data-icon="inline-start" />
+				<ButtonIcon icon={CheckIcon} busy={saving} />
 				{m.picture_use()}
 			</Button>
 		</div>

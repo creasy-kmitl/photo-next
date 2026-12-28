@@ -15,6 +15,7 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 - Each option in the sort, year, photo layout and slideshow settings menus has an icon, so that they look alike.
 - A button for another company's account has that company's own logo: the current one, from the company itself, in its real colours.
 - The names of the fields in the album details have a small grey icon before them. So the date field has none inside it.
+- A button that starts something is disabled until it is done. A spinner takes the place of its icon, so that its width stays: `button-icon.svelte`. After a form that leaves the page, make it work again on `pageshow`, for people who come back, and after 10 seconds, for people who stopped the next page from loading.
 - The same action has the same icon everywhere. Look here first, and add new ones:
 
 | Action          | Icon                              |

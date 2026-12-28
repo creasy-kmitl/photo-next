@@ -5,6 +5,7 @@
 	import type { Favorites } from '#lib/favorites.svelte.js';
 	import PhotoMenu from '#lib/components/photo-menu.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { masonry, type PhotoLayout } from '#lib/photo-layout.js';
 	import { nearEnd, PhotoPicker } from '#lib/photo-picker.js';
@@ -156,7 +157,10 @@
 	{:else}
 		<!-- A new one for every page, so that it looks again if the end is still close. -->
 		{#key photos.shown.length}
-			<div class="h-px" {@attach nearEnd(photos.more)}></div>
+			<!-- Seen by people who scroll faster than the photos arrive. -->
+			<div class="flex h-16 items-end justify-center" {@attach nearEnd(photos.more)}>
+				<Spinner class="size-6 text-muted-foreground" aria-label={m.loading()} />
+			</div>
 		{/key}
 	{/if}
 {/if}

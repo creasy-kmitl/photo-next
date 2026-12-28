@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+const album = '/album/color-sports-2026';
+
 /** Holds back the data of every next page until the returned function is called. */
 async function holdPages(page: Page) {
 	let release = () => {};
@@ -28,6 +30,219 @@ test('shows the web coder while another page takes long', async ({ page }) => {
 	release();
 	await expect(page).toHaveURL(/\/login/);
 	await expect(loading(page)).toBeHidden();
+});
+
+test('the bar at the top says at once that a press worked', async ({ page }) => {
+	await page.goto('/');
+	const release = await holdPages(page);
+	const bar = page.locator('[data-loading-bar]');
+	await expect(bar).toHaveCount(0);
+	await page.getByRole('main').locator('a[href*="/album/"]').first().click();
+	await expect(bar).toBeVisible();
+
+	release();
+	await expect(page).toHaveURL(/\/album\//);
+	await expect(bar).toHaveCount(0);
+});
+
+test('a category is chosen at once, before its albums are here', async ({ page }) => {
+	await page.goto('/');
+	const release = await holdPages(page);
+	const category = page.getByRole('link', { name: 'คอนเสิร์ต', exact: true });
+	await category.click();
+	await expect(category).toHaveAttribute('aria-current', 'true');
+	await expect(page).toHaveURL('/');
+
+	release();
+	await expect(page).toHaveURL('/?category=concert');
+	await expect(category).toHaveAttribute('aria-current', 'true');
+});
+
+for (const width of [390, 1280]) {
+	test(`a section shows places for its photos from the first one at ${width}px`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto(album);
+		const sections = page.getByRole('navigation', { name: 'ช่วงงาน' });
+		const section = sections.locator('a[href$="section=football"]');
+		const places = page.locator('[data-skeletons]');
+		const photos = page.locator('[data-photo]');
+		await page.mouse.move(width / 2, 600);
+		await page.mouse.wheel(0, 1500);
+		await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+
+		const release = await holdPages(page);
+		await section.click();
+		await expect(section).toHaveAttribute('aria-current', 'true');
+		await expect(sections.locator('[aria-current]')).toHaveCount(1);
+		await expect(places).toBeVisible();
+		await expect(photos.first()).toBeHidden();
+		// Right below the row of sections, where the first photo will be.
+		await expect.poll(async () => (await places.boundingBox())!.y).toBeCloseTo(128, 0);
+		const { x, y } = (await places.boundingBox())!;
+
+		release();
+		await expect(page).toHaveURL(`${album}?section=football`);
+		await expect(places).toHaveCount(0);
+		const first = (await photos.first().boundingBox())!;
+		expect([first.x, first.y]).toEqual([x, y]);
+	});
+}
+
+test('another order of the photos waits in the same way', async ({ page }) => {
+	await page.goto(album);
+	const release = await holdPages(page);
+	const sort = page.getByRole('button', { name: 'เรียงรูปตาม' });
+	await sort.click();
+	await page.getByRole('menuitemradio', { name: 'เก่าสุดก่อน' }).click();
+	await expect(page.locator('[data-skeletons]')).toBeVisible();
+
+	release();
+	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
+	await expect(page.locator('[data-photo]').first()).toBeVisible();
+});
+
+test('only the last chosen order ends the wait', async ({ page }) => {
+	await page.goto(album);
+	const releases: (() => void)[] = [];
+	await page.route(
+		(url) => url.pathname.endsWith('__data.json'),
+		async (route) => {
+			await new Promise<void>((resolve) => releases.push(resolve));
+			await route.continue();
+		}
+	);
+	const sort = page.getByRole('button', { name: 'เรียงรูปตาม' });
+	const places = page.locator('[data-skeletons]');
+	for (const [index, order] of ['เก่าสุดก่อน', 'ใหม่สุดก่อน'].entries()) {
+		await sort.click();
+		await page.getByRole('menuitemradio', { name: order }).click();
+		await expect.poll(() => releases.length).toBe(index + 1);
+	}
+	await expect(places).toBeVisible();
+
+	const answered = page.waitForResponse((response) => response.url().includes('__data.json'));
+	releases[0]();
+	await (await answered).finished();
+	await page.waitForTimeout(200);
+	await expect(places).toBeVisible();
+	await expect(sort).toContainText('ใหม่สุดก่อน');
+
+	releases[1]();
+	await expect(places).toHaveCount(0);
+	await expect(sort).toContainText('ใหม่สุดก่อน');
+});
+
+test('on the way back between sections the page stays where it is', async ({ page }) => {
+	await page.goto(album);
+	await page.getByRole('button', { name: 'รูปแบบการแสดงรูป' }).click();
+	await page.getByRole('menuitemradio', { name: 'Grid' }).click();
+	await page
+		.getByRole('navigation', { name: 'ช่วงงาน' })
+		.locator('a[href$="section=football"]')
+		.click();
+	await expect(page).toHaveURL(`${album}?section=football`);
+	// Further down than the empty places reach.
+	const place = 1800;
+	await page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), place);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(place);
+
+	const release = await holdPages(page);
+	await page.goBack();
+	await expect(page.locator('[data-loading-bar]')).toBeVisible();
+	await page.waitForTimeout(200);
+	expect(await page.evaluate(() => scrollY)).toBe(place);
+	release();
+	await expect(page.locator('[data-loading-bar]')).toHaveCount(0);
+	expect(await page.evaluate(() => scrollY)).toBe(place);
+});
+
+test('favorites without a login promise no photos', async ({ page }) => {
+	await page.goto(album);
+	const release = await holdPages(page);
+	await page.getByRole('link', { name: 'ภาพที่ถูกใจ' }).click();
+	await expect(page.locator('[data-loading-bar]')).toBeVisible();
+	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
+	await expect(page.locator('[data-photo]').first()).toBeVisible();
+	release();
+	await expect(page.getByText('ฟีเจอร์นี้ต้องเข้าสู่ระบบก่อน')).toBeVisible();
+});
+
+test('a photo under the mouse fetches nothing ahead', async ({ page }) => {
+	await page.goto(album);
+	const asked: string[] = [];
+	page.on('request', (request) => asked.push(request.url()));
+	await page.locator('[data-photo]').nth(1).hover();
+	await page.waitForTimeout(300);
+	expect(asked.filter((url) => url.includes('__data.json'))).toEqual([]);
+});
+
+test('the login buttons wait together, and work again after coming back', async ({ page }) => {
+	await page.goto('/login');
+	// Stays on the page, as during a slow answer. The tests of the login itself send the form.
+	await page.evaluate(() => addEventListener('submit', (event) => event.preventDefault()));
+	const creasy = page.getByRole('button', { name: 'ใช้บัญชี Creasy' });
+	const others = [
+		page.getByRole('button', { name: 'ใช้บัญชี Google' }),
+		page.getByRole('button', { name: 'ใช้ passkey' })
+	];
+
+	// Without the tick nothing is on its way.
+	await creasy.click();
+	await expect(creasy).toBeEnabled();
+
+	await page.getByRole('checkbox', { name: 'รับทราบ' }).check();
+	const { width } = (await creasy.boundingBox())!;
+	await creasy.click();
+	await expect(creasy).toBeDisabled();
+	await expect(creasy).toHaveAttribute('aria-busy', 'true');
+	await expect(creasy.locator('.animate-spin')).toBeVisible();
+	expect((await creasy.boundingBox())!.width).toBe(width);
+	for (const button of others) await expect(button).toBeDisabled();
+
+	// What a browser does when it keeps the page and shows it again.
+	await page.evaluate(() =>
+		dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+	);
+	for (const button of [creasy, ...others]) await expect(button).toBeEnabled();
+});
+
+test('the login buttons come back when the next page never does', async ({ page }) => {
+	await page.clock.install();
+	await page.goto('/login');
+	await page.evaluate(() => addEventListener('submit', (event) => event.preventDefault()));
+	await page.getByRole('checkbox', { name: 'รับทราบ' }).check();
+	const google = page.getByRole('button', { name: 'ใช้บัญชี Google' });
+	await google.click();
+	await page.clock.runFor(1000);
+	await expect(google).toBeDisabled();
+	await page.clock.runFor(10_000);
+	await expect(google).toBeEnabled();
+});
+
+test('a cover that is still loading shows when its album becomes the first', async ({ page }) => {
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.goto('/');
+	const cards = page.getByRole('main').locator('a[href*="/album/"]');
+	const target = await cards.nth(1).getAttribute('href');
+	const cover = page.locator(`a[href="${target}"] img`).first();
+	const src = (await cover.getAttribute('src'))!;
+	await page.route(
+		(url) => url.href.endsWith(src),
+		async (route) => {
+			await released;
+			await route.continue();
+		}
+	);
+	await page.reload({ waitUntil: 'commit' });
+	const name = await cards.nth(1).getByRole('heading').innerText();
+	await expect.poll(() => cover.evaluate((image) => image.style.opacity)).toBe('0');
+	await page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' }).fill(name);
+	await expect(cards.first()).toHaveAttribute('href', target!);
+	release();
+	await expect(cover).toHaveCSS('opacity', '1');
 });
 
 test('waits in the place of the albums, and leaves the search box', async ({ page }) => {

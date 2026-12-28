@@ -5,6 +5,7 @@
 	import { createApi } from '#lib/api.js';
 	import farewell from '#lib/assets/farewell.svg';
 	import farewellStill from '#lib/assets/farewell-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import SteadyLabel from '#lib/components/steady-label.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -120,7 +121,7 @@
 					{/snippet}
 				</Dialog.Close>
 				<Button variant="destructive" type="submit" disabled={busy}>
-					<TrashIcon data-icon="inline-start" />
+					<ButtonIcon icon={TrashIcon} {busy} />
 					{m.album_delete()}
 				</Button>
 			</div>

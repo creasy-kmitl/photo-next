@@ -3,6 +3,7 @@
 	import XIcon from '@lucide/svelte/icons/x';
 	import shredding from '#lib/assets/shredding.svg';
 	import shreddingStill from '#lib/assets/shredding-still.svg';
+	import ButtonIcon from '#lib/components/button-icon.svelte';
 	import DialogPicture from '#lib/components/dialog-picture.svelte';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -44,7 +45,7 @@
 				{m.cancel()}
 			</AlertDialog.Cancel>
 			<AlertDialog.Action variant="destructive" disabled={busy} onclick={onconfirm}>
-				<TrashIcon data-icon="inline-start" />
+				<ButtonIcon icon={TrashIcon} {busy} />
 				{m.photos_delete()}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
