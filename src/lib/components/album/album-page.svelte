@@ -28,6 +28,7 @@
 	import PhotoSkeletons from '#lib/components/album/photo-skeletons.svelte';
 	import PhotosMenu from '#lib/components/album/photos-menu.svelte';
 	import PhotoViewer from '#lib/components/album/photo-viewer.svelte';
+	import SectionRow from '#lib/components/album/section-row.svelte';
 	import ShareButton from '#lib/components/album/share-button.svelte';
 	import Slideshow from '#lib/components/album/slideshow.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
@@ -222,7 +223,7 @@
 	const placesShown = $derived(waiting.current && expected > 0 && !wentBack);
 	$effect(() => {
 		if (!waiting.current) return;
-		showCurrentChoice();
+		sectionRow?.showCurrent();
 		// The empty places start at the first photo, for people who are further down.
 		if (placesShown) untrack(toFirstPhoto);
 	});
@@ -321,20 +322,7 @@
 	}
 
 	let results = $state<HTMLElement>();
-	let choices: HTMLElement | undefined;
-	/** On phones the row is wider than the screen. Not scrollIntoView(), which can move the page. */
-	function showCurrentChoice() {
-		const current = choices?.querySelector('[aria-current]')?.getBoundingClientRect();
-		if (!choices || !current) return;
-		const { left, right } = choices.getBoundingClientRect();
-		if (current.right > right) choices.scrollLeft += current.right - right;
-		else if (current.left < left + 16) choices.scrollLeft += current.left - left - 16;
-	}
-	const watchChoices = (element: HTMLElement) => {
-		choices = element;
-		showCurrentChoice();
-		return () => (choices = undefined);
-	};
+	let sectionRow = $state<{ showCurrent: () => void }>();
 	/** Right below the bar, for people who are further down. */
 	function toFirstPhoto() {
 		if (!results) return;
@@ -344,7 +332,7 @@
 	afterNavigate(({ shallow, type, from, to }) => {
 		if (shallow) return;
 		wentBack = type === 'popstate';
-		showCurrentChoice();
+		sectionRow?.showCurrent();
 		selection = undefined;
 		// Another section starts at its first photo.
 		if (type === 'link' && from?.route.id === to?.route.id) toFirstPhoto();
@@ -526,12 +514,7 @@
 						</Button>
 					</div>
 				{:else}
-					<nav
-						{@attach watchChoices}
-						aria-label={m.album_sections()}
-						data-sveltekit-preload-data="tap"
-						class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
-					>
+					<SectionRow bind:this={sectionRow}>
 						{@render sectionLink(
 							'',
 							m.albums_all(),
@@ -554,7 +537,7 @@
 								section.thumbUrl
 							)}
 						{/each}
-					</nav>
+					</SectionRow>
 				{/if}
 				<!-- On phones one menu holds all of it, so that the sections have room. -->
 				<PhotoSortMenu

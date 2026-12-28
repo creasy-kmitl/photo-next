@@ -200,6 +200,8 @@
 	"account_passkey_delete_what": "จะใช้ passkey นี้เข้าสู่ระบบไม่ได้อีก แต่เพิ่มใหม่ได้ทุกเมื่อ",
 	"account_passkey_failed": "ทำรายการไม่สำเร็จ ถ้าเข้าสู่ระบบไว้นานแล้ว ให้ออกและเข้าใหม่ก่อน",
 	"album_sections": "ช่วงงาน",
+	"sections_left": "เลื่อนไปทางซ้าย",
+	"sections_right": "เลื่อนไปทางขวา",
 	"album_empty": "ยังไม่มีรูปในอัลบั้มนี้",
 	"album_empty_hint": "ช่างภาพกำลังเตรียมรูปอยู่ แวะมาดูใหม่นะ",
 	"photo_number": "รูปที่ {number}",
