@@ -66,8 +66,8 @@ test('shows one section, from its first photo', async ({ page }) => {
 		'aria-current',
 		'true'
 	);
+	await expect(tiles(page).first()).not.toHaveAttribute('data-photo', first!);
 	await expect(tiles(page).first()).toBeInViewport();
-	expect(await tiles(page).first().getAttribute('data-photo')).not.toBe(first);
 });
 
 for (const width of [1280, 390]) {
@@ -312,8 +312,10 @@ test('Ctrl+A chooses every photo of the section, and none of the texts', async (
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('checkbox')).toHaveCount(0);
 
+	const before = (await tiles(page).first().getAttribute('data-photo'))!;
 	await sections(page).getByRole('link', { name: 'ฟุตบอล' }).click();
 	await expect(page).toHaveURL(/football/);
+	await expect(tiles(page).first()).not.toHaveAttribute('data-photo', before);
 	await page.keyboard.press('Meta+a');
 	await choosing(page, 199);
 	await page.keyboard.press('Escape');
@@ -1307,8 +1309,9 @@ test('the badge leaves out what is not known, and a hidden album has no code', a
 	await page.route(new RegExp(`${album}$`), async (route) => {
 		const response = await route.fetch();
 		const body = await response.text();
-		expect(body).toContain('hidden:false');
-		await route.fulfill({ response, body: body.replace('hidden:false', 'hidden:true') });
+		const [open, hidden] = [false, true].map((is) => String.raw`\"hidden\":${is}`);
+		expect(body).toContain(open);
+		await route.fulfill({ response, body: body.replace(open, hidden) });
 	});
 	await page.goto(album);
 	const answered = page.waitForResponse(/\/api\/v1\/photos\/[^/]+$/);
@@ -1505,7 +1508,7 @@ test('shows the newest photos first, or the oldest when people choose that', asy
 	// Other photos are at the chosen places then, so the choice goes away.
 	let arrive!: () => void;
 	const wait = new Promise<void>((done) => (arrive = done));
-	await page.route(/__data\.json/, async (route) => {
+	await page.route(/\/api\/v1\/albums\//, async (route) => {
 		await wait;
 		await route.continue();
 	});
@@ -1520,7 +1523,7 @@ test('shows the newest photos first, or the oldest when people choose that', asy
 	await expect.poll(first).toBe(oldest);
 	await expect(tiles(page).first()).toBeVisible();
 	await expect(page.getByRole('button', { name: 'เลือกรูป' })).toBeVisible();
-	await page.unroute(/__data\.json/);
+	await page.unroute(/\/api\/v1\/albums\//);
 	await sort.click();
 	await page.getByRole('menuitemradio', { name: 'ใหม่สุดก่อน' }).click();
 	await expect.poll(first).toBe(newest);

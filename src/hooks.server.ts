@@ -9,6 +9,8 @@ import { isSearchable } from '#lib/server/searchable.js';
 const language: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) =>
 		resolve(event, {
+			// The API client needs it, also when the browser takes over what the server loaded.
+			filterSerializedResponseHeaders: (name) => name === 'content-type',
 			transformPageChunk: ({ html }) =>
 				html
 					.replace('%paraglide.lang%', locale)

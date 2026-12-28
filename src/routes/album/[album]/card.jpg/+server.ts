@@ -3,7 +3,7 @@ import { getAlbum } from '#lib/server/album.js';
 import { createDb } from '#lib/server/db/index.js';
 import { withEnv } from '#lib/server/env.js';
 import { drawAlbumCard } from '#lib/server/link-card/album-card.js';
-import { cardVersion } from '#lib/server/link-card/card-version.js';
+import { cardVersion } from '#lib/card-version.js';
 import type { RequestHandler } from './$types';
 
 /** Cloudflare's own cache. There is none in `bun run dev`. */

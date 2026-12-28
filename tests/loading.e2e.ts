@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { logInWithCreasy } from './support/log-in';
 
 const album = '/album/color-sports-2026';
 
@@ -7,7 +8,7 @@ async function holdPages(page: Page) {
 	let release = () => {};
 	const released = new Promise<void>((resolve) => (release = resolve));
 	await page.route(
-		(url) => url.pathname.endsWith('__data.json'),
+		(url) => url.pathname.endsWith('__data.json') || url.pathname.startsWith('/api/v1/'),
 		async (route) => {
 			await released;
 			await route.continue();
@@ -45,17 +46,148 @@ test('the bar at the top says at once that a press worked', async ({ page }) => 
 	await expect(bar).toHaveCount(0);
 });
 
-test('a category is chosen at once, before its albums are here', async ({ page }) => {
+test('a category opens at once, with places for its albums', async ({ page }) => {
 	await page.goto('/');
 	const release = await holdPages(page);
+	const albums = page.getByRole('main').locator('a[href*="/album/"]');
 	const category = page.getByRole('link', { name: 'คอนเสิร์ต', exact: true });
 	await category.click();
 	await expect(category).toHaveAttribute('aria-current', 'true');
-	await expect(page).toHaveURL('/');
+	await expect(page).toHaveURL('/?category=concert');
+	await expect(page.locator('[data-skeletons]')).toBeVisible();
+	await expect(albums.first()).toBeHidden();
 
 	release();
-	await expect(page).toHaveURL('/?category=concert');
+	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
+	await expect(albums).toHaveCount(5);
 	await expect(category).toHaveAttribute('aria-current', 'true');
+});
+
+test('an album opens at once, with what its card said', async ({ page }) => {
+	await page.goto('/');
+	const card = page.getByRole('main').locator('a[href^="/album/"]').first();
+	const name = await card.getByRole('heading').innerText();
+	const address = (await card.getAttribute('href'))!;
+	const asked: string[] = [];
+	page.on('request', (request) => asked.push(request.url()));
+	const release = await holdPages(page);
+	await card.click();
+	await expect(page).toHaveURL(address);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+	await expect(page).toHaveTitle(new RegExp(`^${name}`));
+	await expect(page.locator('[data-skeletons]')).toBeVisible();
+
+	release();
+	await expect(page.locator('[data-photo]').first()).toBeVisible();
+	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
+	expect(asked.filter((url) => url.includes('__data.json'))).toEqual([]);
+});
+
+test('the way back shows what was there, in the same place', async ({ page }) => {
+	await page.goto('/');
+	const cards = page.getByRole('main').locator('a[href^="/album/"]');
+	await cards.nth(9).scrollIntoViewIfNeeded();
+	const place = await page.evaluate(() => scrollY);
+	expect(place).toBeGreaterThan(500);
+	await cards.nth(9).click();
+	await expect(page.locator('[data-photo]').first()).toBeVisible();
+
+	// Nothing arrives, so all of this was here already.
+	await holdPages(page);
+	await page.goBack();
+	await expect(cards).toHaveCount(12);
+	await expect(cards.nth(9)).toBeInViewport();
+	expect(await page.evaluate(() => scrollY)).toBe(place);
+	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
+});
+
+test('an album that is gone answers like on a first visit', async ({ page }) => {
+	await page.goto('/');
+	await page.route(
+		(url) => url.pathname.startsWith('/api/v1/albums/'),
+		(route) => route.fulfill({ status: 404, json: { status: 404 } })
+	);
+	await page.getByRole('main').locator('a[href^="/album/"]').first().click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
+	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
+});
+
+test('the way back from the login page leads to the same place', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.locator('#svelte-announcer')).toBeAttached();
+	await page.evaluate(() => scrollTo({ top: 1000, behavior: 'instant' }));
+	await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
+	const release = await holdPages(page);
+	await page
+		.getByRole('banner')
+		.getByRole('link', { name: 'เข้าสู่ระบบ' })
+		.evaluate((link: HTMLElement) => link.click());
+	await expect(page.locator('[data-page-coming]')).toBeVisible();
+	release();
+	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+	await page.goBack();
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+});
+
+test('without a connection an album offers to try again, and the list stays', async ({ page }) => {
+	await page.goto('/');
+	const cards = page.getByRole('main').locator('a[href^="/album/"]');
+	await cards.first().click();
+	await expect(page.locator('[data-photo]').first()).toBeVisible();
+
+	await page.route('**/api/v1/**', (route) => route.abort());
+	await page.goBack();
+	const failed = page.waitForEvent('requestfailed');
+	await expect(cards).toHaveCount(12);
+	await failed.catch(() => {});
+	await page.waitForTimeout(300);
+	await expect(cards).toHaveCount(12);
+
+	await cards.nth(1).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('เปิดหน้านี้ไม่ได้');
+	await expect(page.getByRole('link', { name: 'ลองใหม่' })).toBeVisible();
+});
+
+test('an open photo stays the same when newer ones arrive', async ({ page }) => {
+	await page.goto('/');
+	const card = page.getByRole('main').locator('a[href^="/album/"]').first();
+	await card.click();
+	const photos = page.locator('[data-photo]');
+	await expect(photos.first()).toBeVisible();
+	const third = (await photos.nth(2).getAttribute('data-photo'))!;
+	await page.goBack();
+	await expect(card).toBeVisible();
+
+	let release!: () => void;
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.route(/\/api\/v1\/albums\/[^/]+\/photos\?/, async (route) => {
+		const response = await route.fetch();
+		const body = (await response.json()) as { photos: unknown[]; total: number };
+		body.photos.shift();
+		await released;
+		await route.fulfill({ response, json: { ...body, total: body.total - 1 } });
+	});
+	await card.click();
+	await photos.nth(2).click();
+	await expect(page).toHaveURL(new RegExp(`photo=${third}`));
+	const answered = page.waitForResponse(/\/photos\?/);
+	release();
+	await (await answered).finished();
+	await page.waitForTimeout(300);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(photos.nth(2)).toHaveAttribute('data-photo', third);
+});
+
+test('favorites ask for a login when it ended meanwhile', async ({ page }) => {
+	await page.goto('/login?returnTo=/');
+	await logInWithCreasy(page, 'nid');
+	await page.goto(album);
+	await expect(page.locator('#svelte-announcer')).toBeAttached();
+	await page.context().clearCookies();
+	await page.getByRole('link', { name: 'ภาพที่ถูกใจ' }).click();
+	await expect(page.getByText('ฟีเจอร์นี้ต้องเข้าสู่ระบบก่อน')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'เปิดหน้านี้ไม่ได้' })).toHaveCount(0);
 });
 
 for (const width of [390, 1280]) {
@@ -103,35 +235,46 @@ test('another order of the photos waits in the same way', async ({ page }) => {
 	await expect(page.locator('[data-photo]').first()).toBeVisible();
 });
 
-test('only the last chosen order ends the wait', async ({ page }) => {
+test('an order that was here before shows at once, and a late answer does not replace it', async ({
+	page
+}) => {
 	await page.goto(album);
-	const releases: (() => void)[] = [];
-	await page.route(
-		(url) => url.pathname.endsWith('__data.json'),
-		async (route) => {
-			await new Promise<void>((resolve) => releases.push(resolve));
-			await route.continue();
-		}
-	);
+	const first = page.locator('[data-photo]').first();
+	const newest = (await first.getAttribute('data-photo'))!;
+	const release = await holdPages(page);
 	const sort = page.getByRole('button', { name: 'เรียงรูปตาม' });
 	const places = page.locator('[data-skeletons]');
-	for (const [index, order] of ['เก่าสุดก่อน', 'ใหม่สุดก่อน'].entries()) {
+	const choose = async (order: string) => {
 		await sort.click();
 		await page.getByRole('menuitemradio', { name: order }).click();
-		await expect.poll(() => releases.length).toBe(index + 1);
-	}
+	};
+	await choose('เก่าสุดก่อน');
 	await expect(places).toBeVisible();
-
-	const answered = page.waitForResponse((response) => response.url().includes('__data.json'));
-	releases[0]();
-	await (await answered).finished();
-	await page.waitForTimeout(200);
-	await expect(places).toBeVisible();
-	await expect(sort).toContainText('ใหม่สุดก่อน');
-
-	releases[1]();
+	await choose('ใหม่สุดก่อน');
 	await expect(places).toHaveCount(0);
+	await expect(first).toHaveAttribute('data-photo', newest);
+
+	const late = page.waitForResponse(/sort=oldest/);
+	release();
+	await (await late).finished();
+	await page.waitForTimeout(200);
+	await expect(first).toHaveAttribute('data-photo', newest);
 	await expect(sort).toContainText('ใหม่สุดก่อน');
+});
+
+test('keys leave the old photos alone while others are on their way', async ({ page }) => {
+	await page.goto(album);
+	const release = await holdPages(page);
+	const sections = page.getByRole('navigation', { name: 'ช่วงงาน' });
+	await sections.locator('a[href$="section=football"]').click();
+	await expect(page.locator('[data-skeletons]')).toBeVisible();
+	await page.keyboard.press('Control+a');
+	await expect(page.getByRole('button', { name: 'กำลังเลือก' })).toHaveCount(0);
+
+	release();
+	await expect(page.locator('[data-photo]').first()).toBeVisible();
+	await page.keyboard.press('Control+a');
+	await expect(page.getByRole('button', { name: 'กำลังเลือก' })).toHaveText('กำลังเลือก 199');
 });
 
 test('on the way back between sections the page stays where it is', async ({ page }) => {
@@ -175,7 +318,7 @@ test('a photo under the mouse fetches nothing ahead', async ({ page }) => {
 	page.on('request', (request) => asked.push(request.url()));
 	await page.locator('[data-photo]').nth(1).hover();
 	await page.waitForTimeout(300);
-	expect(asked.filter((url) => url.includes('__data.json'))).toEqual([]);
+	expect(asked.filter((url) => /__data\.json|\/api\//.test(url))).toEqual([]);
 });
 
 test('the login buttons wait together, and work again after coming back', async ({ page }) => {
@@ -247,19 +390,19 @@ test('a cover that is still loading shows when its album becomes the first', asy
 	await expect(cover).toHaveCSS('opacity', '1');
 });
 
-test('waits in the place of the albums, and leaves the search box', async ({ page }) => {
+test('a search waits in the place of the albums, and leaves the search box', async ({ page }) => {
 	await page.goto('/');
 	const albums = page.getByRole('main').locator('a[href*="/album/"]');
 	const release = await holdPages(page);
 	const search = page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' });
 	await search.fill('Freshy');
-	await expect(loading(page)).toBeVisible();
+	await expect(page.locator('[data-skeletons]')).toBeVisible();
 	await expect(albums.first()).toBeHidden();
 	await expect(search).toBeFocused();
 
 	release();
 	await expect(albums.first()).toHaveAttribute('href', /freshy/);
-	await expect(loading(page)).toBeHidden();
+	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
 });
 
 test('shows nothing for a short wait', async ({ page }) => {

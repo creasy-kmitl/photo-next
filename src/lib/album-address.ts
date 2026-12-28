@@ -15,7 +15,11 @@ export function albumAddress({ q, category, year, sort, page = 1 }: AlbumList) {
 }
 
 /** What an address of the home page asks for: the reverse of `albumAddress`. */
-export function readAlbumAddress({ searchParams }: URL): AlbumList & { page: number } {
+export function readAlbumAddress({
+	searchParams
+}: {
+	searchParams: Pick<URLSearchParams, 'get'>;
+}): AlbumList & { page: number } {
 	const read = (name: string) => searchParams.get(name)?.trim().slice(0, 100) ?? '';
 	const page = Number(read('page'));
 	const year = read('year');

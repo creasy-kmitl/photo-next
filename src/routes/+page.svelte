@@ -2,7 +2,8 @@
 	import { tick } from 'svelte';
 	import ImagesIcon from '@lucide/svelte/icons/images';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { navigating, page } from '$app/state';
+	import { page } from '$app/state';
+	import { arriving } from '#lib/arriving.svelte.js';
 	import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
 	import riding from '#lib/assets/riding.svg';
 	import ridingStill from '#lib/assets/riding-still.svg';
@@ -10,10 +11,10 @@
 	import unpluggedStill from '#lib/assets/unplugged-still.svg';
 	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
 	import AlbumCard from '#lib/components/album-card.svelte';
+	import AlbumSkeletons from '#lib/components/album-skeletons.svelte';
 	import AlbumSearch from '#lib/components/album-search.svelte';
 	import AlbumSortMenu from '#lib/components/album-sort-menu.svelte';
 	import AlbumYearMenu from '#lib/components/album-year-menu.svelte';
-	import LoadingScene from '#lib/components/loading-scene.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import PageHead from '#lib/components/page-head.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
@@ -21,8 +22,9 @@
 	import SiteHeader from '#lib/components/site-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
+	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
 	import { localized } from '#lib/localized.js';
-	import { atOnce, slowNavigation } from '#lib/slow-navigation.svelte.js';
+	import { atOnce, longWait } from '#lib/slow-navigation.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { topBar } from '#lib/top-bar.svelte.js';
 	import type { PageProps } from './$types';
@@ -32,19 +34,14 @@
 	let query = $state(page.url.searchParams.get('q') ?? '');
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
-	const noAlbums = $derived(!data.filtered && !data.albums.length);
+	const list = arriving(() => data.list);
+	/** The albums on the page. Undefined on a first visit from another page, until they are here. */
+	const shown = $derived(list.last);
+	const noAlbums = $derived(shown && !shown.filtered && !shown.albums.length);
 
-	// The newest choice, also while its list is still loading. The next choice builds on it.
-	const latest = $derived(
-		navigating.to?.route.id === '/' ? readAlbumAddress(navigating.to.url) : data
-	);
-
-	// Another list of albums. Going to another page is covered by the layout. The old list fades at
-	// once, so the picture is only for a wait that is really long.
-	const sameList: Parameters<typeof slowNavigation>[0] = (from, to) =>
-		from?.route.id === '/' && to.route.id === '/';
-	const waiting = slowNavigation(sameList, atOnce);
-	const slow = slowNavigation(sameList, 1000);
+	// The address changes at once, before its list is here. The next choice builds on it.
+	const latest = $derived(readAlbumAddress(page.url));
+	const waiting = longWait(() => !list.current, atOnce);
 
 	/** The address of a search for what is in the box now. Any change starts again at page 1. */
 	const address = (change: Partial<Parameters<typeof albumAddress>[0]> = {}) =>
@@ -129,7 +126,7 @@
 			return;
 		}
 		stopWaiting();
-		query = data.q;
+		query = latest.q;
 	});
 </script>
 
@@ -140,11 +137,11 @@
 	description={m.footer()}
 	path={albumAddress({
 		q: '',
-		category: data.category,
+		category: latest.category,
 		sort: albumSorts[0],
-		page: data.page
+		page: latest.page
 	})}
-	listed={!data.q}
+	listed={!latest.q}
 />
 
 {#snippet categoryLink(slug: string, name: string)}
@@ -166,7 +163,7 @@
 			small
 			bind:query
 			bind:input={barInput}
-			filter={data}
+			filter={latest}
 			onsearch={(delay: number) => {
 				chosenInBar = true;
 				show({}, delay);
@@ -186,14 +183,14 @@
 					<AlbumSearch
 						bind:query
 						bind:input={pageInput}
-						filter={data}
+						filter={latest}
 						onsearch={(delay: number) => show({}, delay)}
 					/>
 				</div>
 				<!-- With only one year there is nothing to choose. -->
-				{#if data.years.length > 1 || data.year}
+				{#if (shown && shown.years.length > 1) || latest.year}
 					<AlbumYearMenu
-						years={data.years}
+						years={shown?.years ?? []}
 						year={latest.year}
 						onselect={(year: number | undefined) => show({ year })}
 					/>
@@ -217,33 +214,33 @@
 					class="-mx-4 -my-1 flex shrink-0 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 sm:-mx-0.5 sm:px-0.5"
 				>
 					{@render categoryLink('', m.albums_all())}
-					{#each data.categories as { slug, name, nameEn } (slug)}
-						{@render categoryLink(slug, localized(name, nameEn))}
-					{/each}
+					{#if shown}
+						{#each shown.categories as { slug, name, nameEn } (slug)}
+							{@render categoryLink(slug, localized(name, nameEn))}
+						{/each}
+					{:else}
+						{#each [6, 5, 7] as width (width)}
+							<Skeleton class="h-9 shrink-0" style="width: {width}rem" />
+						{/each}
+					{/if}
 				</nav>
 			</div>
 		{/if}
 
 		<!-- Never hidden, so that showFirstResults() can always tell where the list starts. -->
 		<div bind:this={results}>
-			<!-- Always here for screen readers. While empty, it takes no space. -->
-			<div role="status" class={slow.current ? 'flex justify-center py-10' : 'absolute'}>
-				{#if slow.current}
-					<LoadingScene />
-				{/if}
-			</div>
-
+			<!-- Always here, because screen readers only announce what changes inside it. -->
+			<p class="sr-only" role="status">{waiting.current ? m.loading() : ''}</p>
+			{#if waiting.current}
+				<AlbumSkeletons count={shown?.albums.length} />
+			{/if}
 			<!-- Hidden and not removed, so that the pictures do not load again if the list stays. -->
-			<div
-				class={[
-					'flex flex-col gap-5 transition-opacity duration-200',
-					waiting.current && 'opacity-40',
-					slow.current && 'hidden'
-				]}
-			>
-				{#if data.albums.length}
+			<div class={['flex flex-col gap-5', waiting.current && 'hidden']}>
+				{#if !shown}
+					<!-- Nothing yet. The empty places above come a moment later. -->
+				{:else if shown.albums.length}
 					<div class="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-						{#each data.albums as album, index (album.slug)}
+						{#each shown.albums as album, index (album.slug)}
 							<AlbumCard {album} first={index === 0} />
 						{/each}
 					</div>
@@ -280,11 +277,11 @@
 					</Empty.Root>
 				{/if}
 
-				{#if data.pages > 1}
+				{#if shown && shown.pages > 1}
 					<div class="mt-6">
 						<Pagination
 							page={latest.page}
-							pages={data.pages}
+							pages={shown.pages}
 							address={(page: number) => address({ page })}
 						/>
 					</div>

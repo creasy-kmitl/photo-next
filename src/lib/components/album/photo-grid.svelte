@@ -15,6 +15,8 @@
 
 	type Props = {
 		photos: AlbumPhotos;
+		/** Other photos are on their way. */
+		waiting: boolean;
 		layout: PhotoLayout;
 		href: (photo: AlbumPhoto) => string;
 		onopen: (index: number) => void;
@@ -32,6 +34,7 @@
 	};
 	let {
 		photos,
+		waiting,
 		layout,
 		href,
 		onopen,
@@ -90,6 +93,7 @@
 	const picker = new PhotoPicker({
 		list: () => list,
 		photos: () => photos,
+		waiting: () => waiting,
 		selection: () => selection,
 		start: () => onstart(),
 		stop: () => onstop(),

@@ -3,19 +3,39 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import touchIcon from '#lib/assets/apple-touch-icon.png';
 	import { onMount } from 'svelte';
+	import { navigating, page } from '$app/state';
+	import { forgetArrivals, startArriving } from '#lib/arriving.svelte.js';
 	import LoadingBar from '#lib/components/loading-bar.svelte';
 	import LoadingScene from '#lib/components/loading-scene.svelte';
+	import PageComing from '#lib/components/page-coming.svelte';
 	import { preloadLoadingPicture } from '#lib/loading-picture.js';
-	import { slowNavigation } from '#lib/slow-navigation.svelte.js';
+	import { atOnce, slowNavigation } from '#lib/slow-navigation.svelte.js';
 	import { uploads } from '#lib/uploads.svelte.js';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 
-	// A change of the same page, such as a search on the home page, shows its own wait.
-	const slow = slowNavigation((from, to) => from?.route.id !== to.route.id);
+	// Another page. The parts of the account page and of the studio show their own wait.
+	const part = (id?: string | null) => id?.split('/')[1];
+	const another: Parameters<typeof slowNavigation>[0] = (from, to) =>
+		part(from?.route.id) !== part(to.route.id);
+	// Pages that the server has to allow first. The others open at once and show their own wait.
+	const asksFirst = ['login', 'account', 'studio'];
+	const waiting = slowNavigation(
+		(from, to) => another(from, to) && asksFirst.includes(part(to.route.id) ?? ''),
+		atOnce
+	);
+	const slow = slowNavigation(another, 3000);
 
-	onMount(preloadLoadingPicture);
+	onMount(() => {
+		startArriving();
+		preloadLoadingPicture();
+	});
+	// Albums, and the names on photos, can be changed there. Nobody may see how they were.
+	const changesThings = $derived(['account', 'studio'].includes(part(page.route.id) ?? ''));
+	$effect(() => {
+		if (changesThings) forgetArrivals();
+	});
 </script>
 
 <svelte:head>
@@ -23,7 +43,13 @@
 	<link rel="apple-touch-icon" href={touchIcon} />
 </svelte:head>
 
-{@render children()}
+<div class="contents" inert={waiting.current}>{@render children()}</div>
+{#if waiting.current && !slow.current}
+	<!-- Lies over the old page, which keeps its height, so that people find their place on the way back. -->
+	<div class="fixed inset-0 z-40 overflow-hidden bg-background" data-page-coming>
+		<PageComing route={navigating.to?.route.id ?? ''} user={data.user} />
+	</div>
+{/if}
 
 <!-- Here, so that photos go on uploading while people look at other pages. -->
 {#if uploads.items.length || uploads.tight}

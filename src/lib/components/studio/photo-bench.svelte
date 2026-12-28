@@ -34,6 +34,7 @@
 	import SectionsDialog from './sections-dialog.svelte';
 	import { savedPhotos, StudioPhotos, type StudioFilter } from './studio-photos.svelte';
 	import type { StudioPhoto, StudioPhotoPage } from './types';
+	import TileSkeletons from './tile-skeletons.svelte';
 	import UploadButton from './upload-button.svelte';
 
 	/** Make a new one for every album. */
@@ -41,6 +42,8 @@
 		draft: AlbumDraft;
 		/** The photos that the address asks for. */
 		photos: { filter: StudioFilter; sort: PhotoSort; first: StudioPhotoPage };
+		/** Other photos that are on their way. */
+		coming?: StudioFilter;
 		isAdmin: boolean;
 		dragging: Dragging;
 		address: (place: StudioFilter) => string;
@@ -49,7 +52,7 @@
 		/** Lies over the photos while files are dragged. */
 		cover: Snippet;
 	};
-	let { draft, photos: asked, isAdmin, dragging, address, say, cover }: Props = $props();
+	let { draft, photos: asked, coming, isAdmin, dragging, address, say, cover }: Props = $props();
 	const album = $derived(draft.album);
 
 	const { filter, sort, first } = $derived(asked);
@@ -63,6 +66,8 @@
 		)
 	);
 	const section = $derived(filter.section);
+	/** What people chose last. */
+	const chosen = $derived(coming ?? filter);
 
 	let selection = $state.raw<PhotoSelection>();
 	let list = $state<HTMLElement>();
@@ -206,7 +211,7 @@
 	});
 	function onkeydown(event: KeyboardEvent) {
 		// Not while a phone or tablet shows the details in its place.
-		if (!list?.offsetParent || draft.saving) return;
+		if (!list?.offsetParent || draft.saving || coming) return;
 		picker.onkeydown(event);
 		const inPage = !(event.target as Element).closest?.(
 			'input, textarea, [contenteditable], [role=dialog], [role=alertdialog], [role=menu]'
@@ -370,16 +375,21 @@
 					class="-my-1 -ml-4 flex min-w-0 flex-1 [scrollbar-width:none] gap-2 overflow-x-auto py-1 pl-4"
 					{@attach scrollWhileDragging}
 				>
-					{@render choice({}, m.albums_all(), album.photos, !section && !filter.unsorted)}
+					{@render choice({}, m.albums_all(), album.photos, !chosen.section && !chosen.unsorted)}
 					{#each album.sections as { slug, name, nameEn, photos } (slug)}
-						{@render choice({ section: slug }, localized(name, nameEn), photos, slug === section)}
+						{@render choice(
+							{ section: slug },
+							localized(name, nameEn),
+							photos,
+							slug === chosen.section
+						)}
 					{/each}
 					{#if album.sections.length && (album.unsorted || filter.unsorted)}
 						{@render choice(
 							{ unsorted: true },
 							m.sections_unsorted(),
 							album.unsorted,
-							Boolean(filter.unsorted)
+							Boolean(chosen.unsorted)
 						)}
 					{/if}
 					<Button variant="ghost" onclick={() => (sorting = true)}>
@@ -528,6 +538,9 @@
 				</Empty.Root>
 			{/if}
 		</div>
+		{#if coming}
+			<div class="absolute inset-0 z-10 overflow-hidden bg-background"><TileSkeletons /></div>
+		{/if}
 		{@render cover()}
 	</div>
 </div>
