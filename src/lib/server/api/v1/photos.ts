@@ -81,6 +81,9 @@ export const photos = new Elysia()
 								height: pixels('Height of the original in pixels, or null if unknown'),
 								thumbUrl: textOrNull('Address of a small copy, for lists'),
 								previewUrl: textOrNull('Address of a larger copy, for full screen'),
+								blurUrl: textOrNull(
+									'A few pixels of the photo as a `data:` address, to show until a copy is here, or null if there are none'
+								),
 								uploader: t.Union(
 									[
 										t.Object({

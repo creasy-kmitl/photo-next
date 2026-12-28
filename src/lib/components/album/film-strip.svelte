@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { AlbumPhotos } from '#lib/album-photos.svelte.js';
+	import { blurBehind } from '#lib/blur.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { lessMotion } from '#lib/less-motion.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -86,7 +87,7 @@
 				aria-current={place === index ? 'true' : undefined}
 				onclick={() => onselect(place)}
 				class="absolute top-3 size-13 overflow-hidden rounded-md bg-muted p-0 opacity-50 transition-opacity hover:opacity-100 aria-[current]:opacity-100 aria-[current]:ring-2 aria-[current]:ring-white"
-				style="left: {side + place * step + 3}px"
+				style="left: {side + place * step + 3}px; {blurBehind(photo?.blurUrl ?? null) ?? ''}"
 			>
 				{#if photo}
 					<img

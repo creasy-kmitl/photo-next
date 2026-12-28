@@ -147,6 +147,13 @@ test('people choose where the photos of an album go, and connect it on the way',
 	expect((await warmUp).status()).toBe(204);
 	const listed = await request.get(`/api/internal/albums/${id}/photos`);
 	const { photos } = (await listed.json()) as { photos: { id: string }[] };
+	// This browser made the blur, and the two photos have different colours.
+	const shown = await request.get(`/api/v1/albums/${id}/photos`);
+	const blurs = ((await shown.json()) as { photos: { blurUrl: string }[] }).photos.map(
+		({ blurUrl }) => blurUrl
+	);
+	expect(blurs).toEqual([1, 2].map(() => expect.stringMatching(/^data:image\/bmp;base64,/)));
+	expect(new Set(blurs).size).toBe(2);
 	const original = await request.get(`/api/v1/photos/${photos[0].id}/download`);
 	expect(original.status()).toBe(200);
 	expect((await original.body()).subarray(0, 2).toString('hex')).toBe('ffd8');

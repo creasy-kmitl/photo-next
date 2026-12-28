@@ -25,6 +25,7 @@ export class ConvertFailed extends HTTPError.id('convert-failed', 502) {}
 export type Copies = {
 	thumb: Uint8Array;
 	preview: Uint8Array;
+	blur?: string;
 	/** Of the original, the way it is shown. */
 	width: number;
 	height: number;
@@ -51,7 +52,7 @@ export async function finishPhoto(
 	{ takenAt, exif, width, height, ...copies }: Copies,
 	userId: string
 ) {
-	const thumb = copy(copies.thumb, thumbSide);
+	const thumb = { ...copy(copies.thumb, thumbSide), blur: copies.blur };
 	const preview = copy(copies.preview, previewSide);
 	const albumId = await findAlbumId(db, slugOrId, true);
 	if (!albumId) return;

@@ -14,7 +14,7 @@ import {
 	renameSection
 } from '../../sections';
 import { storageChoices } from '../../storage/connection';
-import { text } from '../fields';
+import { blur, text } from '../fields';
 import { problem } from '../problem';
 import { found, requireScope } from '../request';
 import { albumParams } from './albums';
@@ -102,11 +102,16 @@ const db = () => createDb(getEnv().DB);
 
 class PictureTooLarge extends HTTPError.id('picture-too-large', 413) {}
 
-async function takePicture(album: string, which: 'cover' | 'logo', request: Request) {
+async function takePicture(
+	album: string,
+	which: 'cover' | 'logo',
+	request: Request,
+	blur?: string
+) {
 	const user = requireScope('albums:write');
 	const size = Number(request.headers.get('content-length') ?? Infinity);
 	if (!(size <= largestCopy)) throw new PictureTooLarge();
-	const picture = new Uint8Array(await request.arrayBuffer());
+	const picture = { bytes: new Uint8Array(await request.arrayBuffer()), blur };
 	const stored = found(await setAlbumPicture(db(), album, which, picture, user.id));
 	afterwards(() => cleanUp(db()));
 	return stored;
@@ -201,9 +206,10 @@ export const manageAlbums = new Elysia()
 				requestBody: pictureBody('image/jpeg')
 			},
 			params: albumParams,
+			query: t.Object({ blur: blur('cover') }),
 			response: newPicture
 		},
-		({ params, request }) => takePicture(params.album, 'cover', request)
+		({ params, query, request }) => takePicture(params.album, 'cover', request, query.blur)
 	)
 	.put(
 		'/albums/:album/logo',

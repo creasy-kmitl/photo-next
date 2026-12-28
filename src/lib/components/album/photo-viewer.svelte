@@ -14,6 +14,7 @@
 	import FilmStrip from './film-strip.svelte';
 	import FavoriteButton from './favorite-button.svelte';
 	import ShareButton from './share-button.svelte';
+	import ViewerPhoto from './viewer-photo.svelte';
 
 	type Props = {
 		photos: AlbumPhotos;
@@ -174,14 +175,7 @@
 						aria-hidden={place !== index}
 					>
 						{#if item}
-							<!-- The small copy is there at once and stays behind until the large one is here. -->
-							<img
-								src={item.previewUrl ?? item.thumbUrl}
-								alt={m.photo_number({ number: place + 1 })}
-								draggable="false"
-								class="size-full bg-contain bg-center bg-no-repeat object-contain select-none"
-								style:background-image={item.thumbUrl && `url("${item.thumbUrl}")`}
-							/>
+							<ViewerPhoto photo={item} alt={m.photo_number({ number: place + 1 })} />
 						{:else}
 							<div class="flex size-full items-center justify-center text-sm text-muted-foreground">
 								{photos.failed ? m.photos_failed() : m.loading()}

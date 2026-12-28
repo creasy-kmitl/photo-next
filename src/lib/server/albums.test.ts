@@ -186,6 +186,7 @@ test('counts only photos that are ready', async () => {
 			date: '2026-09-12',
 			photos: 2,
 			coverUrl: null,
+			coverBlurUrl: null,
 			logoUrl: null
 		}
 	]);

@@ -14,6 +14,7 @@ import { photoFacts } from '../src/lib/photo-facts';
 import { coverSide, logoSide, previewSide, thumbSide } from '../src/lib/picture-sizes';
 import * as schema from '../src/lib/server/db/schema';
 import { publicKey, publicUrl } from '../src/lib/server/public-files';
+import { readBlur } from './read-blur';
 import { slugify } from '../src/lib/slug';
 
 // Cameras seldom write a time zone, and these events were in Thailand.
@@ -108,6 +109,7 @@ async function picture(
 		size: size ?? readFileSync(path).byteLength,
 		width,
 		height,
+		blur: kind === 'photo_thumb' || kind === 'album_thumbnail' ? await readBlur(path) : null,
 		uploadedBy,
 		createdAt
 	});

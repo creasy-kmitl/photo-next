@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { toBlur } from '../blur';
 import { openLocalD1 } from '../../../scripts/local-d1';
 import { app } from './api';
 import type { AuthUser } from './auth';
@@ -122,11 +123,13 @@ const sendCopies = (
 	{
 		thumb = jpeg(800, 600),
 		preview = jpeg(2048, 1536),
+		blur,
 		as = 'staff',
 		...more
 	}: {
 		thumb?: ReturnType<typeof jpeg>;
 		preview?: ReturnType<typeof jpeg>;
+		blur?: string;
 		as?: NonNullable<Parameters<typeof ask>[2]>['as'];
 		[detail: string]: unknown;
 	} = {}
@@ -134,6 +137,7 @@ const sendCopies = (
 	const body = new FormData();
 	body.set('thumb', new File([thumb], 'thumb.jpg', { type: 'image/jpeg' }));
 	body.set('preview', new File([preview], 'preview.jpg', { type: 'image/jpeg' }));
+	if (blur !== undefined) body.set('blur', blur);
 	body.set('details', JSON.stringify({ width: 4000, height: 3000, ...more }));
 	return ask('PUT', `v1/albums/${album}/photos/${photo as string}/copies`, { as, body });
 };
@@ -612,6 +616,32 @@ test('shows a photo once it has its small copies', async () => {
 	expect((await ask('GET', `v1/albums/${id}`)).body.photos).toBe(1);
 	expect((await albumRow(id)).thumbnailFileId).not.toBeNull();
 	expect((await upload(id, 'picture')).body).toMatchObject({ duplicate: true, ready: true });
+});
+
+test('keeps the blur of a photo and a cover, and takes nothing else for one', async () => {
+	const blur = toBlur({ width: 1, height: 1, data: [1, 2, 3, 255] });
+	const elsewhere = 'https://example.com/a.bmp';
+	const { id } = await albumWith('Blur');
+	const { body } = await upload(id, 'picture');
+	expect((await sendCopies(id, body.id, { blur: elsewhere })).status).toBe(422);
+	expect((await sendCopies(id, body.id, { blur })).status).toBe(200);
+	expect((await ask('GET', `v1/albums/${id}/photos`)).body.photos).toMatchObject([
+		{ blurUrl: blur }
+	]);
+
+	// The first photo is the cover, until the album gets its own.
+	await ask('PATCH', `v1/albums/${id}`, { json: { visibility: 'publish' } });
+	const cover = async () => (await ask('GET', 'v1/albums')).body.albums;
+	expect(await cover()).toMatchObject([{ coverBlurUrl: blur }]);
+	const own = toBlur({ width: 1, height: 1, data: [9, 9, 9, 255] });
+	const put = (value: string) =>
+		ask('PUT', `v1/albums/${id}/cover?${new URLSearchParams({ blur: value })}`, {
+			body: jpeg(1200, 800),
+			headers: { 'content-length': '100' }
+		});
+	expect((await put(elsewhere)).status).toBe(422);
+	expect((await put(own)).status).toBe(200);
+	expect(await cover()).toMatchObject([{ coverBlurUrl: own }]);
 });
 
 test('a photo that is there already is still put in the section', async () => {

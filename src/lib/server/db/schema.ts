@@ -226,6 +226,8 @@ export const file = snakeCase.table('file', {
 	size: integer().notNull(),
 	width: integer(),
 	height: integer(),
+	/** A few pixels of it as a `data:` address, to show until it is here. */
+	blur: text(),
 	uploadedBy: text()
 		.notNull()
 		.references(() => user.id),
