@@ -536,6 +536,7 @@
 	],
 	"photos_delete_failed": "Not all of them were deleted. Try again.",
 	"studio_resize": "Resize: {panel}",
+	"photos_more": "More options",
 	"photos_sort": "Sort photos by",
 	"photos_sort_newest": "Newest first",
 	"photos_sort_oldest": "Oldest first",

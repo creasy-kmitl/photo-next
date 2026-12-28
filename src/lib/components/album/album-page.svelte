@@ -26,6 +26,7 @@
 	import LoginDialog from '#lib/components/album/login-dialog.svelte';
 	import PhotoGrid from '#lib/components/album/photo-grid.svelte';
 	import PhotoSkeletons from '#lib/components/album/photo-skeletons.svelte';
+	import PhotosMenu from '#lib/components/album/photos-menu.svelte';
 	import PhotoViewer from '#lib/components/album/photo-viewer.svelte';
 	import ShareButton from '#lib/components/album/share-button.svelte';
 	import Slideshow from '#lib/components/album/slideshow.svelte';
@@ -266,6 +267,8 @@
 		);
 	});
 	let startButton = $state<HTMLElement | null>(null);
+	/** Takes the place of `startButton` on phones. */
+	let menuButton = $state<HTMLElement | null>(null);
 	let stopButton = $state<HTMLElement | null>(null);
 	/** Moves the focus along when what had it is gone: to the same photo, or to the button that undoes this. */
 	async function keepFocus() {
@@ -274,7 +277,10 @@
 		await tick();
 		if (before?.isConnected) return;
 		if (place !== undefined) grid?.focus(place);
-		else (selection ? stopButton : startButton)?.focus({ preventScroll: true });
+		else {
+			const start = startButton?.checkVisibility() ? startButton : menuButton;
+			(selection ? stopButton : start)?.focus({ preventScroll: true });
+		}
 	}
 	function startChoosing() {
 		void keepFocus();
@@ -363,20 +369,30 @@
 	hidden={album.hidden}
 />
 
-{#snippet choice(href: string, current: boolean, text: string, photos?: number, picture?: Snippet)}
+<!-- `pictureOnly` hides the text on phones, for a picture that everyone knows. -->
+{#snippet choice(
+	href: string,
+	current: boolean,
+	text: string,
+	photos?: number,
+	picture?: Snippet,
+	pictureOnly?: boolean
+)}
 	<Button
 		{href}
 		variant="outline"
 		class={[
 			'h-11 rounded-album bg-transparent aria-[current]:bg-foreground aria-[current]:text-background',
-			picture && 'pl-1'
+			picture && 'pl-1',
+			pictureOnly && 'max-sm:pr-1'
 		]}
 		aria-current={current ? 'true' : undefined}
 		data-sveltekit-reset={false}
 	>
 		{@render picture?.()}
-		<span class="flex flex-col items-start pt-0.5">
-			<span class="leading-4.5">{text}</span>
+		<span class={['flex flex-col items-start pt-0.5', pictureOnly && 'max-sm:sr-only']}>
+			<!-- Phones have room for more than one section this way. -->
+			<span class="leading-4.5 max-sm:max-w-28 max-sm:truncate">{text}</span>
 			{#if photos !== undefined}
 				<span class="text-xs leading-4 font-normal opacity-70">
 					{m.album_photos({ count: photos, text: number.format(photos) })}
@@ -406,7 +422,7 @@
 
 {#snippet heart()}
 	<span
-		class="flex size-8.5 items-center justify-center rounded-[calc(var(--album-corner)-5px)] bg-muted text-foreground"
+		class="flex size-8.5 items-center justify-center rounded-[calc(var(--album-corner)-5px)] bg-muted text-foreground max-sm:bg-transparent max-sm:text-current"
 	>
 		<HeartIcon class="size-4.5" />
 	</span>
@@ -527,7 +543,8 @@
 							chosen.favorites,
 							m.photos_favorites(),
 							user ? favorites.count : undefined,
-							heart
+							heart,
+							true
 						)}
 						{#each album.sections as section (section.slug)}
 							{@render sectionLink(
@@ -539,15 +556,30 @@
 						{/each}
 					</nav>
 				{/if}
-				<!-- On phones only the icon shows, as in the layout menu. -->
+				<!-- On phones one menu holds all of it, so that the sections have room. -->
 				<PhotoSortMenu
 					sort={chosen.sort}
 					onselect={(sort: PhotoSort) => void changeSort(sort)}
 					disabled={!photos.total}
-					class="h-11 rounded-album"
-					labelClass="max-sm:sr-only"
+					class="h-11 rounded-album max-sm:hidden"
 				/>
-				<LayoutMenu {layout} onselect={changeLayout} disabled={!photos.total} />
+				<LayoutMenu
+					{layout}
+					onselect={changeLayout}
+					disabled={!photos.total}
+					class="max-sm:hidden"
+				/>
+				<PhotosMenu
+					bind:ref={menuButton}
+					sort={chosen.sort}
+					onsort={(sort: PhotoSort) => void changeSort(sort)}
+					{layout}
+					onlayout={changeLayout}
+					onchoose={selection ? undefined : startChoosing}
+					waiting={waiting.current}
+					disabled={!photos.total}
+					class="sm:hidden"
+				/>
 				{#if selection}
 					<DownloadButton
 						bind:this={downloadButton}
@@ -561,7 +593,7 @@
 					<Button
 						bind:ref={startButton}
 						variant="outline"
-						class="h-11 rounded-album bg-transparent"
+						class="h-11 rounded-album bg-transparent max-sm:hidden"
 						disabled={!photos.total || waiting.current}
 						onclick={startChoosing}
 					>
