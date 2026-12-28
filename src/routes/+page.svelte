@@ -4,6 +4,8 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
+	import riding from '#lib/assets/riding.svg';
+	import ridingStill from '#lib/assets/riding-still.svg';
 	import unplugged from '#lib/assets/unplugged.svg';
 	import unpluggedStill from '#lib/assets/unplugged-still.svg';
 	import { albumSorts, type AlbumSort } from '#lib/album-sort.js';
@@ -248,7 +250,12 @@
 				{:else if noAlbums}
 					<Empty.Root class="flex-none rounded-2xl border">
 						<Empty.Header>
-							<Empty.Media variant="icon"><ImagesIcon /></Empty.Media>
+							<Empty.Media>
+								<MovingPicture
+									picture={{ moving: riding, still: ridingStill }}
+									class="aspect-520/370 w-72"
+								/>
+							</Empty.Media>
 							<Empty.Title>{m.albums_none()}</Empty.Title>
 							<Empty.Description>{m.albums_none_hint()}</Empty.Description>
 						</Empty.Header>
