@@ -27,9 +27,14 @@ const currentSite = Effect.gen(function* () {
 	return dev ? undefined : sites[yield* Alchemy.Stage];
 });
 
-/** A deploy that would delete or replace one of these in production stops before it changes anything. */
-const protectInProduction = Alchemy.RemovalPolicy.protect(
-	Effect.map(Alchemy.Stage, (stage) => stage === 'production')
+/**
+ * A deploy that would delete or replace one of these in production stops before it changes anything.
+ * The same goes for a stage that has moved to Asia, so that going back to older code deletes nothing.
+ */
+const protect = Alchemy.RemovalPolicy.protect(
+	Effect.gen(function* () {
+		return (yield* Alchemy.Stage) === 'production' || Boolean((yield* currentSite)?.inAsia);
+	})
 );
 
 /** Creasy. Other projects live there too, so this one keeps its state in a store of its own. */
@@ -52,11 +57,11 @@ export const AsiaDatabase = Cloudflare.D1.Database(
 		primaryLocationHint: hint,
 		migrations: './drizzle'
 	}))
-).pipe(protectInProduction);
+).pipe(protect);
 export const AsiaFiles = Cloudflare.R2.Bucket(
 	'AsiaFiles',
 	Effect.map(inAsia('files'), ({ name, hint }) => ({ name, locationHint: hint }))
-).pipe(protectInProduction);
+).pipe(protect);
 
 /**
  * What `bun run dev` uses, and a site that has not moved. For one that has, these are the old ones in
@@ -66,8 +71,8 @@ export const Database = Cloudflare.D1.Database(
 	'Database',
 	// The old one is locked, so a migration that changes rows would fail there.
 	Effect.map(currentSite, (site) => (site?.inAsia ? {} : { migrations: './drizzle' }))
-).pipe(protectInProduction);
-export const Files = Cloudflare.R2.Bucket('Files').pipe(protectInProduction);
+).pipe(protect);
+export const Files = Cloudflare.R2.Bucket('Files').pipe(protect);
 
 export const Website = Cloudflare.Website.SvelteKit(
 	'Website',
@@ -92,7 +97,7 @@ export const Website = Cloudflare.Website.SvelteKit(
 						: Config.String('BETTER_AUTH_URL'),
 				// On Cloudflare it is made on the first deploy and then kept in the state.
 				BETTER_AUTH_SECRET: site
-					? yield* Alchemy.makeRandom('AuthSecret').pipe(protectInProduction)
+					? yield* Alchemy.makeRandom('AuthSecret').pipe(protect)
 					: Config.Redacted('BETTER_AUTH_SECRET'),
 				// Empty for the address itself.
 				PASSKEY_DOMAIN: site?.passkeyDomain ?? '',

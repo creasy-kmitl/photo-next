@@ -1,11 +1,15 @@
 // Moves the database and the files of one stage from the west of the United States to Asia, before
 // the deploy that starts to use them there: bun scripts/move-to-asia.ts <stage>
 //
-// It runs in CI and does its work once: after that, it sees that the old database is marked and
-// stops. From the lock until the end of the deploy, people can look at the site but change nothing.
-// The old database and files stay as they are. When anything goes wrong, the lock is taken off again
-// and the deploy does not start. The logs are public, so nothing from a row may be printed.
-import { spawnSync } from 'node:child_process';
+// It runs in CI and does its work once: when the site uses the new database, there is nothing to do.
+// From the lock until the end of the deploy, people can look at the site but change nothing. The old
+// database and files stay as they are.
+//
+// When the move, the deploy or the run itself stops halfway, CI runs it with `undo` after the stage.
+// While the site still uses the old database, that takes the lock off and empties the new one.
+//
+// The logs are public. A row, a file name or the address of a dump may never be printed.
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,6 +24,7 @@ type Listing = {
 	custom_metadata?: object;
 };
 type Step = {
+	success?: boolean;
 	status?: string;
 	error?: string;
 	at_bookmark?: string;
@@ -28,14 +33,35 @@ type Step = {
 	result?: { signed_url?: string };
 };
 
-const marker = 'moved_to_asia';
+/** Its message is safe to print. That of any other error may hold a value or an address. */
+class Failed extends Error {}
 
-/** Every statement of a dump, without the lock. A value may hold line breaks, so it cannot go by lines. */
-export const statementsOf = (dump: string) =>
-	dump
-		.split(/^(?=(?:PRAGMA|CREATE|INSERT INTO|DELETE FROM) )/m)
-		.map((statement) => statement.trim())
-		.filter((statement) => statement && !statement.startsWith('CREATE TRIGGER "moved_'));
+const second = 1000;
+const minute = 60 * second;
+const wait = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
+
+/** Every statement of a dump, without the lock. A value may hold anything, so only quotes count. */
+export function statementsOf(dump: string) {
+	const statements: string[] = [];
+	const next = /['"`;]/g;
+	let start = 0;
+	for (let found = next.exec(dump); found; found = next.exec(dump)) {
+		if (found[0] !== ';') {
+			// A quote inside a value is doubled, which reads as the start of another one.
+			const end = dump.indexOf(found[0], next.lastIndex);
+			if (end < 0) break;
+			next.lastIndex = end + 1;
+			continue;
+		}
+		const statement = dump.slice(start, next.lastIndex).trim();
+		// The body of a trigger has statements of its own.
+		if (statement.startsWith('CREATE TRIGGER') && !/\bEND;$/.test(statement)) continue;
+		start = next.lastIndex;
+		if (!/^CREATE TRIGGER (IF NOT EXISTS )?"moved_/.test(statement)) statements.push(statement);
+	}
+	if (dump.slice(start).trim()) throw new Failed('The dump ends in the middle of a statement');
+	return statements;
+}
 
 /** The name of each table, and the tables that its rows refer to. */
 function tablesOf(statements: string[]) {
@@ -51,22 +77,28 @@ function tablesOf(statements: string[]) {
 	return tables;
 }
 
-/**
- * A dump in an order that D1 can import. It saves in parts, so a row must come after those that it
- * refers to, and D1 exports the tables in the order in which they were made.
- */
-export function importable(dump: string) {
-	const statements = statementsOf(dump);
+/** The tables of a dump, each after those that its rows refer to. */
+export function tablesInOrder(statements: string[]) {
 	const tables = tablesOf(statements);
 	const order: string[] = [];
 	const add = (table: string, from: string[] = []) => {
-		if (from.includes(table)) throw new Error(`Tables refer to each other: ${from.join(', ')}`);
+		if (from.includes(table)) throw new Failed(`Tables refer to each other: ${from.join(', ')}`);
 		if (order.includes(table)) return;
 		// A table may refer to itself.
 		for (const other of tables.get(table) ?? []) if (other !== table) add(other, [...from, table]);
 		order.push(table);
 	};
 	for (const table of tables.keys()) add(table);
+	return order;
+}
+
+/**
+ * A dump in an order that D1 can import. It saves in parts, so a row must come after those that it
+ * refers to, and D1 exports the tables in the order in which they were made.
+ */
+export function importable(dump: string) {
+	const statements = statementsOf(dump);
+	const order = tablesInOrder(statements);
 	const rows = new Map<string, string[]>(order.map((table) => [table, []]));
 	const rest: string[] = [];
 	for (const statement of statements) {
@@ -76,55 +108,97 @@ export function importable(dump: string) {
 	return [...rest, ...[...rows.values()].flat()].join('\n') + '\n';
 }
 
-const triggersOf = (dump: string) =>
-	[...tablesOf(statementsOf(dump)).keys()].flatMap((table) =>
-		['INSERT', 'UPDATE', 'DELETE'].map((change) => ({
-			table,
-			change,
-			name: `moved_${table}_${change}`
-		}))
-	);
-/** Refuses every change of a row. Reading goes on. */
+const refuse = (name: string, when: string) =>
+	`CREATE TRIGGER IF NOT EXISTS "moved_${name}" BEFORE ${when} BEGIN SELECT RAISE(ABORT, 'This database is moving'); END;`;
+/**
+ * Refuses the start of work that also changes something at Creasy, so that what is running can still
+ * save its result: a token that is used up by renewing it, and a photo that is on its way there.
+ */
+export const noNewWork = [
+	refuse(
+		'renewal',
+		'UPDATE ON "storage_connection" WHEN NEW.refresh_lock_until IS NOT NULL AND NEW.refresh_lock_until IS NOT OLD.refresh_lock_until'
+	),
+	refuse('upload', 'INSERT ON "photo"')
+].join('\n');
+/** How much of that work is still running at this time. An upload is given up after 15 minutes. */
+export const runningWork = (now: number) => `SELECT
+	(SELECT COUNT(*) FROM storage_connection WHERE refresh_lock_until > ${now}) +
+	(SELECT COUNT(*) FROM photo WHERE status = 'uploading' AND storage_ref IS NULL AND created_at > ${now - 15 * minute}) AS count`;
+
+/**
+ * Refuses every change of a row. Reading goes on, and for people who are logged in that means that
+ * their session can be made longer, or be deleted when it has ended.
+ */
 export const lockOf = (dump: string) =>
-	triggersOf(dump)
-		.map(
-			({ table, change, name }) =>
-				`CREATE TRIGGER IF NOT EXISTS "${name}" BEFORE ${change} ON "${table}" BEGIN SELECT RAISE(ABORT, 'This database has moved'); END;`
-		)
+	[...tablesOf(statementsOf(dump)).keys()]
+		.flatMap((table) => [
+			refuse(`${table}_insert`, `INSERT ON "${table}"`),
+			...(table === 'session'
+				? [
+						refuse(
+							'session_delete',
+							`DELETE ON "session" WHEN OLD.expires_at > unixepoch('subsec') * 1000`
+						)
+					]
+				: [
+						refuse(`${table}_update`, `UPDATE ON "${table}"`),
+						refuse(`${table}_delete`, `DELETE ON "${table}"`)
+					])
+		])
 		.join('\n');
 
-/** How many statements only one of two dumps has. */
-export function differences(a: string, b: string) {
-	const counts = new Map<string, number>();
-	for (const statement of statementsOf(a)) counts.set(statement, (counts.get(statement) ?? 0) + 1);
-	for (const statement of statementsOf(b)) counts.set(statement, (counts.get(statement) ?? 0) - 1);
-	return [...counts.values()].reduce((sum, count) => sum + Math.abs(count), 0);
+/** How many statements of the first dump the second one lacks. */
+export function lacking(a: string[], b: string[]) {
+	const left = new Map<string, number>();
+	for (const statement of b) left.set(statement, (left.get(statement) ?? 0) + 1);
+	return a.filter((statement) => {
+		const count = left.get(statement) ?? 0;
+		left.set(statement, count - 1);
+		return count <= 0;
+	}).length;
 }
 
-async function move(stage: string) {
+async function connect(stage: string) {
 	const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env;
 	if (!account || !token)
-		throw new Error('CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are missing');
+		throw new Failed('CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are missing');
 
+	/** The body of an answer. */
+	async function ask(what: string, url: string, request?: RequestInit) {
+		try {
+			const answer = await fetch(url, { ...request, signal: AbortSignal.timeout(minute) });
+			return { status: answer.status, ok: answer.ok, text: await answer.text() };
+		} catch {
+			throw new Failed(`${what}: no answer`);
+		}
+	}
 	async function api<T>(what: string, path: string, body?: object) {
-		const answer = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
-			method: body ? 'POST' : 'GET',
-			headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-			body: body && JSON.stringify(body)
-		});
-		const {
-			success,
-			errors,
-			...rest
-		}: {
+		const { status, text } = await ask(
+			what,
+			`https://api.cloudflare.com/client/v4/accounts/${account}${path}`,
+			{
+				method: body ? 'POST' : 'GET',
+				headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+				body: body && JSON.stringify(body)
+			}
+		);
+		type Answer = {
 			success: boolean;
 			errors: { code: number }[];
 			result: T;
 			result_info?: { cursor?: string };
-		} = await answer.json();
+		};
+		let answer: Answer;
+		try {
+			answer = JSON.parse(text) as Answer;
+		} catch {
+			throw new Failed(`${what}: ${status}, not JSON`);
+		}
+		const { success, errors, ...rest } = answer;
 		// Only the codes, because a message could quote a value.
 		if (!success)
-			throw new Error(`${what}: ${answer.status}, ${errors.map(({ code }) => code).join(', ')}`);
+			throw new Failed(`${what}: ${status}, ${errors.map(({ code }) => code).join(', ')}`);
 		return rest;
 	}
 
@@ -135,7 +209,7 @@ async function move(stage: string) {
 		what: string
 	) {
 		const found = all.filter(({ name }) => fits(name));
-		if (found.length !== 1) throw new Error(`Found ${found.length} instead of 1: ${what}`);
+		if (found.length !== 1) throw new Failed(`Found ${found.length} instead of 1: ${what}`);
 		return found[0];
 	}
 	type Database = { uuid: string; name: string };
@@ -155,14 +229,37 @@ async function move(stage: string) {
 		only(bucketList.buckets, (name) => name === `photo-next-asia-files-${stage}`, 'new files').name
 	];
 
+	const { result: workers } = await api<{ script_name: string }[]>(
+		'Workers',
+		`/workers/scripts-search?name=photo-next-website-${stage}-`
+	);
+	const { name: worker } = only(
+		workers.map(({ script_name: name }) => ({ name })),
+		(name) => name.startsWith(`photo-next-website-${stage}-`),
+		'Worker'
+	);
+	/** Whether the site uses the new database already. */
+	async function hasMoved() {
+		const { result } = await api<{ bindings: { type: string; name: string }[] }>(
+			'Bindings',
+			`/workers/scripts/${worker}/settings`
+		);
+		const used = JSON.stringify(result.bindings.filter(({ type }) => type === 'd1'));
+		if (used.includes(oldDb) === used.includes(newDb))
+			throw new Failed('It is not clear which database the site uses');
+		return used.includes(newDb);
+	}
+
 	const query = async (id: string, sql: string) =>
 		(await api<{ results: Row[] }[]>('Query', `/d1/database/${id}/query`, { sql })).result[0]
 			.results;
-	const tables = (id: string, name = '%') =>
-		query(
-			id,
-			`SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE '${name}' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'`
-		);
+	const triggers = async () =>
+		(
+			await query(
+				oldDb,
+				`SELECT name FROM sqlite_schema WHERE type = 'trigger' AND name LIKE 'moved\\_%' ESCAPE '\\'`
+			)
+		).map(({ name }) => String(name));
 
 	/** Asks again until D1 is done. */
 	async function finish(
@@ -172,31 +269,35 @@ async function move(stage: string) {
 		next: (bookmark?: string) => object
 	) {
 		let step = first;
+		const giveUp = Date.now() + 5 * minute;
 		while (step.status !== 'complete') {
 			// Asked just after the end, D1 says this. The comparison shows whether the rows are there.
 			if (step.error?.startsWith('Not currently importing')) break;
-			if (step.status === 'error')
-				throw new Error(`${what} failed: ${/SQLITE_\w+/.exec(step.error ?? '')?.[0] ?? 'no code'}`);
-			await new Promise((resolve) => setTimeout(resolve, 500));
+			if (step.error || step.success === false || step.status === 'error')
+				throw new Failed(
+					`${what} failed: ${/SQLITE_\w+/.exec(step.error ?? '')?.[0] ?? 'no code'}`
+				);
+			if (Date.now() > giveUp) throw new Failed(`${what} takes too long`);
+			await wait(second / 2);
 			step = (await api<Step>(what, `/d1/database/${id}/${what}`, next(step.at_bookmark))).result;
 		}
 		return step;
 	}
 	async function dump(id: string) {
-		const ask = (current_bookmark?: string) => ({ output_format: 'polling', current_bookmark });
-		const first = await api<Step>('export', `/d1/database/${id}/export`, ask());
-		const { result } = await finish('export', id, first.result, ask);
-		const answer = await fetch(result!.signed_url!);
-		if (!answer.ok) throw new Error(`The dump cannot be read: ${answer.status}`);
-		return answer.text();
+		const poll = (current_bookmark?: string) => ({ output_format: 'polling', current_bookmark });
+		const first = await api<Step>('export', `/d1/database/${id}/export`, poll());
+		const { result } = await finish('export', id, first.result, poll);
+		const { ok, status, text } = await ask('Reading the dump', result!.signed_url!);
+		if (!ok) throw new Failed(`The dump cannot be read: ${status}`);
+		return text;
 	}
 	async function load(id: string, sql: string) {
 		const etag = createHash('md5').update(sql).digest('hex');
 		const path = `/d1/database/${id}/import`;
 		let { result: step } = await api<Step>('import', path, { action: 'init', etag });
 		if (step.upload_url) {
-			const sent = await fetch(step.upload_url, { method: 'PUT', body: sql });
-			if (!sent.ok) throw new Error(`The dump cannot be sent: ${sent.status}`);
+			const sent = await ask('Sending the dump', step.upload_url, { method: 'PUT', body: sql });
+			if (!sent.ok) throw new Failed(`The dump cannot be sent: ${sent.status}`);
 			const { filename } = step;
 			step = (await api<Step>('import', path, { action: 'ingest', etag, filename })).result;
 		}
@@ -210,15 +311,15 @@ async function move(stage: string) {
 		config,
 		'[default]\nregion = auto\ns3 =\n  max_concurrent_requests = 64\n  max_queue_size = 10000\n  multipart_threshold = 100MB\n'
 	);
-	function copyFiles() {
-		const { status } = spawnSync(
+	async function copyFiles() {
+		const aws = spawn(
 			'aws',
 			[
 				...['s3', 'sync', `s3://${oldFiles}`, `s3://${newFiles}`, '--delete', '--only-show-errors'],
 				...['--endpoint-url', `https://${account}.r2.cloudflarestorage.com`]
 			],
 			{
-				stdio: 'inherit',
+				stdio: ['ignore', 'ignore', 'pipe'],
 				env: {
 					PATH: process.env.PATH,
 					AWS_CONFIG_FILE: config,
@@ -227,7 +328,15 @@ async function move(stage: string) {
 				}
 			}
 		);
-		if (status !== 0) throw new Error('The files were not copied');
+		let errors = '';
+		aws.stderr.setEncoding('utf8').on('data', (text: string) => (errors += text));
+		const status = await new Promise((resolve) => aws.on('error', resolve).on('close', resolve));
+		if (status === 0) return;
+		// The rest of its messages has the names of the files.
+		const codes = new Set(
+			[...errors.matchAll(/An error occurred \((\w+)\)/g)].map(([, code]) => code)
+		);
+		throw new Failed(`The files were not copied: ${[...codes].join(', ') || 'no code'}`);
 	}
 	async function listFiles(bucket: string) {
 		const files = new Map<string, string>();
@@ -246,46 +355,103 @@ async function move(stage: string) {
 	/** Looking at an old photo for the first time still adds a file to the old ones, so it tries again. */
 	async function copyAndCompareFiles() {
 		for (let turn = 1; ; turn++) {
-			copyFiles();
+			await copyFiles();
 			const [before, after] = await Promise.all([listFiles(oldFiles), listFiles(newFiles)]);
 			const wrong = [...before].filter(([name, facts]) => after.get(name) !== facts).length;
 			const extra = [...after.keys()].filter((name) => !before.has(name)).length;
 			if (!wrong && !extra) return before.size;
 			if (turn === 3)
-				throw new Error(`${wrong} files are missing or differ, ${extra} are too many`);
+				throw new Failed(`${wrong} files are missing or differ, ${extra} are too many`);
 		}
 	}
 
-	if ((await tables(oldDb, marker)).length) return console.log('Moved before. Nothing to do.');
-
-	const time = () => Math.round(performance.now() / 1000);
-	console.log('Copying the files while the site is in use');
-	copyFiles();
-	const plan = await dump(oldDb);
-	console.log(`Locking the old database at ${time()} s`);
-	try {
-		if ((await tables(newDb)).length)
-			throw new Error('The new database is not empty. Look at it first');
-		await query(oldDb, lockOf(plan));
-		const [before, files] = await Promise.all([dump(oldDb), copyAndCompareFiles()]);
-		await load(newDb, importable(before));
-		const wrong = differences(before, await dump(newDb));
-		if (wrong) throw new Error(`${wrong} statements differ between the databases`);
-		await query(oldDb, `CREATE TABLE ${marker} (id INTEGER PRIMARY KEY)`);
-		console.log(
-			`At ${time()} s all ${statementsOf(before).length} statements and ${files} files are the same`
-		);
-	} catch (error) {
-		const names = triggersOf(plan).map(({ name }) => `DROP TRIGGER IF EXISTS "${name}";`);
-		// Without the mark too, or the next deploy would leave out what changes from now on.
-		await query(oldDb, [`DROP TABLE IF EXISTS ${marker};`, ...names].join('\n'));
-		console.error('The old database takes changes again');
-		throw error;
-	}
+	return {
+		hasMoved,
+		triggers,
+		copyFiles,
+		copyAndCompareFiles,
+		oldDb: {
+			dump: () => dump(oldDb),
+			query: (sql: string) => query(oldDb, sql)
+		},
+		newDb: {
+			dump: () => dump(newDb),
+			query: (sql: string) => query(newDb, sql),
+			load: (sql: string) => load(newDb, sql)
+		}
+	};
 }
 
+async function move(stage: string) {
+	const { hasMoved, copyFiles, copyAndCompareFiles, oldDb, newDb } = await connect(stage);
+	if (await hasMoved()) return console.log('The site uses the new database. Nothing to do.');
+	// Before the files, because copying also deletes what only the new bucket has.
+	if (tablesInOrder(statementsOf(await newDb.dump())).length)
+		throw new Failed('The new database is not empty. Look at what it holds first');
+
+	const time = () => Math.round(performance.now() / second);
+	console.log('Copying the files while the site is in use');
+	await copyFiles();
+	const lock = lockOf(await oldDb.dump());
+
+	console.log(`Waiting for uploads at ${time()} s`);
+	await oldDb.query(noNewWork);
+	const giveUp = Date.now() + 2 * minute;
+	while ((await oldDb.query(runningWork(Date.now())))[0].count) {
+		if (Date.now() > giveUp) throw new Failed('Someone is still uploading. Try again later');
+		await wait(2 * second);
+	}
+	console.log(`Locking the old database at ${time()} s`);
+	await oldDb.query(lock);
+
+	const [before, files] = await Promise.all([oldDb.dump(), copyAndCompareFiles()]);
+	await newDb.load(importable(before));
+	const [old, copy] = [before, await newDb.dump()].map(statementsOf);
+	const wrong = lacking(old, copy) + lacking(copy, old);
+	if (wrong) throw new Failed(`${wrong} statements differ between the databases`);
+	console.log(`At ${time()} s all ${old.length} statements and ${files} files are the same`);
+}
+
+async function undo(stage: string) {
+	const { hasMoved, triggers, oldDb, newDb } = await connect(stage);
+	if (await hasMoved()) return console.log('The site uses the new database. Nothing to undo.');
+	const locks = await triggers();
+	if (!locks.length) return console.log('The old database is not locked. Nothing to undo.');
+	try {
+		// Only what the old one has too. Sessions still change there while it is locked.
+		const [old, copy] = (await Promise.all([oldDb.dump(), newDb.dump()])).map(statementsOf);
+		const rows = copy.filter((statement) => !statement.startsWith('INSERT INTO "session"'));
+		if (lacking(rows, old)) throw new Failed('It holds something that the old one does not');
+		const tables = tablesInOrder(copy).reverse();
+		if (tables.length) await newDb.query(tables.map((name) => `DROP TABLE "${name}";`).join('\n'));
+	} catch (error) {
+		console.error(`The new database was not emptied, so do that by hand. ${reason(error)}`);
+	}
+	await oldDb.query(locks.map((name) => `DROP TRIGGER IF EXISTS "${name}";`).join('\n'));
+	console.log('The old database takes changes again');
+}
+
+const reason = (error: unknown) =>
+	error instanceof Failed
+		? error.message
+		: `Unexpected: ${error instanceof Error ? error.name : ''}`;
+
 if (import.meta.main) {
-	const [stage] = process.argv.slice(2);
-	if (stage !== 'staging' && stage !== 'production') throw new Error('Which stage?');
-	await move(stage);
+	const [stage, what] = process.argv.slice(2);
+	if ((stage !== 'staging' && stage !== 'production') || (what && what !== 'undo'))
+		throw new Error('Use: bun scripts/move-to-asia.ts <staging|production> [undo]');
+	const tries = what ? 5 : 1;
+	for (let turn = 1; ; turn++) {
+		try {
+			await (what ? undo : move)(stage);
+			process.exit(0);
+		} catch (error) {
+			console.error(reason(error));
+			if (turn === tries) {
+				if (what) console.error('THE OLD DATABASE MAY STILL BE LOCKED. Run this step again.');
+				process.exit(1);
+			}
+			await wait(turn * 5 * second);
+		}
+	}
 }
