@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { openLocalD1 } from '../../../scripts/local-d1';
 import { canSeeHidden } from './access';
-import { getAlbum, getOriginal, getOriginals, getPhoto, listPhotos, setFavorite } from './album';
+import {
+	getAlbum,
+	getCopies,
+	getOriginal,
+	getOriginals,
+	getPhoto,
+	listPhotos,
+	setFavorite
+} from './album';
 import { createDb } from './db';
 import * as schema from './db/schema';
 import { attachment } from './download';
@@ -222,6 +230,12 @@ test('keeps a section and its photos inside one album', async () => {
 			.insert(schema.photoSection)
 			.values({ albumId: 'secret', sectionId: 'early', photoId: 'hidden' })
 	).rejects.toThrow();
+});
+
+test('finds the small copies of a photo, but only for one that everyone may see', async () => {
+	expect(await getCopies(db, 'a')).toEqual({ thumbUrl: '/thumb/a', previewUrl: null });
+	expect(await getCopies(db, 'hidden')).toBeUndefined();
+	expect(await getCopies(db, 'broken')).toBeUndefined();
 });
 
 test('finds the originals to put in a ZIP, but only those of the album', async () => {

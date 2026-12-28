@@ -275,6 +275,17 @@ export async function getPhoto(db: Db, id: string, seeHidden: boolean) {
 	};
 }
 
+/** The small copies of a photo that everyone may see. */
+export async function getCopies(db: Db, id: string) {
+	const [found] = await db
+		.select({ thumbUrl: thumb.url, previewUrl: preview.url })
+		.from(photo)
+		.leftJoin(thumb, eq(thumb.id, photo.thumbFileId))
+		.leftJoin(preview, eq(preview.id, photo.previewFileId))
+		.where(visiblePhoto(db, id, false));
+	return found;
+}
+
 /** Where an original is kept, and what it is called. */
 const original = {
 	fileName: photo.fileName,

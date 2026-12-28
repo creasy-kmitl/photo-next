@@ -5,20 +5,29 @@ import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Redacted from 'effect/Redacted';
 import { devPort } from './scripts/dev-port';
+import { earlierHost, oldApiHost } from './src/lib/server/old-links';
 
 const optional = (name: string) => Config.String(name).pipe(Config.withDefault(''));
 const optionalSecret = (name: string) =>
 	Config.Redacted(name).pipe(Config.withDefault(Redacted.make('')));
 
+type Site = {
+	host: string;
+	/** Addresses from before, which only lead to `host`. See `src/lib/server/old-links.ts`. */
+	oldHosts?: string[];
+	passkeyDomain?: string;
+	inAsia?: boolean;
+};
 /** Where each stage that runs on Cloudflare is served. Everything else runs on this computer. */
-const sites: Record<string, { host: string; passkeyDomain?: string; inAsia?: boolean }> = {
+const sites: Record<string, Site> = {
 	// Set `inAsia` in the same change that adds `scripts/move-to-asia.ts` to the deploy of the stage.
 	// Without that, the site would start with an empty database.
 	staging: { host: 'next.stg-photo.creasy.club', inAsia: true },
 	production: {
-		host: 'next.photo.creasy.club',
+		host: 'photo.creasy.club',
+		oldHosts: [earlierHost, oldApiHost],
 		inAsia: true,
-		// The site moves there later. A passkey made for this one works on both, so nobody loses theirs.
+		// Passkeys belong to it since before the site moved here. With another one they all stop working.
 		passkeyDomain: 'photo.creasy.club'
 	}
 };
@@ -81,7 +90,7 @@ export const Website = Cloudflare.Website.SvelteKit(
 		const site = yield* currentSite;
 		return {
 			compatibility: { date: '2026-11-17' },
-			domain: site?.host,
+			domain: site && { name: site.host, aliases: site.oldHosts },
 			// One address only, because login works on no other.
 			workersDev: !site,
 			env: {

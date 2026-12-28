@@ -92,3 +92,39 @@ test('search engines find the published albums only', async ({ request }) => {
 	expect(sitemap).not.toContain(unlisted);
 	expect(sitemap).not.toContain(hidden);
 });
+
+test('links to the old site lead to the same album, photo and file', async ({ request }) => {
+	const [photo] = (
+		(await (await request.get(`/api/v1/albums/${unlisted}/photos`)).json()) as {
+			photos: { id: string; thumbUrl: string }[];
+		}
+	).photos;
+	/** Where this address leads at first. */
+	const leadsTo = async (path: string, headers?: Record<string, string>) => {
+		const answer = await request.get(path, { headers, maxRedirects: 0 });
+		expect(answer.status()).toBe(302);
+		return answer.headers().location;
+	};
+	expect(await leadsTo(`/gallery/${unlisted}?order=asc`)).toBe(`${site}/album/${unlisted}`);
+	const card = await request.get('/og.png');
+	expect(card.headers()['content-type']).toBe('image/jpeg');
+
+	const host = 'photo-api.creasy.club';
+	const shared = `/api/projects/${unlisted}/photos/${photo.id}/download?renditionType=thumbnail`;
+	const page = `${site}/album/${unlisted}?photo=${photo.id}`;
+	expect(await leadsTo(shared, { host, accept: 'text/html' })).toBe(page);
+	expect((await request.get(page)).status()).toBe(200);
+	expect(await leadsTo(shared, { host, accept: 'image/webp,*/*' })).toBe(
+		new URL(photo.thumbUrl, site).href
+	);
+	expect((await request.get('/api/v1/albums', { headers: { host } })).status()).toBe(404);
+});
+
+test('an old link does not tell that a hidden album exists', async ({ request }) => {
+	const answers = [hidden, 'no-such-album'].map(async (album) => {
+		const answer = await request.get(`/gallery/${album}`, { maxRedirects: 0 });
+		return [answer.status(), answer.headers().location?.replace(album, '')];
+	});
+	const [one, other] = await Promise.all(answers);
+	expect(one).toEqual(other);
+});

@@ -60,6 +60,6 @@
 
 **In English:** Creasy Photo collects event photos of the School of Information Technology at KMITL, Bangkok. Anyone can browse, search and download them, without an account. It is made by the Creasy club together with the Photo club. The site is in Thai and English, and the [developer guide](docs/development.md) is in Thai.
 
-[เว็บ]: https://next.photo.creasy.club
-[ข้อกำหนด]: https://next.photo.creasy.club/terms
-[ความเป็นส่วนตัว]: https://next.photo.creasy.club/privacy
+[เว็บ]: https://photo.creasy.club
+[ข้อกำหนด]: https://photo.creasy.club/terms
+[ความเป็นส่วนตัว]: https://photo.creasy.club/privacy

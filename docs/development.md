@@ -104,7 +104,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 | stage        | ที่อยู่                                |
 | ------------ | ---------------------------------- |
 | `staging`    | https://next.stg-photo.creasy.club |
-| `production` | https://next.photo.creasy.club     |
+| `production` | https://photo.creasy.club          |
 
 ที่อยู่อยู่ใน `sites` ของ `alchemy.run.ts` แต่ละ stage มีฐานข้อมูล ที่เก็บไฟล์ และ `BETTER_AUTH_SECRET` ของตัวเอง ของเว็บจริงตั้ง `RemovalPolicy.protect()` ไว้ ถ้า deploy ไหนจะลบหรือสร้างใหม่ จะหยุดก่อนแตะอะไร
 
@@ -112,7 +112,9 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 
 ถ้าย้ายหรือ deploy ไม่สำเร็จ CI จะปลดล็อกฐานข้อมูลเดิมให้เองด้วย `scripts/move-to-asia.ts <stage> settle` หลังย้ายสำเร็จแล้วอย่าถอย `alchemy.run.ts` กลับไปก่อนย้าย เพราะเว็บจะกลับไปใช้ฐานข้อมูลเดิมที่ล็อกอยู่และไม่มีข้อมูลใหม่ (Alchemy จะหยุด deploy แบบนั้นเอง) ถ้า deploy ครั้งแรกล้มเหลว ให้แก้แล้ว deploy ใหม่ ไม่ใช่ถอยโค้ด
 
-passkey ของเว็บจริงผูกกับ `photo.creasy.club` ตั้งแต่แรก เมื่อย้ายเว็บไปที่นั่นจึงใช้ต่อได้ ห้ามเปลี่ยน `passkeyDomain` ไม่อย่างนั้น passkey ที่มีอยู่จะใช้ไม่ได้ทั้งหมด
+เว็บจริงเคยอยู่ที่ `next.photo.creasy.club` และ `photo.creasy.club` เคยเป็นของเว็บเก่า ลิงก์จากทั้งสองที่ รวมถึงลิงก์รูปที่แชร์จาก `photo-api.creasy.club` พาไปหน้าเดียวกันในเว็บนี้ กฎทั้งหมดอยู่ใน `src/lib/server/old-links.ts` ส่วนเว็บเก่าดูได้อย่างเดียวที่ `deprecated.photo.creasy.club` ฐานข้อมูลและไฟล์ของมันยังเก็บไว้ `scripts/move-address.ts` ย้ายที่อยู่ให้ตอน deploy ครั้งเดียว หลังจากนั้นลบได้
+
+passkey ของเว็บจริงผูกกับ `photo.creasy.club` ตั้งแต่แรก ห้ามเปลี่ยน `passkeyDomain` ไม่อย่างนั้น passkey ที่มีอยู่จะใช้ไม่ได้ทั้งหมด
 
 ค่าลับอยู่ใน GitHub ที่ Settings > Environments > `staging` และ `production` ชื่อเหมือนกันทั้งสองที่
 
