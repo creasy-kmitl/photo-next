@@ -23,8 +23,8 @@ Put a new rule in the file of its topic. Only what every task needs goes in this
 ## Working on a change
 
 - Build only what was asked. Do not start another feature until the owner says so.
-- Ship every finished change without asking again: open a pull request, review the code, wait for CI and Security to pass, merge, then deploy to production. Stop and ask first when the review finds that data could be lost or exposed.
-- A merge into `main` puts the change on staging by itself. Production is deployed by running the CI workflow by hand on `main`. A change that alters nothing on the site, such as one to this file or the rule files, needs no production deploy of its own. Never deploy from this computer.
+- Ship every finished change without asking again: open a pull request, review the code, wait for CI and Security to pass, merge, then start the deploy to production and send the owner the link to its run. Stop and ask first when the review finds that data could be lost or exposed.
+- A merge into `main` puts the change on staging by itself. Production is deployed by running the CI workflow by hand on `main`, and GitHub then waits until the owner approves it there. Never approve it for them, although `gh` on the owner's computer could. A change that alters nothing on the site, such as one to this file or the rule files, needs no production deploy of its own. Never deploy from this computer.
 - For a new page or a new look, make 2 or 3 clearly different versions to compare before building one.
 - Show work by leaving `bun run dev` running with the samples and sending the localhost link. Send screenshots only when asked.
 - What the owner looks at is always on port 5173, with the newest version. When you need your own server, start it with `DEV_PORT=5181 bun run dev` or another free port, and stop it when you are done. Do not change the port in the code. Google login works only on 5173.
