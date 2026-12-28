@@ -4,7 +4,7 @@ import { HTTPError } from 'elysia';
 import { longestSlug, slugify } from '../slug';
 import { findAlbumId } from './album';
 import type { createDb } from './db';
-import { album, albumPhoto, albumTag, category, photo, tag } from './db/schema';
+import { album, albumPhoto, albumTag, category, earlierSlug, photo, tag } from './db/schema';
 import { ownStorage, type StorageChoice } from './storage/connection';
 
 type Db = ReturnType<typeof createDb>;
@@ -37,12 +37,30 @@ const orNull = (text: string | null | undefined) =>
 
 const other = alias(album, 'other');
 
-/** Another album has this slug. Its ID counts too, because links with the ID must keep working. */
+/**
+ * Another album has this slug. Its ID and the slugs that it had before count too, because links with
+ * them must keep working.
+ */
 const taken = (db: Db, slug: string, id = '') =>
 	db
 		.select({ id: other.id })
 		.from(other)
-		.where(and(or(eq(other.slug, slug), eq(other.id, slug)), ne(other.id, id)));
+		.where(
+			and(
+				or(
+					eq(other.slug, slug),
+					eq(other.id, slug),
+					inArray(
+						other.id,
+						db
+							.select({ id: earlierSlug.albumId })
+							.from(earlierSlug)
+							.where(eq(earlierSlug.slug, slug))
+					)
+				),
+				ne(other.id, id)
+			)
+		);
 
 /** Whether an album may have this slug. `id` is the album that wants it, if there is one already. */
 export const isSlugFree = async (db: Db, slug: string, id?: string) =>
@@ -172,7 +190,8 @@ export async function updateAlbum(db: Db, slugOrId: string, values: Partial<Albu
 	const { slug, visibility, cover } = values;
 	const thumbnailFileId = cover && (await coverId(db, id, cover));
 	if (cover && !thumbnailFileId) throw new NoCover();
-	const [changed] = await db
+	const allowed = and(eq(album.id, id), slug ? notExists(taken(db, slug, id)) : undefined);
+	const change = db
 		.update(album)
 		.set({
 			name: values.name?.trim(),
@@ -190,8 +209,26 @@ export async function updateAlbum(db: Db, slugOrId: string, values: Partial<Albu
 			// Also when only the tags change, because there must be something to set.
 			updatedAt: new Date()
 		})
-		.where(and(eq(album.id, id), slug ? notExists(taken(db, slug, id)) : undefined))
+		.where(allowed)
 		.returning({ id: album.id, slug: album.slug });
+	const [changed] = slug
+		? (
+				await db.batch([
+					db.insert(earlierSlug).select(
+						db
+							.select({
+								slug: album.slug,
+								albumId: album.id,
+								createdAt: sql<Date>`${Date.now()}`.as('created_at')
+							})
+							.from(album)
+							.where(and(allowed, ne(album.slug, slug)))
+					),
+					change,
+					db.delete(earlierSlug).where(and(eq(earlierSlug.slug, slug), eq(earlierSlug.albumId, id)))
+				])
+			)[1]
+		: await change;
 	if (!changed) throw new SlugTaken();
 	if (values.tags) await setTags(db, id, values.tags);
 	return changed;

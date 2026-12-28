@@ -344,6 +344,49 @@ test('changes only what was sent', async () => {
 	expect((await ask('PATCH', 'v1/albums/nothing', { json: { name: 'A' } })).status).toBe(404);
 });
 
+test('an album goes on answering to the slugs that it had before', async () => {
+	const { id } = await albumWith('First name');
+	const rename = (slug: string, album = id) =>
+		ask('PATCH', `v1/albums/${album}`, { json: { slug } });
+	const slugOf = async (album: string) => (await ask('GET', `v1/albums/${album}`)).body.slug;
+
+	await rename('second');
+	await rename('third');
+	for (const slug of ['first-name', 'second', 'third', id])
+		expect(await slugOf(slug)).toBe('third');
+
+	// Nobody else gets one, in any way.
+	const other = await albumWith('Someone else');
+	expect((await rename('second', other.id)).body.code).toBe('slug-taken');
+	expect(await slugOf(other.id)).toBe(other.slug);
+	expect(
+		(await ask('POST', 'v1/albums', { json: { name: 'A', slug: 'second', storage } })).body.code
+	).toBe('slug-taken');
+	expect((await ask('GET', 'internal/album-slug?name=Second')).body.slug).toBe('second-2');
+
+	// It may have its own again, and then the one in between is an earlier one.
+	expect((await rename('second')).status).toBe(200);
+	for (const slug of ['first-name', 'second', 'third']) expect(await slugOf(slug)).toBe('second');
+
+	// A slug that was refused does not leave a trace.
+	expect((await rename(other.slug)).status).toBe(409);
+	expect(await slugOf('second')).toBe('second');
+
+	await db.delete(schema.album).where(eq(schema.album.id, id));
+	expect((await ask('GET', 'internal/album-slug?slug=third')).body.free).toBe(true);
+});
+
+test('an earlier slug of a hidden album is like one that never was', async () => {
+	const { id } = await albumWith('Secret');
+	await ask('PATCH', `v1/albums/${id}`, { json: { slug: 'still-secret', visibility: 'hide' } });
+	expect((await ask('GET', 'v1/albums/secret')).status).toBe(200);
+	const [hidden, missing] = await Promise.all(
+		['secret', 'never-was'].map((slug) => ask('GET', `v1/albums/${slug}`, { as: null }))
+	);
+	expect(hidden.status).toBe(404);
+	expect(hidden).toEqual(missing);
+});
+
 test('keeps the day an album was first published', async () => {
 	const { id } = await albumWith('Year');
 	const show = async (visibility: string) => {
