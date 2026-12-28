@@ -103,6 +103,57 @@ test('another order of the photos waits in the same way', async ({ page }) => {
 	await expect(page.locator('[data-photo]').first()).toBeVisible();
 });
 
+test('only the last chosen order ends the wait', async ({ page }) => {
+	await page.goto(album);
+	const releases: (() => void)[] = [];
+	await page.route(
+		(url) => url.pathname.endsWith('__data.json'),
+		async (route) => {
+			await new Promise<void>((resolve) => releases.push(resolve));
+			await route.continue();
+		}
+	);
+	const sort = page.getByRole('button', { name: 'เรียงรูปตาม' });
+	const places = page.locator('[data-skeletons]');
+	for (const [index, order] of ['เก่าสุดก่อน', 'ใหม่สุดก่อน'].entries()) {
+		await sort.click();
+		await page.getByRole('menuitemradio', { name: order }).click();
+		await expect.poll(() => releases.length).toBe(index + 1);
+	}
+	await expect(places).toBeVisible();
+
+	const answered = page.waitForResponse((response) => response.url().includes('__data.json'));
+	releases[0]();
+	await (await answered).finished();
+	await page.waitForTimeout(200);
+	await expect(places).toBeVisible();
+	await expect(sort).toContainText('ใหม่สุดก่อน');
+
+	releases[1]();
+	await expect(places).toHaveCount(0);
+	await expect(sort).toContainText('ใหม่สุดก่อน');
+});
+
+test('on the way back between sections the page stays where it is', async ({ page }) => {
+	await page.goto(album);
+	await page
+		.getByRole('navigation', { name: 'ช่วงงาน' })
+		.locator('a[href$="section=football"]')
+		.click();
+	await expect(page).toHaveURL(`${album}?section=football`);
+	await page.mouse.move(600, 500);
+	await page.mouse.wheel(0, 2500);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(2000);
+	const before = await page.evaluate(() => scrollY);
+
+	const release = await holdPages(page);
+	await page.goBack();
+	await expect(page.locator('[data-loading-bar]')).toBeVisible();
+	release();
+	await expect(page.locator('[data-loading-bar]')).toHaveCount(0);
+	expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
 test('favorites without a login promise no photos', async ({ page }) => {
 	await page.goto(album);
 	const release = await holdPages(page);
@@ -151,6 +202,43 @@ test('the login buttons wait together, and work again after coming back', async 
 		dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
 	);
 	for (const button of [creasy, ...others]) await expect(button).toBeEnabled();
+});
+
+test('the login buttons come back when the next page never does', async ({ page }) => {
+	await page.clock.install();
+	await page.goto('/login');
+	await page.evaluate(() => addEventListener('submit', (event) => event.preventDefault()));
+	await page.getByRole('checkbox', { name: 'รับทราบ' }).check();
+	const google = page.getByRole('button', { name: 'ใช้บัญชี Google' });
+	await google.click();
+	await page.clock.runFor(1000);
+	await expect(google).toBeDisabled();
+	await page.clock.runFor(10_000);
+	await expect(google).toBeEnabled();
+});
+
+test('a cover that is still loading shows when its album becomes the first', async ({ page }) => {
+	let release = () => {};
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.goto('/');
+	const cards = page.getByRole('main').locator('a[href*="/album/"]');
+	const target = await cards.nth(1).getAttribute('href');
+	const cover = page.locator(`a[href="${target}"] img`).first();
+	const src = (await cover.getAttribute('src'))!;
+	await page.route(
+		(url) => url.href.endsWith(src),
+		async (route) => {
+			await released;
+			await route.continue();
+		}
+	);
+	await page.reload({ waitUntil: 'commit' });
+	const name = await cards.nth(1).getByRole('heading').innerText();
+	await expect.poll(() => cover.evaluate((image) => image.style.opacity)).toBe('0');
+	await page.getByRole('textbox', { name: 'ค้นหาอัลบั้ม' }).fill(name);
+	await expect(cards.first()).toHaveAttribute('href', target!);
+	release();
+	await expect(cover).toHaveCSS('opacity', '1');
 });
 
 test('waits in the place of the albums, and leaves the search box', async ({ page }) => {

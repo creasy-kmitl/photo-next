@@ -13,6 +13,8 @@ export function fadeIn(picture: HTMLImageElement) {
 	picture.addEventListener('load', show);
 	picture.addEventListener('error', show);
 	return () => {
+		// The picture can stay on the page, such as the cover of an album that became the first one.
+		picture.style.opacity = '';
 		picture.removeEventListener('load', show);
 		picture.removeEventListener('error', show);
 	};

@@ -25,6 +25,7 @@
 	let passkeyFailed = $state(false);
 	/** The way to log in that was pressed. All buttons wait until it leads somewhere. */
 	let pressed = $state<'google' | 'creasy' | 'passkey'>();
+	let giveUp: ReturnType<typeof setTimeout> | undefined;
 	let copied = $state<boolean>();
 	let accepted = $derived(data.accepted);
 	let acceptBox = $state<HTMLElement | null>(null);
@@ -55,6 +56,9 @@
 		const { value } = event.submitter as HTMLButtonElement;
 		// A moment later, because the browser leaves the value of a disabled button out of the form.
 		setTimeout(() => (pressed = value === 'google' ? 'google' : 'creasy'));
+		// No event tells that someone stopped the page from loading, so the buttons come back by themselves.
+		clearTimeout(giveUp);
+		giveUp = setTimeout(() => (pressed = undefined), 10_000);
 	}
 
 	/** Back from the login of Google or Creasy, the browser can show this page just as it was left. */
@@ -77,6 +81,7 @@
 
 	async function usePasskey() {
 		if (!checkAccepted()) return;
+		clearTimeout(giveUp);
 		pressed = 'passkey';
 		passkeyFailed = false;
 		const { error } = await authClient.signIn.passkey();

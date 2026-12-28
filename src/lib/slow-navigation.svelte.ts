@@ -25,7 +25,7 @@ export function longWait(waiting: () => boolean, after = noticeable) {
 
 	return {
 		get current() {
-			return long;
+			return long && now;
 		}
 	};
 }

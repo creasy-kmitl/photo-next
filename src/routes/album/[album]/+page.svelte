@@ -214,12 +214,13 @@
 				: album.photos
 	);
 	// Without photos to expect, such as favorites before logging in, what is here fades instead.
-	const placesShown = $derived(waiting.current && expected > 0);
+	// So it does on the way back: the empty places are shorter, and people would lose their place.
+	const placesShown = $derived(waiting.current && expected > 0 && navigating.type !== 'popstate');
 	$effect(() => {
 		if (!waiting.current) return;
 		showCurrentChoice();
 		// The empty places start at the first photo, for people who are further down.
-		if (placesShown && untrack(() => navigating.type) !== 'popstate') untrack(toFirstPhoto);
+		if (placesShown) untrack(toFirstPhoto);
 	});
 
 	let layout = $derived(data.layout);
@@ -239,14 +240,18 @@
 		topBar.ignoreScroll();
 	}
 
+	let sorting = 0;
 	async function changeSort(sort: PhotoSort) {
 		keepPhotoSort(sort);
 		nextSort = sort;
+		const turn = ++sorting;
 		try {
 			await invalidateAll();
 		} finally {
-			nextSort = undefined;
+			// Unless another order was chosen meanwhile. That one is still on its way.
+			if (turn === sorting) nextSort = undefined;
 		}
+		if (turn !== sorting) return;
 		selection = undefined;
 		await tick();
 		toFirstPhoto();
