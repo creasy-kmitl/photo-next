@@ -1,5 +1,7 @@
+import { untrack } from 'svelte';
 import { browser } from '$app/env';
 import { invalidate } from '$app/navigation';
+import { isHttpError, isRedirect } from '@sveltejs/kit';
 
 /**
  * For pages that open at once and fill in their content when it is here.
@@ -60,8 +62,15 @@ let pending = $state(0);
 /** Something that a page needs is on its way. */
 export const isArriving = () => pending > 0;
 
-/** Call it while the page is being created. `arrival`: what its `load` returned. */
-export function arriving<T>(arrival: () => Arrival<T>) {
+/** Not a lost connection or a broken server, which say nothing about the content. */
+const isAnswer = (reason: unknown) => isRedirect(reason) || isHttpError(reason, 404);
+
+/**
+ * Call it while the page is being created. `arrival`: what its `load` returned.
+ * `busy`: people are doing something with content that they saw before, such as looking at one
+ * photo. What is new then waits for their next visit, or other photos would be in those places.
+ */
+export function arriving<T>(arrival: () => Arrival<T>, busy = () => false) {
 	let came = $state.raw<{ of: Arrival<T>; value: T }>();
 
 	$effect.pre(() => {
@@ -75,18 +84,20 @@ export function arriving<T>(arrival: () => Arrival<T>) {
 		pending = ++count;
 		of.coming.then(
 			(value) => {
+				if (left) return;
 				// The same content stays the same object, so that nothing on the page starts again.
 				const same = of.here && JSON.stringify(of.here) === JSON.stringify(value);
 				const content = same ? of.here! : value;
 				keep(of.key, content);
-				if (left) return;
-				came = { of, value: content };
+				if (!of.here || !untrack(busy)) came = { of, value: content };
 				stop();
 			},
 			(reason: unknown) => {
-				kept.delete(of.key);
 				if (left) return;
 				stop();
+				// What is on the page is better than an error in its place.
+				if (of.here && !isAnswer(reason)) return;
+				kept.delete(of.key);
 				refused = { key: of.key, reason };
 				void invalidate(arrivals);
 			}

@@ -193,9 +193,13 @@
 	const dragging = new Dragging({
 		anywhere: () => album?.storage === 'active',
 		onfiles: (files, place) => {
-			if (place?.kind === 'album')
-				void uploads.add({ album: { id: place.id, name: nameOf(place.id) } }, files);
-			else if (draft) void uploads.add(draft.target(place?.id ?? section), files);
+			// Another album that is on its way is already the one on the page.
+			const other = place?.kind === 'album' ? place.id : otherAlbum ? coming?.album : undefined;
+			if (other) void uploads.add({ album: { id: other, name: nameOf(other) } }, files);
+			else if (draft) {
+				const here = otherPhotos ? otherPhotos.section : section;
+				void uploads.add(draft.target(place?.id ?? here), files);
+			}
 		},
 		onphotos: (section) => bench?.dropOn(section)
 	});
@@ -203,7 +207,14 @@
 	const where = $derived(
 		dragging.over?.kind === 'album'
 			? nameOf(dragging.over.id)
-			: [albumName, sectionName(dragging.over?.id ?? section)].filter(Boolean).join(' › ')
+			: otherAlbum
+				? nameOf(coming?.album ?? '')
+				: [
+						albumName,
+						sectionName(dragging.over?.id ?? (otherPhotos ? otherPhotos.section : section))
+					]
+						.filter(Boolean)
+						.join(' › ')
 	);
 	const target = $derived(draft?.target(section));
 </script>
@@ -362,7 +373,7 @@
 												bind:this={bench}
 												{draft}
 												photos={asked}
-												coming={otherPhotos}
+												coming={otherAlbum ? {} : otherPhotos}
 												isAdmin={data.isAdmin}
 												{dragging}
 												address={(place: Place) => address({ album: album.id, ...place })}

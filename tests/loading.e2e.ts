@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { logInWithCreasy } from './support/log-in';
 
 const album = '/album/color-sports-2026';
 
@@ -109,6 +110,84 @@ test('an album that is gone answers like on a first visit', async ({ page }) => 
 	await page.getByRole('main').locator('a[href^="/album/"]').first().click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('ไม่พบหน้านี้');
 	await expect(page.locator('[data-skeletons]')).toHaveCount(0);
+});
+
+test('the way back from the login page leads to the same place', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.locator('#svelte-announcer')).toBeAttached();
+	await page.evaluate(() => scrollTo({ top: 1000, behavior: 'instant' }));
+	await page.evaluate(() => scrollTo({ top: 900, behavior: 'instant' }));
+	const release = await holdPages(page);
+	await page
+		.getByRole('banner')
+		.getByRole('link', { name: 'เข้าสู่ระบบ' })
+		.evaluate((link: HTMLElement) => link.click());
+	await expect(page.locator('[data-page-coming]')).toBeVisible();
+	release();
+	await expect(page.getByRole('heading', { name: 'เข้าสู่ระบบ' })).toBeVisible();
+	await page.goBack();
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(900);
+});
+
+test('without a connection an album offers to try again, and the list stays', async ({ page }) => {
+	await page.goto('/');
+	const cards = page.getByRole('main').locator('a[href^="/album/"]');
+	await cards.first().click();
+	await expect(page.locator('[data-photo]').first()).toBeVisible();
+
+	await page.route('**/api/v1/**', (route) => route.abort());
+	await page.goBack();
+	const failed = page.waitForEvent('requestfailed');
+	await expect(cards).toHaveCount(12);
+	await failed.catch(() => {});
+	await page.waitForTimeout(300);
+	await expect(cards).toHaveCount(12);
+
+	await cards.nth(1).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('เปิดหน้านี้ไม่ได้');
+	await expect(page.getByRole('link', { name: 'ลองใหม่' })).toBeVisible();
+});
+
+test('an open photo stays the same when newer ones arrive', async ({ page }) => {
+	await page.goto('/');
+	const card = page.getByRole('main').locator('a[href^="/album/"]').first();
+	await card.click();
+	const photos = page.locator('[data-photo]');
+	await expect(photos.first()).toBeVisible();
+	const third = (await photos.nth(2).getAttribute('data-photo'))!;
+	await page.goBack();
+	await expect(card).toBeVisible();
+
+	let release!: () => void;
+	const released = new Promise<void>((resolve) => (release = resolve));
+	await page.route(/\/api\/v1\/albums\/[^/]+\/photos\?/, async (route) => {
+		const response = await route.fetch();
+		const body = (await response.json()) as { photos: unknown[]; total: number };
+		body.photos.shift();
+		await released;
+		await route.fulfill({ response, json: { ...body, total: body.total - 1 } });
+	});
+	await card.click();
+	await photos.nth(2).click();
+	await expect(page).toHaveURL(new RegExp(`photo=${third}`));
+	const answered = page.waitForResponse(/\/photos\?/);
+	release();
+	await (await answered).finished();
+	await page.waitForTimeout(300);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(photos.nth(2)).toHaveAttribute('data-photo', third);
+});
+
+test('favorites ask for a login when it ended meanwhile', async ({ page }) => {
+	await page.goto('/login?returnTo=/');
+	await logInWithCreasy(page, 'nid');
+	await page.goto(album);
+	await expect(page.locator('#svelte-announcer')).toBeAttached();
+	await page.context().clearCookies();
+	await page.getByRole('link', { name: 'ภาพที่ถูกใจ' }).click();
+	await expect(page.getByText('ฟีเจอร์นี้ต้องเข้าสู่ระบบก่อน')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'เปิดหน้านี้ไม่ได้' })).toHaveCount(0);
 });
 
 for (const width of [390, 1280]) {

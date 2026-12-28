@@ -7,7 +7,11 @@
 
 	let { data, params }: PageProps = $props();
 
-	const content = arriving(() => data.content);
+	let busy = $state(false);
+	const content = arriving(
+		() => data.content,
+		() => busy
+	);
 	/** While another section is on its way, the album stays as it is. */
 	const shown = $derived(content.last?.album.slug === params.album ? content.last : undefined);
 </script>
@@ -18,6 +22,7 @@
 			data={shown}
 			user={data.user}
 			savedLayout={data.layout}
+			bind:busy
 			next={content.current ? undefined : data.asked}
 		/>
 	{/key}

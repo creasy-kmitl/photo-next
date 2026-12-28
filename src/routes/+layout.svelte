@@ -15,21 +15,26 @@
 
 	let { data, children }: LayoutProps = $props();
 
-	// Pages that the server has to allow first. The others are here at once and show their own wait,
-	// and so do the parts of the account page and of the studio.
+	// Another page. The parts of the account page and of the studio show their own wait.
 	const part = (id?: string | null) => id?.split('/')[1];
 	const another: Parameters<typeof slowNavigation>[0] = (from, to) =>
 		part(from?.route.id) !== part(to.route.id);
-	const waiting = slowNavigation(another, atOnce);
+	// Pages that the server has to allow first. The others open at once and show their own wait.
+	const asksFirst = ['login', 'account', 'studio'];
+	const waiting = slowNavigation(
+		(from, to) => another(from, to) && asksFirst.includes(part(to.route.id) ?? ''),
+		atOnce
+	);
 	const slow = slowNavigation(another, 3000);
 
 	onMount(() => {
 		startArriving();
 		preloadLoadingPicture();
 	});
-	// Albums can be changed there, and the lists must not show how they were.
+	// Albums, and the names on photos, can be changed there. Nobody may see how they were.
+	const changesThings = $derived(['account', 'studio'].includes(part(page.route.id) ?? ''));
 	$effect(() => {
-		if (page.route.id?.startsWith('/studio')) forgetArrivals();
+		if (changesThings) forgetArrivals();
 	});
 </script>
 
@@ -38,10 +43,12 @@
 	<link rel="apple-touch-icon" href={touchIcon} />
 </svelte:head>
 
-<!-- Hidden and not removed, because the new page can still turn out to be somewhere else. -->
-<div class={waiting.current ? 'hidden' : 'contents'}>{@render children()}</div>
+<div class="contents" inert={waiting.current}>{@render children()}</div>
 {#if waiting.current && !slow.current}
-	<PageComing route={navigating.to?.route.id ?? ''} user={data.user} />
+	<!-- Lies over the old page, which keeps its height, so that people find their place on the way back. -->
+	<div class="fixed inset-0 z-40 overflow-hidden bg-background" data-page-coming>
+		<PageComing route={navigating.to?.route.id ?? ''} user={data.user} />
+	</div>
 {/if}
 
 <!-- Here, so that photos go on uploading while people look at other pages. -->

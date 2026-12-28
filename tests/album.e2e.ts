@@ -66,8 +66,8 @@ test('shows one section, from its first photo', async ({ page }) => {
 		'aria-current',
 		'true'
 	);
+	await expect(tiles(page).first()).not.toHaveAttribute('data-photo', first!);
 	await expect(tiles(page).first()).toBeInViewport();
-	expect(await tiles(page).first().getAttribute('data-photo')).not.toBe(first);
 });
 
 for (const width of [1280, 390]) {

@@ -61,8 +61,10 @@
 		savedLayout: PhotoLayout;
 		/** Another section or order of this album, whose photos are on their way. */
 		next?: Choice;
+		/** People are doing something that is about these photos in this order. */
+		busy?: boolean;
 	};
-	let { data, user, savedLayout, next }: Props = $props();
+	let { data, user, savedLayout, next, busy = $bindable(false) }: Props = $props();
 
 	const album = $derived(data.album);
 	const name = $derived(localized(album.name, album.nameEn));
@@ -254,6 +256,15 @@
 		focus: (place: number) => HTMLElement | undefined;
 	}>();
 	let selection = $state.raw<PhotoSelection>();
+	$effect.pre(() => {
+		busy = Boolean(
+			selection ||
+			open ||
+			page.state.slideshow ||
+			// Only the first photos would come again, and the page would become shorter.
+			photos.shown.length > data.first.photos.length
+		);
+	});
 	let startButton = $state<HTMLElement | null>(null);
 	let stopButton = $state<HTMLElement | null>(null);
 	/** Moves the focus along when what had it is gone: to the same photo, or to the button that undoes this. */
