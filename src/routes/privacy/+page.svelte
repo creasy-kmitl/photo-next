@@ -61,6 +61,13 @@
 			title: m.privacy_delete(),
 			text: [m.privacy_delete_gone(), m.privacy_delete_stays({ email }), m.privacy_delete_storage()]
 		},
-		{ title: m.privacy_rights(), text: [m.privacy_rights_what(), m.privacy_rights_how({ email })] }
+		{
+			title: m.privacy_rights(),
+			text: [
+				m.privacy_rights_who({ email }),
+				m.privacy_rights_what(),
+				m.privacy_rights_how({ email })
+			]
+		}
 	]}
 />
