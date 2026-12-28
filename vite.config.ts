@@ -32,9 +32,18 @@ export default new WebAssembly.Module(readFileSync(${path}));`;
 	}
 };
 
+/** Only a warning otherwise. A site without its texts was deployed that way, and no page opened. */
+const nothingMissing: Plugin = {
+	name: 'nothing-missing',
+	onLog(_, log) {
+		if (log.code === 'IMPORT_IS_UNDEFINED') this.error(log);
+	}
+};
+
 export default defineConfig({
 	plugins: [
 		wasmFiles,
+		nothingMissing,
 		// Pictures and logos of the sample albums. Only the dev server has them, not the build.
 		{
 			name: 'sample-photos',
