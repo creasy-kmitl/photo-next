@@ -4,14 +4,14 @@ import { getEnv } from '../env';
 import { internal } from './internal';
 import { v1 } from './v1';
 
-/** Every version that works, oldest first. "API versions" in CLAUDE.md tells how to add one. */
+/** Every version that works, oldest first. "API versions" in .claude/rules/api.md tells how to add one. */
 export const versions = ['v1'];
 
 class UnknownVersion extends HTTPError.id('unknown-api-version', 404) {
 	readonly detail = `Use one of these: ${versions.map((version) => `/api/${version}`).join(', ')}`;
 }
 
-// Every route needs a summary, a description, tags and described schemas. See CLAUDE.md.
+// Every route needs a summary, a description, tags and described schemas. See .claude/rules/api.md.
 export const app = new Elysia({ prefix: '/api' })
 	// Global, so that it also works inside the docs app.
 	.onError('global', NotFound, ({ request }) => {
