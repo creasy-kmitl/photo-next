@@ -44,7 +44,8 @@ describe('the move to Asia', () => {
 	});
 
 	it('leaves its own lock out, and sees a dump that was cut off', () => {
-		expect(statementsOf(`${dump}${noNewWork}\n${lockOf(dump)}`)).toEqual(statementsOf(dump));
+		const own = `CREATE TABLE moved_unfinished (id INTEGER PRIMARY KEY);\n${noNewWork}\n${lockOf(dump)}`;
+		expect(statementsOf(dump + own)).toEqual(statementsOf(dump));
 		expect(() => statementsOf(dump.slice(0, -60))).toThrow('middle');
 	});
 

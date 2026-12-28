@@ -128,10 +128,9 @@ jobs:
           CREASY_CLIENT_ID: ${{ secrets.CREASY_CLIENT_ID }}
           CREASY_CLIENT_SECRET: ${{ secrets.CREASY_CLIENT_SECRET }}
           SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
-      # Does nothing once the site uses the new database.
-      - name: Take the lock off when the move or the deploy did not finish
-        if: failure() || cancelled()
-        run: bun scripts/move-to-asia.ts staging undo
+      - name: Finish the move, or take the lock off when it did not work
+        if: always()
+        run: bun scripts/move-to-asia.ts staging settle
         timeout-minutes: 5
         env:
           CLOUDFLARE_ACCOUNT_ID: 4c7f0ddced4059062cf4ddbb74a316b9 # The same as in alchemy.run.ts.

@@ -5,13 +5,14 @@
 // From the lock until the end of the deploy, people can look at the site but change nothing. The old
 // database and files stay as they are.
 //
-// When the move, the deploy or the run itself stops halfway, CI runs it with `undo` after the stage.
-// While the site still uses the old database, that takes the lock off and empties the new one.
+// CI runs it once more after the deploy, with `settle` after the stage, also when something failed or
+// stopped halfway. While the site still uses the old database, that takes the lock off. What was
+// copied by then is thrown away at the start of the next try.
 //
 // The logs are public. A row, a file name or the address of a dump may never be printed.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,7 +41,10 @@ const second = 1000;
 const minute = 60 * second;
 const wait = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
 
-/** Every statement of a dump, without the lock. A value may hold anything, so only quotes count. */
+/** A table that the new database has for as long as the site does not use what is in it. */
+const unfinished = 'moved_unfinished';
+
+/** Every statement of a dump, without the lock and `unfinished`. A value may hold anything, so only quotes count. */
 export function statementsOf(dump: string) {
 	const statements: string[] = [];
 	const next = /['"`;]/g;
@@ -57,7 +61,8 @@ export function statementsOf(dump: string) {
 		// The body of a trigger has statements of its own.
 		if (statement.startsWith('CREATE TRIGGER') && !/\bEND;$/.test(statement)) continue;
 		start = next.lastIndex;
-		if (!/^CREATE TRIGGER (IF NOT EXISTS )?"moved_/.test(statement)) statements.push(statement);
+		if (!/^CREATE (TRIGGER|TABLE) (IF NOT EXISTS )?"?moved_/.test(statement))
+			statements.push(statement);
 	}
 	if (dump.slice(start).trim()) throw new Failed('The dump ends in the middle of a statement');
 	return statements;
@@ -214,21 +219,11 @@ async function connect(stage: string) {
 	}
 	type Database = { uuid: string; name: string };
 	const { result: databases } = await api<Database[]>('Databases', '/d1/database?per_page=1000');
-	const { result: bucketList } = await api<{ buckets: { name: string }[] }>(
-		'Buckets',
-		'/r2/buckets?per_page=1000&name_contains=photo-next'
-	);
 	const [oldDb, newDb] = [
 		only(databases, (name) => name.startsWith(`photo-next-Database-${stage}-`), 'old database')
 			.uuid,
 		only(databases, (name) => name === `photo-next-asia-database-${stage}`, 'new database').uuid
 	];
-	const [oldFiles, newFiles] = [
-		only(bucketList.buckets, (name) => name.startsWith(`photo-next-files-${stage}-`), 'old files')
-			.name,
-		only(bucketList.buckets, (name) => name === `photo-next-asia-files-${stage}`, 'new files').name
-	];
-
 	const { result: workers } = await api<{ script_name: string }[]>(
 		'Workers',
 		`/workers/scripts-search?name=photo-next-website-${stage}-`
@@ -304,6 +299,38 @@ async function connect(stage: string) {
 		await finish('import', id, step, (current_bookmark) => ({ action: 'poll', current_bookmark }));
 	}
 
+	return {
+		hasMoved,
+		triggers,
+		api,
+		only,
+		account,
+		token,
+		oldDb: {
+			dump: () => dump(oldDb),
+			query: (sql: string) => query(oldDb, sql)
+		},
+		newDb: {
+			dump: () => dump(newDb),
+			query: (sql: string) => query(newDb, sql),
+			load: (sql: string) => load(newDb, sql)
+		}
+	};
+}
+
+async function connectFiles(
+	stage: string,
+	{ api, only, account, token }: Awaited<ReturnType<typeof connect>>
+) {
+	const { result } = await api<{ buckets: { name: string }[] }>(
+		'Buckets',
+		'/r2/buckets?per_page=1000&name_contains=photo-next'
+	);
+	const bucket = (what: string, fits: (name: string) => boolean) =>
+		only(result.buckets, fits, what).name;
+	const oldFiles = bucket('old files', (name) => name.startsWith(`photo-next-files-${stage}-`));
+	const newFiles = bucket('new files', (name) => name === `photo-next-asia-files-${stage}`);
+
 	// R2 takes the token of this deploy as an S3 key, and copies by itself: no file comes through here.
 	const { result: key } = await api<{ id: string }>('Token', '/tokens/verify');
 	const config = join(mkdtempSync(join(tmpdir(), 'aws-')), 'config');
@@ -324,7 +351,7 @@ async function connect(stage: string) {
 					PATH: process.env.PATH,
 					AWS_CONFIG_FILE: config,
 					AWS_ACCESS_KEY_ID: key.id,
-					AWS_SECRET_ACCESS_KEY: createHash('sha256').update(token!).digest('hex')
+					AWS_SECRET_ACCESS_KEY: createHash('sha256').update(token).digest('hex')
 				}
 			}
 		);
@@ -365,34 +392,36 @@ async function connect(stage: string) {
 		}
 	}
 
-	return {
-		hasMoved,
-		triggers,
-		copyFiles,
-		copyAndCompareFiles,
-		oldDb: {
-			dump: () => dump(oldDb),
-			query: (sql: string) => query(oldDb, sql)
-		},
-		newDb: {
-			dump: () => dump(newDb),
-			query: (sql: string) => query(newDb, sql),
-			load: (sql: string) => load(newDb, sql)
-		}
-	};
+	return { copyFiles, copyAndCompareFiles };
 }
 
 async function move(stage: string) {
-	const { hasMoved, copyFiles, copyAndCompareFiles, oldDb, newDb } = await connect(stage);
+	const connection = await connect(stage);
+	const { hasMoved, oldDb, newDb } = connection;
 	if (await hasMoved()) return console.log('The site uses the new database. Nothing to do.');
+
+	// If the deploy ran a migration and then failed, Alchemy would not run it again on the next copy.
+	const done = await oldDb.query('SELECT name FROM __alchemy_migrations');
+	const known = new Set(done.map(({ name }) => String(name).replace(/\.sql$/, '')));
+	if (readdirSync('drizzle').some((name) => !known.has(name)))
+		throw new Failed('Deploy the move without a new migration in the same change');
+
 	// Before the files, because copying also deletes what only the new bucket has.
-	if (tablesInOrder(statementsOf(await newDb.dump())).length)
+	const tables = tablesInOrder(statementsOf(await newDb.dump())).reverse();
+	const [mark] = await newDb.query(`SELECT 1 FROM sqlite_schema WHERE name = '${unfinished}'`);
+	if (tables.length && !mark)
 		throw new Failed('The new database is not empty. Look at what it holds first');
+	if (tables.length) {
+		console.log('Throwing away what an earlier try copied');
+		await newDb.query(tables.map((name) => `DROP TABLE "${name}";`).join('\n'));
+	}
+	const { copyFiles, copyAndCompareFiles } = await connectFiles(stage, connection);
 
 	const time = () => Math.round(performance.now() / second);
 	console.log('Copying the files while the site is in use');
 	await copyFiles();
 	const lock = lockOf(await oldDb.dump());
+	await newDb.query(`CREATE TABLE IF NOT EXISTS ${unfinished} (id INTEGER PRIMARY KEY)`);
 
 	console.log(`Waiting for uploads at ${time()} s`);
 	await oldDb.query(noNewWork);
@@ -412,23 +441,16 @@ async function move(stage: string) {
 	console.log(`At ${time()} s all ${old.length} statements and ${files} files are the same`);
 }
 
-async function undo(stage: string) {
+async function settle(stage: string) {
 	const { hasMoved, triggers, oldDb, newDb } = await connect(stage);
-	if (await hasMoved()) return console.log('The site uses the new database. Nothing to undo.');
-	const locks = await triggers();
-	if (!locks.length) return console.log('The old database is not locked. Nothing to undo.');
-	try {
-		// Only what the old one has too. Sessions still change there while it is locked.
-		const [old, copy] = (await Promise.all([oldDb.dump(), newDb.dump()])).map(statementsOf);
-		const rows = copy.filter((statement) => !statement.startsWith('INSERT INTO "session"'));
-		if (lacking(rows, old)) throw new Failed('It holds something that the old one does not');
-		const tables = tablesInOrder(copy).reverse();
-		if (tables.length) await newDb.query(tables.map((name) => `DROP TABLE "${name}";`).join('\n'));
-	} catch (error) {
-		console.error(`The new database was not emptied, so do that by hand. ${reason(error)}`);
+	if (await hasMoved()) {
+		await newDb.query(`DROP TABLE IF EXISTS ${unfinished}`);
+		return console.log('The site uses the new database');
 	}
-	await oldDb.query(locks.map((name) => `DROP TRIGGER IF EXISTS "${name}";`).join('\n'));
-	console.log('The old database takes changes again');
+	const locks = await triggers();
+	if (locks.length)
+		await oldDb.query(locks.map((name) => `DROP TRIGGER IF EXISTS "${name}";`).join('\n'));
+	console.log('The site uses the old database, which takes changes');
 }
 
 const reason = (error: unknown) =>
@@ -438,12 +460,12 @@ const reason = (error: unknown) =>
 
 if (import.meta.main) {
 	const [stage, what] = process.argv.slice(2);
-	if ((stage !== 'staging' && stage !== 'production') || (what && what !== 'undo'))
-		throw new Error('Use: bun scripts/move-to-asia.ts <staging|production> [undo]');
+	if ((stage !== 'staging' && stage !== 'production') || (what && what !== 'settle'))
+		throw new Error('Use: bun scripts/move-to-asia.ts <staging|production> [settle]');
 	const tries = what ? 5 : 1;
 	for (let turn = 1; ; turn++) {
 		try {
-			await (what ? undo : move)(stage);
+			await (what ? settle : move)(stage);
 			process.exit(0);
 		} catch (error) {
 			console.error(reason(error));
