@@ -80,12 +80,14 @@
 {/snippet}
 
 <div class="relative min-w-0 flex-1">
+	<!-- `relative`, because the hidden text in it is absolute. Without it that text is not cut off with
+	     the row, and the whole page scrolls sideways on phones. -->
 	<nav
 		{@attach watch}
 		onscroll={look}
 		aria-label={m.album_sections()}
 		data-sveltekit-preload-data="tap"
-		class="-my-1 -ml-4 scroll-px-14 [scrollbar-width:none] overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
+		class="relative -my-1 -ml-4 scroll-px-14 [scrollbar-width:none] overflow-x-auto py-1 pl-4 sm:-ml-0.5 sm:pl-0.5"
 	>
 		<div class="flex w-max gap-2">{@render children()}</div>
 	</nav>

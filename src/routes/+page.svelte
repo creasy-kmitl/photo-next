@@ -208,11 +208,15 @@
 					<Button
 						size="lg"
 						disabled={!faces}
-						class={['h-11 text-base max-sm:flex-1 sm:px-5', typing && 'max-sm:hidden']}
+						class={[
+							'h-11 text-base max-sm:min-w-0 max-sm:flex-1 sm:px-5',
+							typing && 'max-sm:hidden'
+						]}
 						onclick={() => (data.user ? (findingMe = true) : (askingToLogIn = true))}
 					>
 						<ScanFaceIcon data-icon="inline-start" class="size-5" />
-						{m.faces_home()}
+						<!-- Cut off with very large text, or the row is wider than the phone. -->
+						<span class="truncate">{m.faces_home()}</span>
 					</Button>
 					<Button
 						variant="outline"
