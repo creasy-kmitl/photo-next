@@ -183,6 +183,11 @@ const toListed = <T extends Credit>({ showCredit, name, avatarUrl, ...photo }: T
 	uploader: showCredit ? { name, avatarUrl } : null
 });
 
+export function withoutAlbum<T extends { albumId: string }>({ albumId, ...photo }: T) {
+	void albumId;
+	return photo;
+}
+
 type PhotoFilter = {
 	section?: string;
 	/** Only the viewer's favorites. */
@@ -256,7 +261,7 @@ export async function listPhotos(
 		countWhere()
 	]);
 	return {
-		photos: photos.map(({ albumId: _, ...photo }) => toListed(photo)),
+		photos: photos.map((photo) => toListed(withoutAlbum(photo))),
 		page,
 		total,
 		pages: Math.ceil(total / limit)

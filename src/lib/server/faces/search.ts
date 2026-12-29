@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { HTTPError } from 'elysia';
-import { findAlbumId, listPhotosById } from '../album';
+import { findAlbumId, listPhotosById, withoutAlbum } from '../album';
 import type { createDb } from '../db';
 import { album, albumPhoto, faceSearchCount, file, photo } from '../db/schema';
 import { findPerson } from './match';
@@ -129,9 +129,4 @@ export async function searchFaces(
 			return own.length ? { ...album, photos: own.map(withoutAlbum) } : [];
 		})
 	};
-}
-
-function withoutAlbum<T extends { albumId: string }>({ albumId, ...photo }: T) {
-	void albumId;
-	return photo;
 }
