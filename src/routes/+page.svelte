@@ -1,7 +1,10 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { flushSync, tick } from 'svelte';
 	import ImagesIcon from '@lucide/svelte/icons/images';
+	import ScanFaceIcon from '@lucide/svelte/icons/scan-face';
+	import SearchIcon from '@lucide/svelte/icons/search';
 	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { arriving } from '#lib/arriving.svelte.js';
 	import { albumAddress, readAlbumAddress } from '#lib/album-address.js';
@@ -13,8 +16,9 @@
 	import AlbumCard from '#lib/components/album-card.svelte';
 	import AlbumSkeletons from '#lib/components/album-skeletons.svelte';
 	import AlbumSearch from '#lib/components/album-search.svelte';
-	import AlbumSortMenu from '#lib/components/album-sort-menu.svelte';
-	import AlbumYearMenu from '#lib/components/album-year-menu.svelte';
+	import AlbumMenu from '#lib/components/album-menu.svelte';
+	import LoginDialog from '#lib/components/album/login-dialog.svelte';
+	import FaceSearch from '#lib/components/faces/face-search.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import PageHead from '#lib/components/page-head.svelte';
 	import Pagination from '#lib/components/pagination.svelte';
@@ -23,6 +27,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+	import { foundFaces, type FoundAlbum } from '#lib/found-faces.svelte.js';
 	import { localized } from '#lib/localized.js';
 	import { atOnce, longWait } from '#lib/slow-navigation.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -62,6 +67,25 @@
 		}, delay);
 	}
 
+	const faces = $derived(shown?.faces);
+	/** Also while nobody knows yet, so that the row does not change once the albums are here. */
+	const withFaces = $derived(!faces || faces.total > 0);
+	let findingMe = $state(false);
+	let askingToLogIn = $state(false);
+	async function found(albums: FoundAlbum[], face: string) {
+		foundFaces.keepAll(albums, face);
+		await goto(resolve('/my-photos'));
+	}
+
+	// Phones have room for the button to search by face or for the box, not for both.
+	let boxOpen = $state(false);
+	const typing = $derived(boxOpen || Boolean(query));
+	function openBox() {
+		// At once, or phones do not open their keyboard.
+		flushSync(() => (boxOpen = true));
+		pageInput?.focus();
+	}
+
 	// While the search box is out of sight, the bar at the top has one. Both hold the same text.
 	let boxGone = $state(false);
 	let pageInput = $state<HTMLInputElement | null>(null);
@@ -76,6 +100,7 @@
 				chosenInBar = false;
 				// The box in the bar is about to go. Typing carries on in the one on the page.
 				if (barInput && document.activeElement === barInput) {
+					flushSync(() => (boxOpen = true));
 					const { selectionStart, selectionEnd } = barInput;
 					pageInput?.focus({ preventScroll: true });
 					pageInput?.setSelectionRange(selectionStart, selectionEnd);
@@ -178,8 +203,31 @@
 	>
 		<h1 class="sr-only">{m.albums_title()}</h1>
 		{#if !noAlbums}
-			<div class="flex items-center gap-2">
-				<div class="min-w-0 flex-1" {@attach watchBox}>
+			<div class="flex items-center gap-2" {@attach watchBox}>
+				{#if withFaces}
+					<Button
+						size="lg"
+						disabled={!faces}
+						class={['h-11 text-base max-sm:flex-1 sm:px-5', typing && 'max-sm:hidden']}
+						onclick={() => (data.user ? (findingMe = true) : (askingToLogIn = true))}
+					>
+						<ScanFaceIcon data-icon="inline-start" class="size-5" />
+						{m.faces_home()}
+					</Button>
+					<Button
+						variant="outline"
+						size="icon"
+						class={['size-11 bg-transparent sm:hidden', typing && 'hidden']}
+						aria-label={m.albums_search()}
+						onclick={openBox}
+					>
+						<SearchIcon />
+					</Button>
+				{/if}
+				<div
+					class={['min-w-0 flex-1', withFaces && !typing && 'max-sm:hidden']}
+					onfocusout={() => (boxOpen = false)}
+				>
 					<AlbumSearch
 						bind:query
 						bind:input={pageInput}
@@ -187,15 +235,13 @@
 						onsearch={(delay: number) => show({}, delay)}
 					/>
 				</div>
-				<!-- With only one year there is nothing to choose. -->
-				{#if (shown && shown.years.length > 1) || latest.year}
-					<AlbumYearMenu
-						years={shown?.years ?? []}
-						year={latest.year}
-						onselect={(year: number | undefined) => show({ year })}
-					/>
-				{/if}
-				<AlbumSortMenu sort={latest.sort} onselect={(sort: AlbumSort) => show({ sort })} />
+				<AlbumMenu
+					sort={latest.sort}
+					onsort={(sort: AlbumSort) => show({ sort })}
+					years={shown?.years ?? []}
+					year={latest.year}
+					onyear={(year: number | undefined) => show({ year })}
+				/>
 			</div>
 
 			<!-- Stops below the bar and then moves along with it, with 12px around each row. The margin
@@ -292,3 +338,16 @@
 
 	<SiteFooter user={data.user} />
 </div>
+
+{#if findingMe && faces}
+	<FaceSearch
+		albums={faces}
+		pictures={faces.covers}
+		onfound={found}
+		onlogin={() => ((findingMe = false), (askingToLogIn = true))}
+		onclose={() => (findingMe = false)}
+	/>
+{/if}
+{#if askingToLogIn}
+	<LoginDialog bind:open={askingToLogIn} returnTo={address()} reason="faces" />
+{/if}

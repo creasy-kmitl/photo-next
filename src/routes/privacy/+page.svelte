@@ -10,7 +10,7 @@
 <!-- Says what the code does. Change it, and the date, together with the code. -->
 <LegalPage
 	title={m.privacy_title()}
-	updated="2026-12-28"
+	updated="2026-12-30"
 	intro={m.privacy_intro()}
 	user={data.user}
 	sections={[
@@ -22,14 +22,21 @@
 			title: m.privacy_kept(),
 			points: [
 				m.privacy_kept_photos(),
+				m.privacy_kept_faces(),
 				m.privacy_kept_account(),
 				m.privacy_kept_login(),
 				m.privacy_kept_activity(),
+				m.privacy_kept_searches(),
 				m.privacy_kept_history(),
 				m.privacy_kept_storage()
 			]
 		},
 		{ title: m.privacy_use(), text: [m.privacy_use_what(), m.privacy_use_not()] },
+		{
+			id: 'faces',
+			title: m.privacy_faces(),
+			text: [m.privacy_faces_how(), m.privacy_faces_who(), m.privacy_faces_delete({ email })]
+		},
 		{
 			title: m.privacy_seen(),
 			points: [

@@ -1727,6 +1727,61 @@ ${nodding(cycle / 2)}
 	);
 }
 
+/** Searching by face: a frame looks at the prints one by one and stops at the web coder's own. */
+export function seeking({ moving = false } = {}) {
+	reseed(131);
+	const cycle = 5;
+	const css = `
+${nodding(cycle)}
+.frame{animation:frame ${cycle}s ease-in-out infinite}
+@keyframes frame{0%,16%{transform:translate(-224px,6px)}24%,38%{transform:translate(-112px,-6px)}48%,92%{transform:none}100%{transform:translate(-224px,6px)}}
+.found{animation:found ${cycle}s ease-out infinite}
+@keyframes found{0%,50%{transform:scale(0)}57%{transform:scale(1.25)}62%,90%{transform:none}96%,100%{transform:scale(0)}}`;
+	const print = (x, y, r, sky, hair, shirt, { long, headphones } = {}) =>
+		T(
+			x,
+			y,
+			0.92,
+			F(RR(-42, -48, 92, 104, 6), '#1c1b22', 0.12) +
+				F(RR(-46, -52, 92, 104, 6), '#fff') +
+				F(R(-39, -45, 78, 78), sky) +
+				(long ? P(RR(-25, -26, 50, 54, 14), hair, { s: 20 }) : '') +
+				P(RR(-30, 20, 60, 13, 5), shirt, { s: 18 }) +
+				F(E(0, 0, 20, 21, 12), C.skin2) +
+				eye(-7, 2, 0.5) +
+				eye(7, 2, 0.5) +
+				P(RR(-21, -24, 42, 15, 7), hair, { s: 14 }) +
+				(headphones
+					? S('M-22 0C-26 -34 26 -34 22 0', C.ink, 3.5) +
+						[-22, 22].map((x) => F(E(x, 4, 5, 8, 8), C.limeD)).join('')
+					: ''),
+			r
+		);
+	const corner = (x, y) => S(`M${x * 34} ${y * 20}V${y * 34}H${x * 20}`, C.limeD, 6);
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.93, 0.045, 160],
+			[0.95, 0.04, 220]
+		],
+		print(206, 68, -5, [0.9, 0.07, 70], C.coral, C.sky, { long: true }) +
+			print(309, 62, 4, [0.88, 0.08, 220], C.butter, C.coral) +
+			print(412, 67, -3, [0.93, 0.06, 90], C.hairC, [0.56, 0.12, 305], { headphones: true }) +
+			T(
+				412,
+				62,
+				0.92,
+				[-1, 1].map((x) => [-1, 1].map((y) => corner(x, y)).join('')).join(''),
+				-3,
+				'frame'
+			) +
+			T(447, 27, 0.55, P(heart, C.coral, { s: 15 }), 8, 'found') +
+			T(82, 158, 0.66, webCoder(), 0, 'nod')
+	);
+}
+
 /** Downloading in parts: prints hop into boxes. */
 export function packing({ moving = false } = {}) {
 	reseed(102);

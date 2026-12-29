@@ -76,6 +76,7 @@ async function ask(
 	const env = {
 		DB: d1.DB,
 		FILES: bucket,
+		FACES: { delete: () => Promise.resolve() },
 		IMAGES: images,
 		BETTER_AUTH_URL: url
 	} as unknown as App.Platform['env'];

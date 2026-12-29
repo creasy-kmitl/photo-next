@@ -9,7 +9,11 @@ import type { StudioAlbum, StudioPhoto, Visibility } from './types';
 
 const texts = ['name', 'nameEn', 'description', 'descriptionEn', 'date', 'category'] as const;
 type Text = (typeof texts)[number];
-type Values = Record<Text, string> & { tags: string[]; visibility: Visibility };
+type Values = Record<Text, string> & {
+	tags: string[];
+	visibility: Visibility;
+	faceSearch: boolean;
+};
 type Key = keyof Values;
 /** `url` shows it. A picture of their own has a `file`, a cover from the album a `photo`. */
 type Picture = { url: string | null; file?: Blob; blur?: string; photo?: string };
@@ -87,6 +91,7 @@ export class AlbumDraft {
 		const changed: Partial<Record<Text, string | null>> & {
 			tags?: string[];
 			visibility?: Visibility;
+			faceSearch?: boolean;
 		} = {};
 		for (const key of texts) {
 			const value = this.get(key).trim() || null;
@@ -94,6 +99,8 @@ export class AlbumDraft {
 		}
 		if (!same(this.get('tags'), album.tags)) changed.tags = this.get('tags');
 		if (this.get('visibility') !== album.visibility) changed.visibility = this.get('visibility');
+		const faceSearch = Boolean(this.get('faceSearch'));
+		if (faceSearch !== Boolean(album.faceSearch)) changed.faceSearch = faceSearch;
 		return changed;
 	}
 	get changed() {
@@ -227,7 +234,7 @@ export class AlbumDraft {
 			const { error } = await route.patch(values);
 			if (error?.value?.code === 'slug-taken') this.slug.markTaken();
 			if (error) throw new Error(error.value?.code);
-			forget([...texts, 'tags', ...(opens ? [] : ['visibility'])]);
+			forget([...texts, 'tags', 'faceSearch', ...(opens ? [] : ['visibility'])]);
 			if (typedSlug) {
 				this.#followsName = false;
 				settle.push(() => this.slug.value === typedSlug && this.slug.reset());

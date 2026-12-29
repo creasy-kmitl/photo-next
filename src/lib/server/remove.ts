@@ -18,7 +18,8 @@ import { findAlbumId } from './album';
 import { fillCover } from './album-edit';
 import type { createDb } from './db';
 import { album, albumPhoto, file, photo, storageConnection } from './db/schema';
-import { getEnv } from './env';
+import { afterwards, getEnv } from './env';
+import { deleteFaces, forgetPhotos } from './faces/store';
 import { openStorage } from './storage';
 import { forgottenUpload } from './upload';
 import { storageColumns } from './storage/columns';
@@ -89,6 +90,7 @@ export async function removePhotos(db: Db, slugOrId: string, ids: string[]) {
 			)
 	]);
 	await fillCover(db, albumId);
+	afterwards(() => forgetPhotos(db, albumId));
 	return { removed: removed.length, deleted: deleted.length };
 }
 
@@ -99,6 +101,7 @@ export async function deleteAlbum(db: Db, slugOrId: string, name: string) {
 	const [found] = await db.select({ name: album.name }).from(album).where(eq(album.id, id));
 	if (found.name.trim() !== name.trim()) throw new WrongName();
 	const [deleted] = await db.batch([...takeOut(db, id), db.delete(album).where(eq(album.id, id))]);
+	await deleteFaces(id);
 	return { deleted: deleted.length };
 }
 

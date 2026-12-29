@@ -4,12 +4,10 @@ import { getPhoto, listPhotos, setFavorite } from '../../album';
 import { createDb } from '../../db';
 import { downloadPhoto, downloadPhotos } from '../../download';
 import { getEnv, getUser } from '../../env';
-import { photoSort, text, textOrNull } from '../fields';
+import { listedPhoto, photoSort, pixels, text, textOrNull } from '../fields';
 import { problem } from '../problem';
 import { found, requireUserId, seeHidden } from '../request';
 import { albumParams } from './albums';
-
-const pixels = (description: string) => t.Union([t.Integer(), t.Null()], { description });
 
 const photoParams = t.Object({
 	photo: t.String({ maxLength: 100, description: 'ID of the photo' })
@@ -74,37 +72,7 @@ export const photos = new Elysia()
 			response: {
 				200: t.Object(
 					{
-						photos: t.Array(
-							t.Object({
-								id: text('ID of the photo'),
-								width: pixels('Width of the original in pixels, or null if unknown'),
-								height: pixels('Height of the original in pixels, or null if unknown'),
-								thumbUrl: textOrNull('Address of a small copy, for lists'),
-								previewUrl: textOrNull('Address of a larger copy, for full screen'),
-								blurUrl: textOrNull(
-									'A few pixels of the photo as a `data:` address, to show until a copy is here, or null if there are none'
-								),
-								uploader: t.Union(
-									[
-										t.Object({
-											name: text('Name to show'),
-											avatarUrl: textOrNull(
-												'Address of the profile picture, or null if there is none'
-											)
-										}),
-										t.Null()
-									],
-									{
-										description: 'Who uploaded it, or null if that person does not want to be shown'
-									}
-								),
-								favorite: t.Boolean({
-									description:
-										'Whether it is a favorite of the person who asks. `false` when nobody is logged in.'
-								})
-							}),
-							{ description: 'The photos on this page' }
-						),
+						photos: t.Array(listedPhoto, { description: 'The photos on this page' }),
 						page: t.Integer({ description: 'The page this is' }),
 						total: t.Integer({ description: 'How many photos match, on all pages together' }),
 						pages: t.Integer({ description: 'How many pages there are. 0 without photos.' })

@@ -73,10 +73,12 @@ const preview = Effect.gen(function* () {
 			Assets.local('ASSETS'),
 			D1.local({ binding: 'DB' }),
 			R2.local({ binding: 'FILES' }),
+			R2.local({ binding: 'FACES' }),
 			Images.local({ binding: 'IMAGES' }),
 			Text.local('NODE_ENV', 'production'),
 			Text.local('BETTER_AUTH_URL', `http://localhost:${port}`),
 			Text.local('BETTER_AUTH_SECRET', randomBytes(32).toString('base64url')),
+			Text.local('FACE_KEY', randomBytes(32).toString('base64url')),
 			...settings
 		],
 		modules: modules.map(({ name, content }) => ({

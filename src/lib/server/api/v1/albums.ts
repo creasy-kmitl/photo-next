@@ -202,6 +202,9 @@ export const albums = new Elysia()
 							description:
 								'Whether the album is in lists and search. When it is not, keep links to it out of public places.'
 						}),
+						faceSearch: t.Boolean({
+							description: 'Whether people who are logged in can look for photos in it by a face'
+						}),
 						category: t.Union(
 							[
 								t.Object({

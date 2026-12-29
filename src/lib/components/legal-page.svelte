@@ -47,8 +47,8 @@
 		</p>
 		<div class="mt-6 flex flex-col gap-10 font-reading leading-relaxed">
 			<p>{intro}</p>
-			{#each sections as { title, text = [], points = [] } (title)}
-				<section class="flex flex-col gap-3">
+			{#each sections as { id, title, text = [], points = [] } (title)}
+				<section {id} class="flex scroll-mt-20 flex-col gap-3">
 					<h2 class="font-sans text-lg font-semibold">{title}</h2>
 					{#each text as paragraph (paragraph)}
 						<p>{@render withContact(paragraph)}</p>

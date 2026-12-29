@@ -17,6 +17,7 @@
 	import type { AlbumDraft } from './album-draft.svelte';
 	import DateField from './date-field.svelte';
 	import DeleteAlbum from './delete-album.svelte';
+	import FacesField from './faces-field.svelte';
 	import PicturesField from './pictures-field.svelte';
 	import SlugField from './slug-field.svelte';
 	import StorageMeter from './storage-meter.svelte';
@@ -192,6 +193,7 @@
 			</Field.Field>
 		{/if}
 		<PicturesField {draft} {disabled} />
+		{#if album.faceSearch !== null}<FacesField {album} {draft} {disabled} />{/if}
 	</Field.Group>
 
 	<div class="border-t pt-5"><StorageMeter album={album.id} photos={album.photos} /></div>

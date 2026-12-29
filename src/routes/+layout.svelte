@@ -8,6 +8,7 @@
 	import LoadingBar from '#lib/components/loading-bar.svelte';
 	import LoadingScene from '#lib/components/loading-scene.svelte';
 	import PageComing from '#lib/components/page-coming.svelte';
+	import { foundFaces } from '#lib/found-faces.svelte.js';
 	import { preloadLoadingPicture } from '#lib/loading-picture.js';
 	import { atOnce, slowNavigation } from '#lib/slow-navigation.svelte.js';
 	import { uploads } from '#lib/uploads.svelte.js';
@@ -30,6 +31,12 @@
 	onMount(() => {
 		startArriving();
 		preloadLoadingPicture();
+	});
+	// What someone found of themselves is not for the next person on this device.
+	const userId = $derived(data.user?.id);
+	$effect(() => {
+		void userId;
+		return () => foundFaces.forget();
 	});
 	// Albums, and the names on photos, can be changed there. Nobody may see how they were.
 	const changesThings = $derived(['account', 'studio'].includes(part(page.route.id) ?? ''));

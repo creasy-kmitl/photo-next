@@ -5,6 +5,7 @@ import { createAlbum, updateAlbum } from '../../album-edit';
 import { removeLogo, setAlbumPicture } from '../../album-pictures';
 import { createDb } from '../../db';
 import { afterwards, getEnv } from '../../env';
+import { deleteFaces } from '../../faces/store';
 import { cleanUp } from '../../remove';
 import {
 	addSection,
@@ -48,6 +49,12 @@ const optionalFields = {
 		t.UnionEnum(['hide', 'unlist', 'publish'], {
 			description:
 				'`hide` for staff only, `unlist` for everyone with the link, `publish` to list it as well'
+		})
+	),
+	faceSearch: t.Optional(
+		t.Boolean({
+			description:
+				'Whether people who are logged in can look for photos by a face. Off for a new album. Turning it off deletes what was kept about the faces.'
 		})
 	)
 };
@@ -192,6 +199,7 @@ export const manageAlbums = new Elysia()
 			const changed = found(await updateAlbum(db(), params.album, body));
 			// The cover before this one may have been uploaded only for this album.
 			if (body.cover) afterwards(() => cleanUp(db()));
+			if (body.faceSearch === false) await deleteFaces(changed.id);
 			return changed;
 		}
 	)
