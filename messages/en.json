@@ -566,7 +566,7 @@
 	"privacy_seen_favorites": "The photos you like: on the site, only you.",
 	"privacy_services": "Other services",
 	"privacy_services_why": "The site works with the services below. Each has its own policy, and their servers may be outside Thailand.",
-	"privacy_service_cloudflare": "Runs the site and its database, and stores the small copies of photos and uploaded profile pictures. So it receives the IP address of everyone who opens the site. It also converts some HEIC photos.",
+	"privacy_service_cloudflare": "Runs the site and its database, and stores the small copies of photos, uploaded profile pictures and the encrypted numbers of faces. So it receives the IP address of everyone who opens the site. It also converts some HEIC photos.",
 	"privacy_service_creasy": "Used to log in. The original photos are kept in the Creasy File of whoever made the album.",
 	"privacy_service_google": "Used to log in, and to open Google Maps when you press the link.",
 	"privacy_service_pictures": "Profile pictures from Google or Creasy",
@@ -596,7 +596,7 @@
 	"terms_account_suspended": "Admins can suspend an account that breaks these terms, and must give a reason. A suspended person can appeal on the account page.",
 	"terms_upload": "If you upload photos",
 	"terms_upload_rights": "Upload only photos that you took or have permission for, and none that break the law or violate someone’s rights.",
-	"terms_upload_allow": "The photos stay yours, but you allow this site to keep them, make small copies and show them, and let people who can see the album download and use them without asking you first.",
+	"terms_upload_allow": "The photos stay yours, but you allow this site to keep them, make small copies, show them and, when an album is open for face search, turn the faces in them into sets of numbers. You also let people who can see the album download and use them without asking you first.",
 	"terms_upload_metadata": "What is in the file, including where it was taken, is shown to everyone who can see the photo. If you do not want that, take it out of the file before you upload it.",
 	"terms_upload_delete": "Staff can arrange and delete photos in every album. There is no trash, so nothing can be brought back.",
 	"terms_upload_storage": "The originals are in the Creasy File of whoever made the album. If the files there are deleted or the connection is cut, nobody can download them.",
@@ -668,5 +668,9 @@
 	"privacy_faces": "Search by face",
 	"privacy_faces_how": "People who are logged in can search with a selfie or by tapping a face in a photo. The selfie stays on your device. The site only gets the numbers of the face, compares them with the photos in the albums and does not keep them.",
 	"privacy_faces_who": "The site shows the numbers of a face to nobody and uses them only to find photos. Some photos may be missing or show someone who looks alike.",
-	"privacy_faces_delete": "The numbers are deleted with the photo or the album, or when staff turn off the search of that album. If you do not want yours to be kept, write to {email}."
+	"privacy_faces_delete": "The numbers are deleted with the photo or the album, or when staff turn off the search of that album. Deleting your account does not delete them, because they are not tied to an account. If you do not want yours to be kept, write to {email}.",
+	"terms_faces": "Search by face",
+	"terms_faces_use": "Use it to find event photos of yourself or your friends. Do not use it to look into, follow or harass anyone, and do not search with a picture of someone else’s face in place of your own selfie.",
+	"terms_faces_result": "Some photos may be missing or show the wrong person. Do not use the results as proof that someone was at an event.",
+	"privacy_faces_children": "Some albums have photos of children and school students. A parent or guardian can write to {email} to have a child’s data deleted."
 }

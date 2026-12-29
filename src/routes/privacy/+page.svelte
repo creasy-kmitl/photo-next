@@ -35,7 +35,12 @@
 		{
 			id: 'faces',
 			title: m.privacy_faces(),
-			text: [m.privacy_faces_how(), m.privacy_faces_who(), m.privacy_faces_delete({ email })]
+			text: [
+				m.privacy_faces_how(),
+				m.privacy_faces_who(),
+				m.privacy_faces_delete({ email }),
+				m.privacy_faces_children({ email })
+			]
 		},
 		{
 			title: m.privacy_seen(),

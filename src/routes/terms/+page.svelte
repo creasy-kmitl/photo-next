@@ -9,7 +9,7 @@
 
 <LegalPage
 	title={m.terms_title()}
-	updated="2026-12-28"
+	updated="2026-12-30"
 	intro={m.terms_intro()}
 	user={data.user}
 	sections={[
@@ -17,6 +17,7 @@
 			title: m.terms_photos(),
 			text: [m.terms_photos_look(), m.terms_photos_rights(), m.terms_photos_respect()]
 		},
+		{ title: m.terms_faces(), text: [m.terms_faces_use(), m.terms_faces_result()] },
 		{ title: m.terms_account(), text: [m.terms_account_yours(), m.terms_account_suspended()] },
 		{
 			title: m.terms_upload(),
