@@ -39,7 +39,7 @@
 	{#if draft.get('faceSearch') && draft.get('visibility') === 'hide'}
 		<Field.Description>{m.studio_faces_hidden()}</Field.Description>
 	{/if}
-	{#if work?.total}
+	{#if work?.total || work?.failed}
 		<div class="flex flex-col gap-2 rounded-xl border p-3 text-sm">
 			<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
 				<span class="font-medium" role="status">
@@ -49,14 +49,16 @@
 							? m.studio_faces_failed()
 							: m.studio_faces_done()}
 				</span>
-				<span class="text-muted-foreground tabular-nums">
-					{m.studio_faces_progress({
-						done: number.format(work.done),
-						total: number.format(work.total)
-					})}
-				</span>
+				{#if work.total}
+					<span class="text-muted-foreground tabular-nums">
+						{m.studio_faces_progress({
+							done: number.format(work.done),
+							total: number.format(work.total)
+						})}
+					</span>
+				{/if}
 			</div>
-			{#if work.working || work.failed}
+			{#if work.total && (work.working || work.failed)}
 				<Progress
 					value={work.done}
 					max={work.total}

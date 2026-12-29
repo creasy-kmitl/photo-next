@@ -69,6 +69,7 @@ let db: ReturnType<typeof createDb>;
 const files = new Map<string, { bytes: Uint8Array<ArrayBuffer>; etag: string }>();
 let writes = 0;
 let beforeWrite: (() => unknown) | undefined;
+let deleteFails = false;
 type Condition = { onlyIf: { etagMatches?: string; etagDoesNotMatch?: string } };
 const bucket = {
 	get(name: string) {
@@ -86,7 +87,13 @@ const bucket = {
 		files.set(name, { bytes, etag: `v${writes++}` });
 		return {};
 	},
-	delete: (name: string) => Promise.resolve(void files.delete(name))
+	list: () =>
+		Promise.resolve({ objects: [...files.keys()].map((key) => ({ key })), truncated: false }),
+	delete(names: string | string[]) {
+		if (deleteFails) return Promise.reject(new Error('Not now'));
+		for (const name of [names].flat()) files.delete(name);
+		return Promise.resolve();
+	}
 };
 
 type Role = (typeof schema.roles)[number];
@@ -264,6 +271,22 @@ test('turning it off, or deleting photos or the album, deletes their faces', asy
 	expect(files.size).toBe(1);
 	await ask('DELETE', 'internal/albums/party', { as: 'admin', json: { name: 'party' } });
 	expect(files.size).toBe(0);
+});
+
+test('faces that could not be deleted go the next time', async () => {
+	await addAlbum('party');
+	await addAlbum('other');
+	for (const id of ['party', 'other']) await save(id, { [`${id}-1`]: [face(1)] });
+	deleteFails = true;
+	const answer = await ask('DELETE', 'internal/albums/party', {
+		as: 'admin',
+		json: { name: 'party' }
+	});
+	deleteFails = false;
+	expect(answer.status).toBe(200);
+	expect(files.size).toBe(2);
+	await ask('DELETE', 'v1/albums/other/photos', { as: 'admin', json: { photos: ['other-2'] } });
+	expect([...files.keys()]).toEqual(['faces/other']);
 });
 
 test('two people can save at the same time', async () => {

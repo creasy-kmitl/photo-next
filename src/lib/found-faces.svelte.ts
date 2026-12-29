@@ -8,8 +8,8 @@ export type FoundAlbum = {
 	date: string | null;
 	photos: AlbumPhoto[];
 };
-/** `mine`: the person who took the selfie. `person`: someone who was chosen in a photo. */
-export type Whom = 'mine' | 'person';
+/** `mine`: the person who took the selfie. Every other one is someone who was chosen in a photo. */
+export type Whom = 'mine' | `person-${string}`;
 /** `face`: the address of a small picture of whom they show. */
 type Photos = { photos: AlbumPhoto[]; face: string };
 
@@ -27,12 +27,32 @@ class FoundFaces {
 
 	in = (album: string, whom: Whom): Photos | undefined => this.#inAlbum[album]?.[whom];
 
-	keep(album: string, whom: Whom, found: Photos) {
+	#keep(album: string, whom: Whom, found: Photos) {
 		this.#inAlbum = { ...this.#inAlbum, [album]: { ...this.#inAlbum[album], [whom]: found } };
 	}
+	/** After a selfie in one album. */
+	keepMine(album: string, found: Photos) {
+		this.#keep(album, 'mine', found);
+		if (!this.all) return;
+		// Both pages show the same photos in the same places.
+		const albums = this.all.albums
+			.map((other) => (other.slug === album ? { ...other, photos: found.photos } : other))
+			.filter(({ photos }) => photos.length);
+		this.all = { ...this.all, albums };
+	}
+	/** Returns what to look them up with. Never the same twice, as the history can hold old ones. */
+	keepPerson(album: string, found: Photos): Whom {
+		const whom: Whom = `person-${crypto.randomUUID()}`;
+		this.#keep(album, whom, found);
+		return whom;
+	}
+	/** After a selfie for all albums. Someone else may have taken the one before. */
 	keepAll(albums: FoundAlbum[], face: string) {
 		this.all = { albums, face };
-		for (const { slug, photos } of albums) this.keep(slug, 'mine', { photos, face });
+		this.#inAlbum = Object.fromEntries(
+			Object.entries(this.#inAlbum).map(([album, found]) => [album, { ...found, mine: undefined }])
+		);
+		for (const { slug, photos } of albums) this.#keep(slug, 'mine', { photos, face });
 	}
 
 	forget() {
@@ -40,21 +60,15 @@ class FoundFaces {
 		this.#inAlbum = {};
 	}
 
-	/** So that a photo that comes up again has the heart it was given. */
+	/**
+	 * So that a photo that comes up again has the heart it was given. Changes the photos themselves: a
+	 * new list would take people back to its start. `Favorites` shows the change on the page.
+	 */
 	setFavorite(ids: string[], favorite: boolean) {
-		const change = (photos: AlbumPhoto[]) =>
-			photos.map((photo) => (ids.includes(photo.id) ? { ...photo, favorite } : photo));
-		this.#inAlbum = Object.fromEntries(
-			Object.entries(this.#inAlbum).map(([album, found]) => [
-				album,
-				Object.fromEntries(
-					Object.entries(found).map(([whom, { photos, face }]) => [
-						whom,
-						{ photos: change(photos), face }
-					])
-				)
-			])
-		);
+		const chosen = new Set(ids);
+		for (const found of Object.values(this.#inAlbum))
+			for (const list of Object.values(found))
+				for (const photo of list?.photos ?? []) if (chosen.has(photo.id)) photo.favorite = favorite;
 	}
 }
 export const foundFaces = new FoundFaces();

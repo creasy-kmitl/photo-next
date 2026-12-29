@@ -19,7 +19,7 @@ import { fillCover } from './album-edit';
 import type { createDb } from './db';
 import { album, albumPhoto, file, photo, storageConnection } from './db/schema';
 import { afterwards, getEnv } from './env';
-import { deleteFaces, forgetPhotos } from './faces/store';
+import { deleteOldFaces, forgetPhotos } from './faces/store';
 import { openStorage } from './storage';
 import { forgottenUpload } from './upload';
 import { storageColumns } from './storage/columns';
@@ -101,7 +101,6 @@ export async function deleteAlbum(db: Db, slugOrId: string, name: string) {
 	const [found] = await db.select({ name: album.name }).from(album).where(eq(album.id, id));
 	if (found.name.trim() !== name.trim()) throw new WrongName();
 	const [deleted] = await db.batch([...takeOut(db, id), db.delete(album).where(eq(album.id, id))]);
-	await deleteFaces(id);
 	return { deleted: deleted.length };
 }
 
@@ -139,9 +138,15 @@ async function deleteOldPictures(db: Db) {
 
 /**
  * Deletes the files that nothing uses any more: of photos that are marked or were never finished,
- * and old covers and logos. What could not be deleted is tried again by the next call.
+ * old covers and logos, and faces that nobody can search any more. What could not be deleted is tried
+ * again by the next call.
  */
 export async function cleanUp(db: Db) {
+	try {
+		await deleteOldFaces(db);
+	} catch (error) {
+		console.error('Old faces are still there', error);
+	}
 	await markForgotten(db);
 	await deleteOldPictures(db);
 	const failed: string[] = [];

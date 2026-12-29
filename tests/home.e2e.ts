@@ -403,4 +403,10 @@ test('on phones the search box takes the place of the button to search by face',
 	await expect(search(page)).toBeVisible();
 	await search(page).fill('');
 	await expect(page).toHaveURL('/');
+	await expect(search(page)).toBeFocused();
+
+	await page.goto('/?q=hack');
+	await page.getByRole('button', { name: 'ล้างคำค้นหา' }).click();
+	await expect(page).toHaveURL('/');
+	await expect(search(page)).toBeFocused();
 });

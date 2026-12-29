@@ -34,7 +34,21 @@ async function openFaces(albumId: string) {
 export const readFaces = async (albumId: string): Promise<AlbumFaces> =>
 	(await openFaces(albumId))?.faces ?? new Map<string, Face[]>();
 
-export const deleteFaces = (albumId: string) => getEnv().FACES.delete(keyOf(albumId));
+const deleteFaces = (albumId: string) => getEnv().FACES.delete(keyOf(albumId));
+
+/** Deletes the faces of albums that are gone, or that people turned the search off for. */
+export async function deleteOldFaces(db: Db) {
+	let cursor: string | undefined;
+	do {
+		const listed = await getEnv().FACES.list({ prefix: keyOf(''), cursor });
+		// Asked after the list, so that an album that was just turned on keeps what it gets now.
+		const albums = await db.select({ id: album.id }).from(album).where(eq(album.faceSearch, true));
+		const kept = new Set(albums.map(({ id }) => keyOf(id)));
+		const old = listed.objects.flatMap(({ key }) => (kept.has(key) ? [] : key));
+		if (old.length) await getEnv().FACES.delete(old);
+		cursor = listed.truncated ? listed.cursor : undefined;
+	} while (cursor);
+}
 
 const isOn = async (db: Db, albumId: string) => {
 	const [found] = await db
@@ -95,7 +109,17 @@ export async function addFaces(db: Db, slugOrId: string, photos: { id: string; f
 /** After photos left an album. A search leaves them out by itself, also when this fails. */
 export async function forgetPhotos(db: Db, slugOrId: string) {
 	const albumId = await findAlbumId(db, slugOrId, true);
-	if (albumId && canSearchFaces()) await writeFaces(db, albumId, new Map());
+	if (!albumId || !canSearchFaces()) return;
+	for (let attempt = 1; ; attempt++) {
+		try {
+			await writeFaces(db, albumId, new Map());
+			return;
+		} catch (error) {
+			// The next change of the album's photos takes them out as well.
+			if (attempt === 3) throw error;
+			await new Promise((done) => setTimeout(done, attempt * 500));
+		}
+	}
 }
 
 /** How far the album is, and some photos that nobody has looked at yet. Undefined without the album. */

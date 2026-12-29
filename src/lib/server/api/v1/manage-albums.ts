@@ -5,7 +5,6 @@ import { createAlbum, updateAlbum } from '../../album-edit';
 import { removeLogo, setAlbumPicture } from '../../album-pictures';
 import { createDb } from '../../db';
 import { afterwards, getEnv } from '../../env';
-import { deleteFaces } from '../../faces/store';
 import { cleanUp } from '../../remove';
 import {
 	addSection,
@@ -197,9 +196,8 @@ export const manageAlbums = new Elysia()
 		async ({ params, body }) => {
 			requireScope('albums:write');
 			const changed = found(await updateAlbum(db(), params.album, body));
-			// The cover before this one may have been uploaded only for this album.
-			if (body.cover) afterwards(() => cleanUp(db()));
-			if (body.faceSearch === false) await deleteFaces(changed.id);
+			// The cover before this one may have been uploaded only for this album. Its faces go as well.
+			if (body.cover || body.faceSearch === false) afterwards(() => cleanUp(db()));
 			return changed;
 		}
 	)

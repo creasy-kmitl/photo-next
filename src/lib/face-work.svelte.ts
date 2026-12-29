@@ -5,6 +5,8 @@ import { uploads } from './uploads.svelte';
 
 /** How many photos are sent at a time. Saving rewrites the whole album, so not after every one. */
 const together = 20;
+/** The API takes no more in one photo. The largest come first. */
+const mostFaces = 500;
 
 type State = { total: number; done: number; working: boolean; failed: boolean };
 
@@ -111,7 +113,7 @@ class FaceWork {
 		const answer = await fetch(url);
 		if (!answer.ok) throw new Error(`Photo not loaded: ${answer.status}`);
 		const faces = await readFaces(await answer.blob(), findSides);
-		return faces.map(({ x, y, width, height, vector }) => ({
+		return faces.slice(0, mostFaces).map(({ x, y, width, height, vector }) => ({
 			x,
 			y,
 			width,

@@ -110,11 +110,14 @@
 			...(data.opened ? [data.opened.page] : [])
 		)
 	);
+	// On their own, so that saving a favorite, which loads the album again, does not start a new list.
+	const slug = $derived(album.slug);
+	const sort = $derived(chosen.sort);
 	const foundPhotos = $derived.by(() => {
 		if (!found) return;
 		// They come with the newest first, and all of them at once.
-		const list = chosen.sort === 'oldest' ? found.photos.toReversed() : found.photos;
-		return new AlbumPhotos(album.slug, {}, { photos: list, page: 1, total: list.length });
+		const list = sort === 'oldest' ? found.photos.toReversed() : found.photos;
+		return new AlbumPhotos(slug, {}, { photos: list, page: 1, total: list.length });
 	});
 	const photos = $derived(foundPhotos ?? sectionPhotos);
 
@@ -174,7 +177,11 @@
 	}
 
 	// The address decides which photo is open. Before any press, that is the one the server found.
-	const open = $derived(page.state.photo === undefined ? data.opened : page.state.photo);
+	const open = $derived.by(() => {
+		// The place is one among photos that a search found, and those are gone after a reload.
+		if (page.state.faces && !found) return null;
+		return page.state.photo === undefined ? data.opened : page.state.photo;
+	});
 	/** What stays on the page while something opens over it. */
 	const kept = $derived({ faces: found && whom });
 	let openedHere = false;
@@ -247,7 +254,7 @@
 	const photosIn = (albums: FoundAlbum[]) => albums[0]?.photos ?? [];
 	function foundMe(albums: FoundAlbum[], face: string) {
 		findingMe = false;
-		foundFaces.keep(album.slug, 'mine', { photos: photosIn(albums), face });
+		foundFaces.keepMine(album.slug, { photos: photosIn(albums), face });
 		void showFound('mine', whom === 'mine');
 	}
 	async function findPerson(photo: AlbumPhoto, place: number, face: string) {
@@ -260,10 +267,10 @@
 		if (findingPerson === undefined || mark !== personSearch) return;
 		findingPerson = undefined;
 		if ('albums' in answer) {
-			foundFaces.keep(album.slug, 'person', { photos: photosIn(answer.albums), face });
+			const person = foundFaces.keepPerson(album.slug, { photos: photosIn(answer.albums), face });
 			// In place of the photo, so that the way back leads to where people opened it.
 			openedHere = false;
-			await showFound('person', true);
+			await showFound(person, true);
 		} else if (answer.problem === 'login') askForLogin(photoAddress(photo));
 		else if (answer.problem === 'too-many') say(m.faces_too_many());
 		else say(answer.problem === 'suspended' ? m.account_suspended() : m.faces_failed());
@@ -566,7 +573,7 @@
 			else if (askForFaces(address({}))) findingMe = true;
 		}
 	)}
-	{#if whom === 'person' && found}
+	{#if whom !== 'mine' && found}
 		{@render faceButton(true, m.faces_person(), person, found.photos.length, () => toFirstPhoto())}
 	{/if}
 {/snippet}

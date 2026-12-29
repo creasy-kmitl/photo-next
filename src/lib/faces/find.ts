@@ -184,14 +184,30 @@ export function toVector(numbers: ArrayLike<number>) {
 	return Int8Array.from(values, (value) => Math.round((value / largest) * 127));
 }
 
-/** One for several pictures of the same face, which is better than any of them alone. */
-export function meanVector(vectors: Int8Array[]) {
+/** Each counts the same, however long it is. */
+export function sumOfDirections(vectors: Int8Array[]) {
 	const sum = new Float32Array(vectorLength);
 	for (const vector of vectors) {
 		const length = Math.hypot(...vector) || 1;
 		vector.forEach((value, i) => (sum[i] += value / length));
 	}
-	return toVector(sum);
+	return sum;
+}
+
+/** One for several pictures of the same face, which is better than any of them alone. */
+export const meanVector = (vectors: Int8Array[]) => toVector(sumOfDirections(vectors));
+
+/** 1 for the same direction, around 0 for two faces that have nothing in common. */
+export function likeness(a: ArrayLike<number>, b: ArrayLike<number>) {
+	let both = 0;
+	let squareA = 0;
+	let squareB = 0;
+	for (let i = 0; i < a.length; i++) {
+		both += a[i] * b[i];
+		squareA += a[i] * a[i];
+		squareB += b[i] * b[i];
+	}
+	return both / (Math.sqrt(squareA * squareB) || 1);
 }
 
 /**

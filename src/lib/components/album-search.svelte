@@ -61,6 +61,7 @@
 				<InputGroup.Button
 					size="icon-xs"
 					aria-label={m.albums_search_clear()}
+					onpointerdown={(event: PointerEvent) => event.preventDefault()}
 					onclick={() => {
 						query = '';
 						onsearch(0);

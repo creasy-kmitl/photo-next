@@ -119,6 +119,28 @@ test('finds people by a selfie and in a photo, once an album is open for it', as
 		await expect(page.getByRole('button', { name: 'คนที่เลือก' })).toContainText('1 รูป');
 		await expect(viewer).toHaveCount(0);
 		await expect(results).toHaveCount(1);
+
+		const picture = page.getByRole('button', { name: 'คนที่เลือก' }).locator('img');
+		const first = await picture.getAttribute('src');
+		await results.first().click();
+		await viewer.getByRole('button', { name: 'ค้นหาด้วยใบหน้า' }).click();
+		await viewer.getByRole('button', { name: 'หาคนนี้ คนที่ 2' }).click();
+		await expect(viewer).toHaveCount(0);
+		await expect(picture).not.toHaveAttribute('src', first!);
+		await page.goBack();
+		await expect(picture).toHaveAttribute('src', first!);
+	});
+
+	await test.step('forgets what it found when the page loads again', async () => {
+		await results.first().click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await page.goBack();
+		await page.reload();
+		await expect(page.getByRole('button', { name: 'หารูปของฉัน' })).toBeVisible();
+		await page.goForward();
+		await expect(page).toHaveURL(/photo=/);
+		await expect(results).toHaveCount(2);
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 
 	await test.step('in all albums, from the home page', async () => {

@@ -226,7 +226,12 @@
 				{/if}
 				<div
 					class={['min-w-0 flex-1', withFaces && !typing && 'max-sm:hidden']}
-					onfocusout={() => (boxOpen = false)}
+					onfocusin={() => (boxOpen = true)}
+					onfocusout={({ currentTarget, relatedTarget }) => {
+						// Pressing the button that empties the box is not leaving it.
+						if (!(relatedTarget instanceof Node && currentTarget.contains(relatedTarget)))
+							boxOpen = false;
+					}}
 				>
 					<AlbumSearch
 						bind:query

@@ -5,6 +5,7 @@ import { findAlbumId, listPhotosById, withoutAlbum } from '../album';
 import type { createDb } from '../db';
 import { album, albumPhoto, faceSearchCount, file, photo } from '../db/schema';
 import { findPerson } from './match';
+import type { AlbumFaces } from './pack';
 import { canSearchFaces, readFaces } from './store';
 
 type Db = ReturnType<typeof createDb>;
@@ -113,7 +114,10 @@ export async function searchFaces(
 				.where(only ? eq(album.id, only) : listed)
 				.orderBy(desc(album.eventDate), asc(album.name))
 		: [];
-	const faces = await Promise.all(albums.map(({ id }) => readFaces(id)));
+	const faces: AlbumFaces[] = [];
+	// A few at a time, because each is there twice while it is being unlocked.
+	for (let at = 0; at < albums.length; at += 4)
+		faces.push(...(await Promise.all(albums.slice(at, at + 4).map(({ id }) => readFaces(id)))));
 	const vector =
 		'vector' in wanted ? wanted.vector : faces[0]?.get(wanted.photo)?.[wanted.face]?.vector;
 	if (!vector) return;

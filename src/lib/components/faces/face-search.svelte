@@ -13,7 +13,7 @@
 	import * as Field from '#lib/components/ui/field/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import { cutFace } from '#lib/face-pictures.js';
-	import { meanVector } from '#lib/faces/find.js';
+	import { likeness, meanVector, type Face } from '#lib/faces/find.js';
 	import { prepareReader, readFaces, toBase64 } from '#lib/faces/reader.js';
 	import { searchFaces, type FoundAlbum, type SearchProblem } from '#lib/found-faces.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -118,11 +118,11 @@
 		taking = false;
 		if (gone || !taken.length) return;
 		const { width, height } = taken[0];
-		// Where the frame is, over the middle of the picture.
-		const side = 0.72 * Math.min(width, height);
+		const frame = frameIn(taken[0]);
+		const side = 0.72 * frame.square;
 		face = cutFace(taken[0], {
-			left: (width - side) / 2 / width,
-			top: (height * 0.46 - side / 2) / height,
+			left: (frame.x - side / 2) / width,
+			top: (frame.y - side / 2) / height,
 			width: side / width
 		});
 		step = 'searching';
@@ -137,14 +137,34 @@
 		}
 	}
 
+	/** The middle of the frame in pixels. The page shows only the square in the middle of a picture. */
+	function frameIn({ width, height }: HTMLCanvasElement) {
+		const square = Math.min(width, height);
+		return { square, x: width / 2, y: (height - square) / 2 + 0.46 * square };
+	}
+	/** The face in the frame, also when someone else is in the picture. */
+	function inFrame(faces: Face[], canvas: HTMLCanvasElement) {
+		const { square, x, y } = frameIn(canvas);
+		const away = (face: Face) =>
+			Math.hypot(
+				(face.x + face.width / 2) * canvas.width - x,
+				(face.y + face.height / 2) * canvas.height - y
+			);
+		// The largest first, so that nobody far behind them counts.
+		const inside = faces.find((face) => away(face) < 0.32 * square);
+		return inside ?? faces.toSorted((a, b) => away(a) - away(b)).at(0);
+	}
+
 	async function look(
 		taken: HTMLCanvasElement[]
 	): Promise<{ albums: FoundAlbum[] } | { problem: SearchProblem | 'no-face' }> {
 		try {
 			const vectors: Int8Array[] = [];
 			for (const canvas of taken) {
-				const [largest] = await readFaces(await createImageBitmap(canvas), [960, 320]);
-				if (largest) vectors.push(largest.vector);
+				const faces = await readFaces(await createImageBitmap(canvas), [960, 320]);
+				const vector = inFrame(faces, canvas)?.vector;
+				// Not when someone else came into the frame meanwhile.
+				if (vector && (!vectors.length || likeness(vectors[0], vector) > 0.4)) vectors.push(vector);
 			}
 			if (!vectors.length) return { problem: 'no-face' };
 			if (gone) return { problem: 'failed' };

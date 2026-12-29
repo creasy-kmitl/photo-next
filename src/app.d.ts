@@ -14,7 +14,7 @@ declare global {
 			/** The photo open in full screen on an album page. Null after closing one from a link. */
 			photo?: { index: number } | null;
 			/** Shows what a search by face found, in place of the photos of a section. */
-			faces?: 'mine' | 'person';
+			faces?: import('#lib/found-faces.svelte.js').Whom;
 			/** The slideshow of an album page is open. */
 			slideshow?: boolean;
 		}
