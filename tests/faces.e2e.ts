@@ -120,6 +120,14 @@ test('finds people by a selfie and in a photo, once an album is open for it', as
 		await expect(viewer).toHaveCount(0);
 		await expect(results).toHaveCount(1);
 
+		// Both buttons push the sections further right. Only their row may scroll there, not the page.
+		const size = page.viewportSize()!;
+		await page.setViewportSize({ width: 360, height: 760 });
+		const favorites = page.getByRole('link', { name: 'ภาพที่ถูกใจ' });
+		expect((await favorites.boundingBox())!.x).toBeGreaterThan(360);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+		await page.setViewportSize(size);
+
 		const picture = page.getByRole('button', { name: 'คนที่เลือก' }).locator('img');
 		const first = await picture.getAttribute('src');
 		await results.first().click();
