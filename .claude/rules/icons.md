@@ -25,6 +25,8 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Back to top     | `arrow-up`                        |
 | Show albums     | `images`                          |
 | Search          | `search`                          |
+| Search by face  | `scan-face`                       |
+| Camera          | `camera`                          |
 | Log in, log out | `log-in`, `log-out`               |
 | My account      | `user-round`                      |
 | Add, delete     | `plus`, `trash`                   |

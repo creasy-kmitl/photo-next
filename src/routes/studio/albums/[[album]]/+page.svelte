@@ -30,6 +30,7 @@
 	import type { StorageChoice } from '#lib/server/storage/connection.js';
 	import { atOnce, longWait } from '#lib/slow-navigation.svelte.js';
 	import { narrowest, writePanels } from '#lib/studio-panels.js';
+	import { faceWork } from '#lib/face-work.svelte.js';
 	import { uploads } from '#lib/uploads.svelte.js';
 	import { pageTitle } from '#lib/site-name.js';
 	import type { PageProps } from './$types';
@@ -147,6 +148,13 @@
 			stop();
 			clearTimeout(refreshTimer);
 		};
+	});
+
+	// As it is saved. Only a browser has the models that find the faces.
+	const searchable = $derived(Boolean(album?.faceSearch));
+	$effect(() => {
+		const [id, on] = [albumId, searchable];
+		untrack(() => id && (on ? faceWork.start(id) : faceWork.forget(id)));
 	});
 
 	let creating = $state(false);

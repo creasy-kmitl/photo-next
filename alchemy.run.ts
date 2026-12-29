@@ -73,6 +73,12 @@ export const AsiaFiles = Cloudflare.R2.Bucket(
 	Effect.map(inAsia('files'), ({ name, hint }) => ({ name, locationHint: hint }))
 ).pipe(protect);
 
+/** Only what was read from faces, encrypted with `FACE_KEY`. Nothing in it has a public address. */
+export const AsiaFaces = Cloudflare.R2.Bucket(
+	'AsiaFaces',
+	Effect.map(inAsia('faces'), ({ name, hint }) => ({ name, locationHint: hint }))
+).pipe(protect);
+
 /**
  * What `bun run dev` uses, and a site that has not moved. For one that has, these are the old ones in
  * the United States: nothing uses them, and they stay until the owner says that they may go.
@@ -83,6 +89,8 @@ export const Database = Cloudflare.D1.Database(
 	Effect.map(currentSite, (site) => (site?.inAsia ? {} : { migrations: './drizzle' }))
 ).pipe(protect);
 export const Files = Cloudflare.R2.Bucket('Files').pipe(protect);
+/** Newer than the move to Asia, so it is only for `bun run dev`. */
+export const Faces = Cloudflare.R2.Bucket('Faces').pipe(protect);
 
 export const Website = Cloudflare.Website.SvelteKit(
 	'Website',
@@ -96,6 +104,7 @@ export const Website = Cloudflare.Website.SvelteKit(
 			env: {
 				DB: site?.inAsia ? AsiaDatabase : Database,
 				FILES: site?.inAsia ? AsiaFiles : Files,
+				FACES: site?.inAsia ? AsiaFaces : Faces,
 				// Opens HEIC photos for browsers that cannot. On this computer it cannot open them either.
 				IMAGES: Cloudflare.Images.Images('IMAGES'),
 				// Elysia sends error details to the client unless this is set.
@@ -109,6 +118,9 @@ export const Website = Cloudflare.Website.SvelteKit(
 				BETTER_AUTH_SECRET: site
 					? yield* Alchemy.makeRandom('AuthSecret').pipe(protect)
 					: Config.Redacted('BETTER_AUTH_SECRET'),
+				// 32 random bytes. Without it there is no face search. A new one makes every saved face
+				// unreadable, and then the studio has to look for them again.
+				FACE_KEY: optionalSecret('FACE_KEY'),
 				// Empty for the address itself.
 				PASSKEY_DOMAIN: site?.passkeyDomain ?? '',
 				// A login method without its ID and secret is hidden from the login page.

@@ -49,6 +49,12 @@ const optionalFields = {
 			description:
 				'`hide` for staff only, `unlist` for everyone with the link, `publish` to list it as well'
 		})
+	),
+	faceSearch: t.Optional(
+		t.Boolean({
+			description:
+				'Whether people who are logged in can look for photos by a face. Off for a new album. Turning it off deletes what was kept about the faces.'
+		})
 	)
 };
 const slug = (description: string) =>
@@ -190,8 +196,8 @@ export const manageAlbums = new Elysia()
 		async ({ params, body }) => {
 			requireScope('albums:write');
 			const changed = found(await updateAlbum(db(), params.album, body));
-			// The cover before this one may have been uploaded only for this album.
-			if (body.cover) afterwards(() => cleanUp(db()));
+			// The cover before this one may have been uploaded only for this album. Its faces go as well.
+			if (body.cover || body.faceSearch === false) afterwards(() => cleanUp(db()));
 			return changed;
 		}
 	)

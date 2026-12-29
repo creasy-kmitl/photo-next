@@ -5,6 +5,7 @@ import type { createDb } from './db';
 import {
 	account,
 	album,
+	faceSearchCount,
 	favorite,
 	passkey,
 	photo,
@@ -63,6 +64,7 @@ export async function deleteAccount(
 		db.delete(account).where(eq(account.userId, id)),
 		db.delete(passkey).where(eq(passkey.userId, id)),
 		db.delete(favorite).where(eq(favorite.userId, id)),
+		db.delete(faceSearchCount).where(eq(faceSearchCount.userId, id)),
 		db
 			.update(storageConnection)
 			.set({

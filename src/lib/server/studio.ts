@@ -16,6 +16,7 @@ import {
 	storageConnection,
 	tag
 } from './db/schema';
+import { canSearchFaces } from './faces/store';
 
 type Db = ReturnType<typeof createDb>;
 
@@ -56,6 +57,7 @@ export async function getStudioAlbum(db: Db, slugOrId: string, viewerId: string)
 				date: album.eventDate,
 				category: category.slug,
 				visibility: album.visibility,
+				faceSearch: album.faceSearch,
 				coverUrl: cover.url,
 				logoUrl: logo.url,
 				storage: storageConnection.status,
@@ -92,7 +94,17 @@ export async function getStudioAlbum(db: Db, slugOrId: string, viewerId: string)
 	if (!found) return;
 	const { storageOwner, ...rest } = found;
 	const ownStorage = storageOwner === viewerId;
-	return { ...rest, ownStorage, photos, unsorted, tags: tags.map(({ name }) => name), sections };
+	// Null where this site has no face search at all.
+	const faceSearch = canSearchFaces() ? rest.faceSearch : null;
+	return {
+		...rest,
+		faceSearch,
+		ownStorage,
+		photos,
+		unsorted,
+		tags: tags.map(({ name }) => name),
+		sections
+	};
 }
 
 type PhotoFilter = {

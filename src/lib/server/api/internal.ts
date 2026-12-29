@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia';
 import { getEnv } from '../env';
 import { checkHealth } from '../health';
 import { internalAlbums } from './internal-albums';
+import { internalFaces } from './internal-faces';
 import { internalLabels } from './internal-labels';
 import { internalPeople } from './internal-people';
 import { internalProfile } from './internal-profile';
@@ -33,6 +34,7 @@ export const internal = new Elysia({ prefix: '/internal' })
 		() => checkHealth(getEnv())
 	)
 	.use(internalAlbums)
+	.use(internalFaces)
 	.use(internalProfile)
 	.use(internalPeople)
 	.use(internalLabels);

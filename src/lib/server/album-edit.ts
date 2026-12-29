@@ -22,6 +22,8 @@ export type AlbumValues = {
 	/** Names. One that does not exist yet is made. */
 	tags?: string[];
 	visibility?: 'hide' | 'unlist' | 'publish';
+	/** Whether people can look for photos by a face. */
+	faceSearch?: boolean;
 	/** ID of a photo in the album, or `random` for any of them. */
 	cover?: string;
 };
@@ -152,6 +154,7 @@ export async function createAlbum(
 			eventDate: values.date,
 			categoryId: category,
 			visibility,
+			faceSearch: values.faceSearch,
 			publishedAt: visibility === 'publish' ? new Date() : null,
 			storageConnectionId: storage,
 			createdBy: userId
@@ -202,6 +205,7 @@ export async function updateAlbum(db: Db, slugOrId: string, values: Partial<Albu
 			eventDate: values.date,
 			categoryId: await categoryId(db, values.category),
 			visibility,
+			faceSearch: values.faceSearch,
 			// Only the first time counts. Hiding and publishing again keeps the year of the album.
 			publishedAt:
 				visibility === 'publish' ? sql`coalesce(${album.publishedAt}, ${Date.now()})` : undefined,

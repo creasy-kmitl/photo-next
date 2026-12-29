@@ -17,6 +17,7 @@ import {
 	tag,
 	user
 } from './db/schema';
+import { getEnv } from './env';
 import { storageColumns } from './storage/columns';
 
 type Db = ReturnType<typeof createDb>;
@@ -103,6 +104,7 @@ export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean, vie
 				logoUrl: logo.url,
 				hidden: eq(album.visibility, 'hide').mapWith(Boolean),
 				listed: eq(album.visibility, 'publish').mapWith(Boolean),
+				faceSearch: album.faceSearch,
 				category: { slug: category.slug, name: category.name, nameEn: category.nameEn }
 			})
 			.from(album)
@@ -140,7 +142,50 @@ export async function getAlbum(db: Db, slugOrId: string, seeHidden: boolean, vie
 			.groupBy(section.id)
 			.orderBy(asc(section.position), asc(section.name))
 	]);
-	return found && { ...found, ...counts, tags, sections };
+	return (
+		found && {
+			...found,
+			...counts,
+			// Never in a hidden album, as in `faces/search.ts`.
+			faceSearch: found.faceSearch && !found.hidden && Boolean(getEnv().FACE_KEY),
+			tags,
+			sections
+		}
+	);
+}
+
+/** What a list of photos shows of each. */
+const selectPhotos = (db: Db, viewerId?: string) =>
+	db
+		.select({
+			albumId: albumPhoto.albumId,
+			id: photo.id,
+			width: photo.width,
+			height: photo.height,
+			thumbUrl: thumb.url,
+			previewUrl: preview.url,
+			blurUrl: thumb.blur,
+			showCredit: user.showCredit,
+			name: user.name,
+			avatarUrl: user.image,
+			favorite: isFavorite(db, viewerId).mapWith(Boolean)
+		})
+		.from(albumPhoto)
+		.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
+		.innerJoin(user, eq(user.id, photo.uploadedBy))
+		.leftJoin(thumb, eq(thumb.id, photo.thumbFileId))
+		.leftJoin(preview, eq(preview.id, photo.previewFileId));
+
+type Credit = { showCredit: boolean; name: string; avatarUrl: string | null };
+/** Someone who does not want to be shown is not named. */
+const toListed = <T extends Credit>({ showCredit, name, avatarUrl, ...photo }: T) => ({
+	...photo,
+	uploader: showCredit ? { name, avatarUrl } : null
+});
+
+export function withoutAlbum<T extends { albumId: string }>({ albumId, ...photo }: T) {
+	void albumId;
+	return photo;
 }
 
 type PhotoFilter = {
@@ -208,24 +253,7 @@ export async function listPhotos(
 	}
 
 	const [photos, total] = await Promise.all([
-		db
-			.select({
-				id: photo.id,
-				width: photo.width,
-				height: photo.height,
-				thumbUrl: thumb.url,
-				previewUrl: preview.url,
-				blurUrl: thumb.blur,
-				showCredit: user.showCredit,
-				name: user.name,
-				avatarUrl: user.image,
-				favorite: isFavorite(db, viewerId).mapWith(Boolean)
-			})
-			.from(albumPhoto)
-			.innerJoin(photo, eq(photo.id, albumPhoto.photoId))
-			.innerJoin(user, eq(user.id, photo.uploadedBy))
-			.leftJoin(thumb, eq(thumb.id, photo.thumbFileId))
-			.leftJoin(preview, eq(preview.id, photo.previewFileId))
+		selectPhotos(db, viewerId)
 			.where(matches)
 			.orderBy(...photoOrder(sort))
 			.limit(limit)
@@ -233,14 +261,30 @@ export async function listPhotos(
 		countWhere()
 	]);
 	return {
-		photos: photos.map(({ showCredit, name, avatarUrl, ...photo }) => ({
-			...photo,
-			uploader: showCredit ? { name, avatarUrl } : null
-		})),
+		photos: photos.map((photo) => toListed(withoutAlbum(photo))),
 		page,
 		total,
 		pages: Math.ceil(total / limit)
 	};
+}
+
+/**
+ * These photos of these albums, the newest first. Leaves out what is not in its album any more, or
+ * not ready.
+ */
+export async function listPhotosById(
+	db: Db,
+	albums: { albumId: string; photoIds: string[] }[],
+	viewerId?: string
+) {
+	const pairs = albums.flatMap(({ albumId, photoIds }) => photoIds.map((id) => [albumId, id]));
+	if (!pairs.length) return [];
+	// One value, because D1 takes at most 100 in a query.
+	const wanted = sql`(select value ->> 0, value ->> 1 from json_each(${JSON.stringify(pairs)}))`;
+	const photos = await selectPhotos(db, viewerId)
+		.where(and(ready, sql`(${albumPhoto.albumId}, ${albumPhoto.photoId}) in ${wanted}`))
+		.orderBy(...photoOrder());
+	return photos.map(({ albumId, ...photo }) => ({ albumId, ...toListed(photo) }));
 }
 
 /** Photos in at least one album that this viewer may see. */

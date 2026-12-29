@@ -10,7 +10,7 @@ if (missing.length === 0) {
 	console.log('.env is complete, nothing changed.');
 } else {
 	const lines = missing.map((name) =>
-		name === 'BETTER_AUTH_SECRET'
+		['BETTER_AUTH_SECRET', 'FACE_KEY'].includes(name)
 			? `${name}=${randomBytes(32).toString('base64url')}`
 			: `${name}=${example[name]}`
 	);

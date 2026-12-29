@@ -10,13 +10,14 @@ export const load: PageLoad = async ({ depends, fetch, parent, url }) => {
 	depends(arrivals);
 	leaveIfSuspended((await parent()).user);
 	const filter = readAlbumAddress(url);
-	const { v1 } = createApi(url.origin, fetch);
+	const { v1, internal } = createApi(url.origin, fetch);
 
 	const list = await arrive(albumAddress(filter), async () => {
-		const [albums, categories, years] = await Promise.all([
+		const [albums, categories, years, faces] = await Promise.all([
 			v1.albums.get({ query: filter }),
 			v1.categories.get(),
-			v1['album-years'].get()
+			v1['album-years'].get(),
+			internal['face-search'].get()
 		]);
 		if (albums.error || categories.error || years.error)
 			error(500, 'The albums could not be loaded.');
@@ -31,7 +32,9 @@ export const load: PageLoad = async ({ depends, fetch, parent, url }) => {
 			...albums.data,
 			filtered: Boolean(filter.q || filter.category || filter.year),
 			categories: categories.data.categories,
-			years: years.data.years
+			years: years.data.years,
+			// Without them the page only has no search by face.
+			faces: faces.data ?? { total: 0, covers: [] }
 		};
 	});
 	return { list };

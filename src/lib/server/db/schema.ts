@@ -260,6 +260,8 @@ export const album = snakeCase.table(
 			.default('hide'),
 		/** When it was first set to `publish`. Null until then, and kept when it is hidden later. */
 		publishedAt: time(),
+		/** People who are logged in can look for photos by a face. Never in a hidden album. */
+		faceSearch: integer({ mode: 'boolean' }).notNull().default(false),
 		/** YYYY-MM-DD */
 		eventDate: text(),
 		categoryId: text().references(() => category.id, { onDelete: 'set null' }),
@@ -439,3 +441,12 @@ export const favorite = snakeCase.table(
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.photoId] }), index('favorite_by_photo').on(t.photoId)]
 );
+
+/** How often a person searched by face lately, so that nobody collects everyone. Never for whom. */
+export const faceSearchCount = snakeCase.table('face_search_count', {
+	userId: text()
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	since: time().notNull(),
+	count: integer().notNull()
+});

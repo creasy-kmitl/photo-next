@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack, type Snippet } from 'svelte';
+	import CameraIcon from '@lucide/svelte/icons/camera';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import HeartIcon from '@lucide/svelte/icons/heart';
 	import HeartOffIcon from '@lucide/svelte/icons/heart-off';
@@ -8,6 +9,7 @@
 	import MaximizeIcon from '@lucide/svelte/icons/maximize';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlayIcon from '@lucide/svelte/icons/play';
+	import ScanFaceIcon from '@lucide/svelte/icons/scan-face';
 	import ShareIcon from '@lucide/svelte/icons/share-2';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { afterNavigate, goto, invalidate } from '$app/navigation';
@@ -19,6 +21,8 @@
 	import keepsakeStill from '#lib/assets/keepsake-still.svg';
 	import shooting from '#lib/assets/shooting.svg';
 	import shootingStill from '#lib/assets/shooting-still.svg';
+	import unplugged from '#lib/assets/unplugged.svg';
+	import unpluggedStill from '#lib/assets/unplugged-still.svg';
 	import AlbumAbout from '#lib/components/album/album-about.svelte';
 	import BackToTop from '#lib/components/album/back-to-top.svelte';
 	import DownloadButton from '#lib/components/album/download-button.svelte';
@@ -31,6 +35,8 @@
 	import SectionRow from '#lib/components/album/section-row.svelte';
 	import ShareButton from '#lib/components/album/share-button.svelte';
 	import Slideshow from '#lib/components/album/slideshow.svelte';
+	import FaceSearch from '#lib/components/faces/face-search.svelte';
+	import Searching from '#lib/components/faces/searching.svelte';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
 	import PageHead from '#lib/components/page-head.svelte';
 	import PhotoSortMenu from '#lib/components/photo-sort-menu.svelte';
@@ -41,6 +47,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { downloadPhotos } from '#lib/download-photos.js';
 	import { Favorites } from '#lib/favorites.svelte.js';
+	import { foundFaces, searchFaces, type FoundAlbum, type Whom } from '#lib/found-faces.svelte.js';
 	import { cardHeight, cardWidth } from '#lib/link-card.js';
 	import { localized } from '#lib/localized.js';
 	import { loginPath } from '#lib/login-path.js';
@@ -84,7 +91,15 @@
 			.join(' · ')
 	);
 
-	const photos = $derived(
+	/** What people chose last. Its button changes at once, before its photos are here. */
+	const chosen = $derived(next ?? data);
+
+	/** What a search by face found here, while people look at that. */
+	const whom = $derived(album.faceSearch ? page.state.faces : undefined);
+	const found = $derived(whom && foundFaces.in(album.slug, whom));
+	const mine = $derived(foundFaces.in(album.slug, 'mine'));
+
+	const sectionPhotos = $derived(
 		new AlbumPhotos(
 			album.slug,
 			{
@@ -95,9 +110,23 @@
 			...(data.opened ? [data.opened.page] : [])
 		)
 	);
+	// On their own, so that saving a favorite, which loads the album again, does not start a new list.
+	const slug = $derived(album.slug);
+	const sort = $derived(chosen.sort);
+	const foundPhotos = $derived.by(() => {
+		if (!found) return;
+		// They come with the newest first, and all of them at once.
+		const list = sort === 'oldest' ? found.photos.toReversed() : found.photos;
+		return new AlbumPhotos(slug, {}, { photos: list, page: 1, total: list.length });
+	});
+	const photos = $derived(foundPhotos ?? sectionPhotos);
 
 	type Place = { section?: string; favorites?: boolean; photo?: string };
-	function address({ section = data.section, favorites = data.favorites, photo = '' }: Place) {
+	function address({
+		section = found ? '' : data.section,
+		favorites = !found && data.favorites,
+		photo = ''
+	}: Place) {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- only used to write the address
 		const query = new URLSearchParams();
 		if (favorites) query.set('favorites', '1');
@@ -117,19 +146,19 @@
 		message = { text, failed };
 		messageTimer = setTimeout(() => (message = undefined), failed ? 5000 : 2500);
 	}
-	let askingToLogIn = $state(false);
+	let askingToLogIn = $state<'favorites' | 'faces'>();
 	let loginReturn = $state('');
 	/** Returns whether it was saved. */
 	async function changeFavorites(returnTo: string, change: () => Promise<number | undefined>) {
 		const askToLogIn = () => {
 			loginReturn = returnTo;
-			askingToLogIn = true;
+			askingToLogIn = 'favorites';
 			return false;
 		};
 		if (!user) return askToLogIn();
 		message = undefined;
 		// Pages are counted from the start, so the rest has to be here before one drops out.
-		if (data.favorites) await photos.needUpTo(photos.total - 1);
+		if (data.favorites) await sectionPhotos.needUpTo(sectionPhotos.total - 1);
 		const before = data.album;
 		const status = await change();
 		forgetArrivals(`/album/${album.slug}?`);
@@ -141,28 +170,45 @@
 		else if (data.album !== before) await invalidate(arrivals);
 		return status === undefined;
 	}
-	const toggleFavorite = (photo: AlbumPhoto) =>
-		void changeFavorites(photoAddress(photo), () => favorites.toggle(photo));
+	async function toggleFavorite(photo: AlbumPhoto) {
+		const list = favorites;
+		if (await changeFavorites(photoAddress(photo), () => list.toggle(photo)))
+			foundFaces.setFavorite([photo.id], list.has(photo));
+	}
 
 	// The address decides which photo is open. Before any press, that is the one the server found.
-	const open = $derived(page.state.photo === undefined ? data.opened : page.state.photo);
+	const open = $derived.by(() => {
+		// The place is one among photos that a search found, and those are gone after a reload.
+		if (page.state.faces && !found) return null;
+		return page.state.photo === undefined ? data.opened : page.state.photo;
+	});
+	/** What stays on the page while something opens over it. */
+	const kept = $derived({ faces: found && whom });
 	let openedHere = false;
 
 	function openPhoto(index: number) {
 		openedHere = true;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
-		void goto(photoAddress(photos.at(index)!), { shallow: true, state: { photo: { index } } });
+		void goto(photoAddress(photos.at(index)!), {
+			shallow: true,
+			state: { ...kept, photo: { index } }
+		});
 	}
 	function follow(index: number) {
 		const photo = photos.at(index);
 		if (!open || !photo) return;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
-		void goto(photoAddress(photo), { shallow: true, replace: true, state: { photo: { index } } });
+		void goto(photoAddress(photo), {
+			shallow: true,
+			replace: true,
+			state: { ...kept, photo: { index } }
+		});
 	}
 	async function close(index: number) {
 		if (openedHere) history.back();
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
-		else await goto(address({}), { shallow: true, replace: true, state: { photo: null } });
+		else
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+			await goto(address({}), { shallow: true, replace: true, state: { ...kept, photo: null } });
 		openedHere = false;
 		// Back in the list, show where people are now.
 		await photos.needUpTo(index);
@@ -181,10 +227,60 @@
 		selection = undefined;
 	});
 
+	/** The camera is open, or what comes before it. */
+	let findingMe = $state(false);
+	/** A small picture of someone in a photo, while they are being searched. */
+	let findingPerson = $state<string>();
+	/** The latest search of someone. One that was closed says nothing any more. */
+	let personSearch = 0;
+	/** For the wait. */
+	const somePictures = $derived(sectionPhotos.shown.flatMap(({ thumbUrl }) => thumbUrl ?? []));
+	function askForLogin(returnTo: string) {
+		loginReturn = returnTo;
+		askingToLogIn = 'faces';
+	}
+	function askForFaces(returnTo: string) {
+		if (!user) askForLogin(returnTo);
+		return Boolean(user);
+	}
+	async function showFound(whom: Whom, replace = false) {
+		const state = { faces: whom, photo: null };
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
+		await goto(address({ section: '', favorites: false }), { shallow: true, replace, state });
+		await tick();
+		sectionRow?.showCurrent();
+		toFirstPhoto();
+	}
+	const photosIn = (albums: FoundAlbum[]) => albums[0]?.photos ?? [];
+	function foundMe(albums: FoundAlbum[], face: string) {
+		findingMe = false;
+		foundFaces.keepMine(album.slug, { photos: photosIn(albums), face });
+		void showFound('mine', whom === 'mine');
+	}
+	async function findPerson(photo: AlbumPhoto, place: number, face: string) {
+		const search = { album: album.slug, photo: photo.id, face: place };
+		findingPerson = face;
+		const mark = ++personSearch;
+		const pause = new Promise((done) => setTimeout(done, 1200));
+		const [answer] = await Promise.all([searchFaces(search), pause]);
+		// They closed it, or left the page.
+		if (findingPerson === undefined || mark !== personSearch) return;
+		findingPerson = undefined;
+		if ('albums' in answer) {
+			const person = foundFaces.keepPerson(album.slug, { photos: photosIn(answer.albums), face });
+			// In place of the photo, so that the way back leads to where people opened it.
+			openedHere = false;
+			await showFound(person, true);
+		} else if (answer.problem === 'login') askForLogin(photoAddress(photo));
+		else if (answer.problem === 'too-many') say(m.faces_too_many());
+		else say(answer.problem === 'suspended' ? m.account_suspended() : m.faces_failed());
+	}
+	$effect(() => () => (findingPerson = undefined));
+
 	let slideshowButton = $state<HTMLElement | null>(null);
 	function openSlideshow() {
 		// An entry of its own, so that the back button closes it.
-		const state = { photo: null, slideshow: true };
+		const state = { ...kept, photo: null, slideshow: true };
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
 		void goto(address({}), { shallow: true, state });
 	}
@@ -205,10 +301,9 @@
 	// From where it touches the bar, 12px before it stops there. The line then moves from the bar to it.
 	const rowAtTop = $derived(rowPlace < (topBar.away ? 1 : 60));
 
-	/** What people chose last. Its button changes at once, before its photos are here. */
-	const chosen = $derived(next ?? data);
 	let wentBack = $state(false);
-	const waiting = longWait(() => next !== undefined, atOnce);
+	// What a search found is all here.
+	const waiting = longWait(() => next !== undefined && !found, atOnce);
 	const expected = $derived(
 		chosen.favorites
 			? user
@@ -263,6 +358,7 @@
 			selection ||
 			open ||
 			page.state.slideshow ||
+			found ||
 			// Only the first photos would come again, and the page would become shorter.
 			photos.shown.length > data.first.photos.length
 		);
@@ -315,6 +411,11 @@
 				wanted
 			);
 		});
+		if (saved)
+			foundFaces.setFavorite(
+				places.flatMap((place) => list.at(place)?.id ?? []),
+				wanted
+			);
 		if (saved && chosen) stopChoosing();
 	}
 	async function shareOne(place: number) {
@@ -401,7 +502,7 @@
 	{/snippet}
 	{@render choice(
 		address({ section: slug, favorites: false }),
-		!chosen.favorites && slug === chosen.section,
+		!found && !chosen.favorites && slug === chosen.section,
 		text,
 		photos,
 		url ? picture : undefined
@@ -414,6 +515,67 @@
 	>
 		<HeartIcon class="size-4.5" />
 	</span>
+{/snippet}
+
+{#snippet scan()}
+	<span
+		class={[
+			'flex size-8.5 items-center justify-center rounded-[calc(var(--album-corner)-5px)]',
+			mine ? 'bg-current/15' : 'bg-primary text-primary-foreground'
+		]}
+	>
+		<ScanFaceIcon class="size-4.5" />
+	</span>
+{/snippet}
+{#snippet person()}
+	{#if found?.face}
+		<img
+			src={found.face}
+			alt=""
+			class="size-8.5 rounded-[calc(var(--album-corner)-5px)] object-cover"
+		/>
+	{:else}{@render scan()}{/if}
+{/snippet}
+
+<!-- What a search found has no address, because it is only for the person who searched. -->
+{#snippet faceButton(
+	current: boolean,
+	text: string,
+	picture: Snippet,
+	photos: number | undefined,
+	onclick: () => void
+)}
+	<Button
+		{onclick}
+		variant="outline"
+		class="h-11 rounded-album bg-transparent pl-1 aria-[current]:bg-foreground aria-[current]:text-background"
+		aria-current={current ? 'true' : undefined}
+	>
+		{@render picture()}
+		<span class="flex flex-col items-start pt-0.5">
+			<span class="leading-4.5">{text}</span>
+			{#if photos !== undefined}
+				<span class="text-xs leading-4 font-normal opacity-70">
+					{m.album_photos({ count: photos, text: number.format(photos) })}
+				</span>
+			{/if}
+		</span>
+	</Button>
+{/snippet}
+{#snippet faceButtons()}
+	{@render faceButton(
+		whom === 'mine' && Boolean(found),
+		mine ? m.faces_mine() : m.faces_mine_find(),
+		scan,
+		mine?.photos.length,
+		() => {
+			if (mine) void showFound('mine');
+			else if (askForFaces(address({}))) findingMe = true;
+		}
+	)}
+	{#if whom !== 'mine' && found}
+		{@render faceButton(true, m.faces_person(), person, found.photos.length, () => toFirstPhoto())}
+	{/if}
 {/snippet}
 
 {#snippet photoMenu(places: number[])}
@@ -521,9 +683,10 @@
 							album.photos,
 							album.coverUrl ?? album.sections[0]?.thumbUrl
 						)}
+						{#if album.faceSearch}{@render faceButtons()}{/if}
 						{@render choice(
 							address({ favorites: true }),
-							chosen.favorites,
+							!found && chosen.favorites,
 							m.photos_favorites(),
 							user ? favorites.count : undefined,
 							heart,
@@ -598,6 +761,22 @@
 						placesShown ? 'hidden' : waiting.current && 'opacity-40'
 					]}
 				>
+					{#if found?.photos.length}
+						<div class="mb-4 flex min-h-8 items-center justify-between gap-3">
+							<p class="text-sm text-muted-foreground">{m.faces_maybe()}</p>
+							{#if whom === 'mine' && !selection}
+								<Button
+									variant="outline"
+									size="sm"
+									class="bg-transparent"
+									onclick={() => (findingMe = true)}
+								>
+									<CameraIcon data-icon="inline-start" />
+									{m.faces_again()}
+								</Button>
+							{/if}
+						</div>
+					{/if}
 					{#if photos.total}
 						<PhotoGrid
 							bind:this={grid}
@@ -608,12 +787,31 @@
 							onstart={startChoosing}
 							onstop={stopChoosing}
 							{favorites}
-							showHearts={data.favorites}
+							showHearts={!found && data.favorites}
 							href={photoAddress}
 							onopen={openPhoto}
 							onfavorite={toggleFavorite}
 							menu={photoMenu}
 						/>
+					{:else if found}
+						<Empty.Root class="flex-none rounded-2xl border" role="status">
+							<Empty.Header>
+								<Empty.Media>
+									<MovingPicture
+										picture={{ moving: unplugged, still: unpluggedStill }}
+										class="h-44 w-auto"
+									/>
+								</Empty.Media>
+								<Empty.Title>{m.faces_none()}</Empty.Title>
+								<Empty.Description>{m.faces_none_hint()}</Empty.Description>
+							</Empty.Header>
+							<Empty.Content>
+								<Button onclick={() => (findingMe = true)}>
+									<CameraIcon data-icon="inline-start" />
+									{m.faces_again()}
+								</Button>
+							</Empty.Content>
+						</Empty.Root>
 					{:else if data.favorites}
 						<Empty.Root class="flex-none rounded-2xl border">
 							<Empty.Header>
@@ -674,6 +872,15 @@
 		onfavorite={toggleFavorite}
 		onshow={follow}
 		onclose={close}
+		faces={album.faceSearch
+			? {
+					album: album.slug,
+					allowed: (photo: AlbumPhoto) => askForFaces(photoAddress(photo)),
+					onchoose: (photo: AlbumPhoto, face: number, picture: string) =>
+						void findPerson(photo, face, picture),
+					onproblem: say
+				}
+			: undefined}
 	/>
 {/if}
 {#if page.state.slideshow}
@@ -688,7 +895,31 @@
 {/if}
 <!-- Only while it is open, so that it comes after the photo in full screen and lies above it. -->
 {#if askingToLogIn}
-	<LoginDialog bind:open={askingToLogIn} returnTo={loginReturn} />
+	<LoginDialog
+		bind:open={() => true, (open) => !open && (askingToLogIn = undefined)}
+		returnTo={loginReturn}
+		reason={askingToLogIn}
+	/>
+{/if}
+{#if findingMe}
+	<FaceSearch
+		album={album.slug}
+		pictures={somePictures}
+		onfound={foundMe}
+		onlogin={() => {
+			findingMe = false;
+			askForLogin(address({}));
+		}}
+		onclose={() => (findingMe = false)}
+	/>
+{/if}
+{#if findingPerson !== undefined}
+	<Searching
+		title={m.faces_searching_person()}
+		face={findingPerson}
+		pictures={somePictures}
+		onclose={() => (findingPerson = undefined)}
+	/>
 {/if}
 {#if message}
 	<!-- Above the photo in full screen too. -->

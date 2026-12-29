@@ -128,6 +128,7 @@ jobs:
           CREASY_CLIENT_ID: ${{ secrets.CREASY_CLIENT_ID }}
           CREASY_CLIENT_SECRET: ${{ secrets.CREASY_CLIENT_SECRET }}
           SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
+          FACE_KEY: ${{ secrets.FACE_KEY }}
       - name: Finish the move, or take the lock off when it did not work
         if: always()
         run: bun scripts/move-to-asia.ts staging settle
@@ -187,6 +188,7 @@ jobs:
           CREASY_CLIENT_ID: ${{ secrets.CREASY_CLIENT_ID }}
           CREASY_CLIENT_SECRET: ${{ secrets.CREASY_CLIENT_SECRET }}
           SUPER_ADMIN_EMAIL: ${{ secrets.SUPER_ADMIN_EMAIL }}
+          FACE_KEY: ${{ secrets.FACE_KEY }}
       - name: Finish the move, or take the lock off when it did not work
         if: always()
         run: bun scripts/move-to-asia.ts production settle

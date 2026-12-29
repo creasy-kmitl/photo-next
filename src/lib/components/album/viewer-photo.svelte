@@ -1,11 +1,17 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { AlbumPhoto } from '#lib/album-photos.svelte.js';
 	import { blurBehind } from '#lib/blur.js';
 	import { fadeIn } from '#lib/fade-in.js';
 
 	/** A photo in full screen. The small copy is there at once, blurred, until the large one is here. */
-	type Props = { photo: AlbumPhoto; alt: string };
-	let { photo, alt }: Props = $props();
+	type Props = {
+		photo: AlbumPhoto;
+		alt: string;
+		/** Lies over the photo and is exactly as large. Gets its width divided by its height. */
+		over?: Snippet<[number]>;
+	};
+	let { photo, alt, over }: Props = $props();
 
 	const url = $derived(photo.previewUrl ?? photo.thumbUrl);
 	/** What became of the picture at `url`. */
@@ -57,4 +63,13 @@
 			failed && photo.thumbUrl && photo.thumbUrl !== url && 'opacity-0'
 		]}
 	/>
+	{#if over && ratio}
+		<div
+			class="absolute inset-0 m-auto"
+			style:aspect-ratio={ratio}
+			style:width="min(100cqw, {100 * ratio}cqh)"
+		>
+			{@render over(ratio)}
+		</div>
+	{/if}
 </div>

@@ -19,6 +19,7 @@ const saved: StudioAlbum = {
 	date: null,
 	category: null,
 	visibility: 'hide',
+	faceSearch: false,
 	coverUrl: null,
 	logoUrl: null,
 	storage: 'active',

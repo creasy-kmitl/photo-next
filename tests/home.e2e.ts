@@ -66,13 +66,14 @@ test('sorts, keeps the order while searching, and starts again at page 1', async
 });
 
 test('shows the albums posted in one year, together with the other choices', async ({ page }) => {
-	const pickYear = async (button: string, year: string) => {
-		await page.getByRole('button', { name: button }).click();
+	const pickYear = async (now: string, year: string) => {
+		await page.getByRole('button', { name: `เรียงตาม ล่าสุด${now}`, exact: true }).click();
 		await page.getByRole('menuitemradio', { name: year }).click();
 	};
 	await page.goto('/?page=2');
-	await page.getByRole('button', { name: 'ปีที่ลงอัลบั้ม ทุกปี' }).click();
-	await expect(page.getByRole('menuitemradio')).toHaveText(['ทุกปี', '2569', '2568', '2567']);
+	await page.getByRole('button', { name: 'เรียงตาม' }).click();
+	const years = page.getByRole('group', { name: 'ปีที่ลงอัลบั้ม' });
+	await expect(years.getByRole('menuitemradio')).toHaveText(['ทุกปี', '2569', '2568', '2567']);
 	await expect(page.getByRole('menuitemradio', { name: 'ทุกปี' })).toBeChecked();
 	await page.getByRole('menuitemradio', { name: '2568' }).click();
 	await expect(page).toHaveURL('/?year=2025');
@@ -86,12 +87,12 @@ test('shows the albums posted in one year, together with the other choices', asy
 	// The event was on 31 December 2025, and the album was posted in 2026.
 	await page.goto('/?q=countdown');
 	await expect(cards(page)).toHaveCount(1);
-	await pickYear('ปีที่ลงอัลบั้ม ทุกปี', '2569');
+	await pickYear('', '2569');
 	await expect(page).toHaveURL('/?q=countdown&year=2026');
 	await expect(cards(page)).toHaveCount(1);
-	await pickYear('ปีที่ลงอัลบั้ม 2569', '2568');
+	await pickYear(' · 2569', '2568');
 	await expect(page.getByText('ไม่พบอัลบั้มที่ตรงกัน')).toBeVisible();
-	await pickYear('ปีที่ลงอัลบั้ม 2568', 'ทุกปี');
+	await pickYear(' · 2568', 'ทุกปี');
 	await expect(page).toHaveURL('/?q=countdown');
 
 	await page.goto('/?year=2026');
@@ -100,7 +101,7 @@ test('shows the albums posted in one year, together with the other choices', asy
 
 	await page.getByRole('banner').getByRole('button', { name: 'ภาษา ไทย' }).click();
 	await page.getByRole('menuitemradio', { name: 'English' }).click();
-	await expect(page.getByRole('button', { name: 'Year posted 2026' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Sort by Newest · 2026' })).toBeVisible();
 });
 
 test('keeps every choice made while the page is still loading', async ({ page }) => {
@@ -181,7 +182,8 @@ for (const viewport of [
 			await page.mouse.move(200, 500);
 			await page.mouse.wheel(0, distance);
 		};
-		await expect(search(page)).toHaveCount(1);
+		// Phones show it once people ask for it.
+		await expect(search(page)).toHaveCount(viewport.width < 640 ? 0 : 1);
 
 		await scrollBy(1000);
 		await expect(header.getByRole('link').first()).not.toBeInViewport();
@@ -358,28 +360,53 @@ test('refuses broken queries', async ({ request }) => {
 });
 
 for (const width of [1280, 390]) {
-	test(`the year and sort buttons keep their size, ${width}px`, async ({ page }) => {
+	test(`the menu of the albums keeps its size, ${width}px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto('/');
-		const year = page.getByRole('button', { name: 'ปีที่ลงอัลบั้ม' });
-		const sort = page.getByRole('button', { name: 'เรียงตาม' });
-		const boxes = async () => [
-			await search(page).boundingBox(),
-			await year.boundingBox(),
-			await sort.boundingBox()
-		];
+		const menu = page.getByRole('button', { name: 'เรียงตาม' });
+		const faces = page.getByRole('button', { name: 'ค้นหารูปด้วยใบหน้า' });
+		const boxes = async () => [await faces.boundingBox(), await menu.boundingBox()];
 		const before = await boxes();
-		for (const [menu, option] of [
-			[year, '2569'],
-			[sort, 'เก่าสุด'],
-			[sort, 'รูปเยอะสุด'],
-			[year, 'ทุกปี']
+		for (const [option, name] of [
+			['2569', /ล่าสุด · 2569$/],
+			['เก่าสุด', /เก่าสุด · 2569$/],
+			['รูปเยอะสุด', /รูปเยอะสุด · 2569$/],
+			['ทุกปี', /รูปเยอะสุด$/]
 		] as const) {
 			await menu.click();
 			await page.getByRole('menuitemradio', { name: option }).click();
 			await expect(page.getByRole('menu')).toHaveCount(0);
-			await expect(menu).toHaveAccessibleName(new RegExp(`${option}$`));
+			if (width >= 640) await expect(menu).toHaveAccessibleName(name);
 			expect(await boxes()).toEqual(before);
 		}
 	});
 }
+
+test('on phones the search box takes the place of the button to search by face', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/');
+	await expect(page.locator('#svelte-announcer')).toBeAttached();
+	const faces = page.getByRole('button', { name: 'ค้นหารูปด้วยใบหน้า' });
+	const open = page.getByRole('button', { name: 'ค้นหาอัลบั้ม' });
+	await open.click();
+	await expect(search(page)).toBeFocused();
+	await expect(faces).toBeHidden();
+	await page.keyboard.press('Tab');
+	await expect(faces).toBeVisible();
+
+	await open.click();
+	await search(page).fill('hack');
+	await expect(page).toHaveURL('/?q=hack');
+	await page.keyboard.press('Tab');
+	await expect(search(page)).toBeVisible();
+	await search(page).fill('');
+	await expect(page).toHaveURL('/');
+	await expect(search(page)).toBeFocused();
+
+	await page.goto('/?q=hack');
+	await page.getByRole('button', { name: 'ล้างคำค้นหา' }).click();
+	await expect(page).toHaveURL('/');
+	await expect(search(page)).toBeFocused();
+});

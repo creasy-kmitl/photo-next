@@ -94,6 +94,9 @@ const pictureSets: Record<string, PictureSet> = {
 	'graduation-2024': 'graduation-2026'
 };
 
+/** These are open for face search. The drawings have no faces that the models see. */
+const withFaceSearch = ['hack-night-2026', 'rooftop-sessions-3', 'acoustic-afternoon'];
+
 type Section = [slug: string, name: string, nameEn?: string];
 
 /** The rest have no sections, as many small albums will. */
@@ -299,6 +302,7 @@ export async function addSamples(db: Db) {
 				name,
 				eventDate,
 				visibility: visibility ?? 'publish',
+				faceSearch: withFaceSearch.includes(slug),
 				categoryId: sampleId(categorySlug),
 				thumbnailFileId: id,
 				storageConnectionId: owner,

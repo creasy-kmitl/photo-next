@@ -103,6 +103,10 @@ export const internalAlbums = new Elysia()
 						date: textOrNull('Date of the event as YYYY-MM-DD, or null'),
 						category: textOrNull('Slug of the category, or null'),
 						visibility,
+						faceSearch: t.Union([t.Boolean(), t.Null()], {
+							description:
+								'Whether people can look for photos by a face, or null when this site cannot do that'
+						}),
 						coverUrl: textOrNull('Address of the cover picture, or null if there is none'),
 						logoUrl: textOrNull("Address of the album's own logo, or null if it has none"),
 						storage: t.UnionEnum(['active', 'reconnect', 'disconnected'], {
