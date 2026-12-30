@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call */
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment -- a drawing, checked by looking at it
+/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call */
+// A drawing, checked by looking at it.
 // @ts-nocheck
 /**
  * Draws one sample picture on a canvas. It runs inside the browser, so it can only use what is in it.

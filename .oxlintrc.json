@@ -1,0 +1,75 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	// Rules for code, also those that know the types. Oxlint brings TypeScript 7 for them.
+	// ESLint checks the .svelte files, see eslint.config.js.
+	"options": {
+		"typeAware": true,
+		"reportUnusedDisableDirectives": "error",
+		"respectEslintDisableDirectives": false
+	},
+	"env": { "builtin": true, "browser": true, "node": true },
+	"ignorePatterns": [".claude/", "**/*.svelte"],
+	"categories": { "correctness": "error" },
+	"rules": {
+		"no-array-constructor": "error",
+		"no-case-declarations": "error",
+		"no-empty": "error",
+		"no-fallthrough": "error",
+		"no-prototype-builtins": "error",
+		"no-regex-spaces": "error",
+		"no-var": "error",
+		"prefer-const": "error",
+		"prefer-rest-params": "error",
+		"prefer-spread": "error",
+		"preserve-caught-error": "error",
+		"typescript/ban-ts-comment": "error",
+		"typescript/no-empty-object-type": "error",
+		"typescript/no-explicit-any": "error",
+		"typescript/no-meaningless-void-operator": "off",
+		"typescript/no-misused-promises": "error",
+		"typescript/no-namespace": "error",
+		"typescript/no-require-imports": "error",
+		"typescript/no-unnecessary-type-assertion": "error",
+		"typescript/no-unnecessary-type-constraint": "error",
+		"typescript/no-unsafe-argument": "error",
+		"typescript/no-unsafe-assignment": "error",
+		"typescript/no-unsafe-call": "error",
+		"typescript/no-unsafe-enum-comparison": "error",
+		"typescript/no-unsafe-function-type": "error",
+		"typescript/no-unsafe-member-access": "error",
+		"typescript/no-unsafe-return": "error",
+		"typescript/only-throw-error": "error",
+		"typescript/prefer-promise-reject-errors": "error",
+		"typescript/require-await": "error",
+		"typescript/require-array-sort-compare": "off",
+		"typescript/restrict-plus-operands": "error",
+		"unicorn/no-useless-spread": "off"
+	},
+	"overrides": [
+		{
+			// Copied in by the shadcn-svelte CLI. Oxlint cannot read types that come from another
+			// .svelte file. `bun run check` can.
+			"files": ["src/lib/components/ui/**"],
+			"rules": {
+				"typescript/no-redundant-type-constituents": "off",
+				"typescript/no-unsafe-argument": "off",
+				"typescript/no-unsafe-assignment": "off",
+				"typescript/no-unsafe-call": "off",
+				"typescript/no-unsafe-member-access": "off",
+				"typescript/no-unsafe-return": "off"
+			}
+		},
+		{
+			// Drawing code without types. It is run by hand and never shipped.
+			"files": ["scripts/art/**"],
+			"rules": {
+				"typescript/ban-ts-comment": "off",
+				"typescript/no-unsafe-argument": "off",
+				"typescript/no-unsafe-assignment": "off",
+				"typescript/no-unsafe-call": "off",
+				"typescript/no-unsafe-member-access": "off",
+				"typescript/no-unsafe-return": "off"
+			}
+		}
+	]
+}
