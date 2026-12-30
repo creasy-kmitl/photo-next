@@ -1,0 +1,8 @@
+{
+	// For `bun run check`. The mapper lets TypeScript 7 read Svelte files, but Oxlint stops when it
+	// finds one in tsconfig.json.
+	"extends": "./tsconfig.json",
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*"] }],
+	// Without the second one, a component that does not exist would pass.
+	"exclude": ["src/lib/paraglide/**/*.js", "eslint.svelte.d.ts"]
+}

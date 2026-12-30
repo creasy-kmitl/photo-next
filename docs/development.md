@@ -18,7 +18,7 @@ bun run samples # ใส่อัลบั้มตัวอย่าง ให�
 | คำสั่ง                  | ทำอะไร                                                                                          |
 | --------------------- | ----------------------------------------------------------------------------------------------- |
 | `bun run check`       | ตรวจ type                                                                                       |
-| `bun run lint`        | Prettier และ ESLint                                                                             |
+| `bun run lint`        | Prettier, Oxlint และ ESLint                                                                     |
 | `bun run test:unit`   | Vitest                                                                                          |
 | `bun run test:e2e`    | Playwright กับ production build บน workerd (runtime ของ Cloudflare)                              |
 | `bun run build`       | production build                                                                                |
@@ -177,6 +177,8 @@ repo นี้เป็น public ทุกคนเห็นโค้ด ปร
 - Alchemy v2 รับเฉพาะ migration ของ Drizzle v1 จึงใช้ Drizzle รุ่น RC ตารางประกาศด้วย `snakeCase.table()` แทน option `casing` เดิม
 - Workers ไม่ยอมให้สร้างโค้ดระหว่างรับ request จึงคอมไพล์ route ของ Elysia ตอน build (`aot` ใน `vite.config.ts`) โค้ดใน `src/lib/server/api/` จึง import `$app/server` ไม่ได้ ให้ใช้ `getEnv()`
 - `patches/` แก้ D1 `batch` ใน Alchemy รุ่น beta.88 ซึ่งพังเฉพาะตอนรันในเครื่อง เมื่ออัปเกรด Alchemy ให้ลองลบ patch ออก ถ้า `src/lib/server/db/index.test.ts` ยังผ่านก็ไม่ต้องใช้แล้ว
+- `bun run lint` ใช้สองตัว: ESLint (`eslint.config.js`) ตรวจไฟล์ `.svelte` และกฎของ Svelte ส่วน Oxlint (`.oxlintrc.json`) ตรวจไฟล์ที่เหลือ เพราะ Oxlint ยังไม่ตรวจกฎที่ต้องรู้ type ในไฟล์ `.svelte` เช่น ลืม `await`
+- `bun run check` และ Oxlint ใช้ TypeScript 7 แต่แพ็กเกจ `typescript` ยังเป็นรุ่น 6 ให้ SvelteKit ใช้ตอน build เพราะรุ่น 7 พังเมื่อรันด้วย Bun ([bun#39747](https://github.com/oven-sh/bun/issues/39747)) และให้ typescript-eslint ใช้ เพราะยังไม่รองรับรุ่น 7
 - WebAssembly ที่วาดรูปตัวอย่างลิงก์ต้องอยู่เป็นไฟล์แยก (`wasmFiles` ใน `vite.config.ts`) เพราะ Workers ไม่ยอมให้คอมไพล์ระหว่างรับ request
 - D1 จำกัด pattern ของ `LIKE` ไว้ที่ 50 bytes หรือราว 16 ตัวอักษรไทย การค้นหาจึงใช้ `instr`
 - `username` ใน `src/lib/server/db/schema.ts` กันซ้ำด้วย index แยก ไม่ใช้ `unique()` เพราะ Drizzle จะสร้างตาราง `user` ใหม่ แล้ว D1 จะลบ session ทั้งหมดตามไปด้วย

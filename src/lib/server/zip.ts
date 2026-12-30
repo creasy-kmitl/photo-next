@@ -43,7 +43,7 @@ export function zip(
 export function safeName(name: string) {
 	const safe = name
 		.toWellFormed()
-		// eslint-disable-next-line no-control-regex -- control characters are what it looks for
+		// oxlint-disable-next-line no-control-regex -- control characters are what it looks for
 		.replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, '_')
 		.replace(/[. ]+$/, '')
 		.trim();
