@@ -33,13 +33,11 @@
 		if (busy || number === undefined || number === albums.limit) return;
 		busy = true;
 		failed = false;
-		const status = await createApi(location.origin)
-			.internal.people({ person })
-			['album-limit'].put({ albums: number })
-			.then(
-				({ error }) => error?.status,
-				() => 0
-			);
+		const { 'album-limit': limit } = createApi(location.origin).internal.people({ person });
+		const status = await limit.put({ albums: number }).then(
+			({ error }) => error?.status,
+			() => 0
+		);
 		busy = false;
 		// The person left or has a higher role now.
 		const old = status === 409 || status === 404 || status === 403;
