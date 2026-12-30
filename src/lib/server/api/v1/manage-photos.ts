@@ -97,7 +97,7 @@ export const managePhotos = new Elysia()
 						db,
 						params.album,
 						{ ...query, size, type: request.headers.get('content-type') ?? '' },
-						request.body ?? new Blob().stream(),
+						(request.body as ReadableStream<Uint8Array> | null) ?? new Blob().stream(),
 						user.id
 					)
 				);

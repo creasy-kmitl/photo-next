@@ -21,6 +21,10 @@ updates:
       - dependency-name: drizzle-kit
       - dependency-name: elysia
       - dependency-name: '@elysia/*'
+      # `check` and Oxlint already use version 7. SvelteKit and typescript-eslint cannot yet, see
+      # docs/development.md.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /

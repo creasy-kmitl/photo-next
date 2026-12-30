@@ -66,7 +66,7 @@ async function readCover(url: string) {
 	if (!file?.ok || !file.body) return;
 	return file.headers.get('content-type') === 'image/jpeg'
 		? new Uint8Array(await file.arrayBuffer())
-		: toJpeg(file.body, { width: cardWidth });
+		: toJpeg(file.body as ReadableStream<Uint8Array>, { width: cardWidth });
 }
 
 /** The picture that other apps show with a link to the album. Call it inside `withEnv`. */
