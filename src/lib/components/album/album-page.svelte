@@ -618,7 +618,7 @@
 			{#snippet buttons()}
 				<!-- The same width. Alone, the share button keeps its own. -->
 				<div class="grid shrink-0 auto-cols-fr grid-flow-col gap-3 self-start">
-					{#if user && user.role !== 'user'}
+					{#if album.canEdit}
 						<Button
 							href={resolve('/studio/albums/[[album]]', { album: album.id })}
 							variant="outline"

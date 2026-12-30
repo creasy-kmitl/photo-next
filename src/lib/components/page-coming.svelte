@@ -19,7 +19,7 @@
 			{#if user?.role === 'admin' || user?.role === 'super_admin'}
 				<!-- Their menu. -->
 				<div class="flex shrink-0 gap-2 border-b p-2 md:w-24 md:flex-col md:border-r md:border-b-0">
-					{#each [1, 2, 3, 4, 5] as item (item)}
+					{#each [1, 2, 3, 4, 5, 6] as item (item)}
 						<Skeleton class="h-9 w-24 shrink-0 md:h-14 md:w-full" />
 					{/each}
 				</div>

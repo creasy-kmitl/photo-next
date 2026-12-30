@@ -12,18 +12,21 @@
 	type Props = {
 		/** How many photos people are asked about. Closed while there are none. */
 		count: number;
+		/** How many of the chosen ones stay, because someone else added them. */
+		others?: number;
 		busy: boolean;
 		onconfirm: () => void;
 		oncancel: () => void;
 		/** Where the focus goes once it is closed. False leaves that to the dialog. */
 		onclosed: () => boolean;
 	};
-	let { count, busy, onconfirm, oncancel, onclosed }: Props = $props();
+	let { count, others = 0, busy, onconfirm, oncancel, onclosed }: Props = $props();
 
 	/** The number stays while the dialog fades away. */
 	let shown = $state(0);
+	let left = $state(0);
 	$effect.pre(() => {
-		if (count) shown = count;
+		if (count) [shown, left] = [count, others];
 	});
 </script>
 
@@ -37,7 +40,10 @@
 			<AlertDialog.Title>
 				{m.photos_delete_title({ count: shown, text: showNumber(shown) })}
 			</AlertDialog.Title>
-			<AlertDialog.Description>{m.photos_delete_what()}</AlertDialog.Description>
+			<AlertDialog.Description>
+				{m.photos_delete_what()}
+				{#if left}{m.photos_delete_others({ count: showNumber(left) })}{/if}
+			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer class="sm:grid sm:grid-cols-2 sm:gap-3">
 			<AlertDialog.Cancel disabled={busy}>

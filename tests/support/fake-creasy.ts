@@ -17,6 +17,8 @@ export const people = {
 	/** These two are for the tests of the admin pages. The second one deletes her account. */
 	nid: { sub: 'creasy-5', email: 'nid@example.com', email_verified: true, name: 'นิด' },
 	fah: { sub: 'creasy-6', email: 'fah@example.com', email_verified: true, name: 'ฟ้า' },
+	/** Asks to make albums, which only people of KMITL can. */
+	mai: { sub: 'creasy-7', email: 'mai@kmitl.ac.th', email_verified: true, name: 'ไม้' },
 	unverified: {
 		sub: 'creasy-2',
 		email: 'someone@ezdn.invalid',

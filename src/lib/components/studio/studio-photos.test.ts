@@ -7,7 +7,8 @@ const photo = (id: string, minute: number, ...sections: string[]) => ({
 	name: `${id}.jpg`,
 	thumbUrl: null,
 	takenAt: new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString(),
-	sections
+	sections,
+	canDelete: true
 });
 const ids = ({ shown }: StudioPhotos) => shown.map(({ id }) => id).join('');
 

@@ -6,14 +6,14 @@ import { listFaceAlbums, listFaces, mostSearches, searchFaces } from '../faces/s
 import { addFaces, facesToFind } from '../faces/store';
 import { listedPhoto, text, textOrNull } from './fields';
 import { problem } from './problem';
-import { found, requireScope, requireUserId } from './request';
+import { found, requireAlbum, requireUserId } from './request';
 
 const params = t.Object({
 	album: t.String({ maxLength: 200, description: 'Slug or ID of the album' })
 });
 const loginNeeded = problem('Nobody is logged in');
 const suspended = problem('The account is suspended');
-const notStaff = problem('The person is not staff, or the account is suspended');
+const notHere = problem('The person may not do this in this album, or the account is suspended');
 const noAlbum = problem('There is no such album');
 const unreachable = problem('The database or the file storage cannot be reached');
 
@@ -171,7 +171,7 @@ export const internalFaces = new Elysia()
 			detail: {
 				summary: 'List photos whose faces nobody has looked for yet',
 				description:
-					'The studio finds them in the browser and sends them back. A photo without faces counts as done once that was sent. For staff.',
+					'The studio finds them in the browser and sends them back. A photo without faces counts as done once that was sent. For staff, and the owner and the helpers of the album.',
 				tags: ['Faces']
 			},
 			params,
@@ -191,7 +191,7 @@ export const internalFaces = new Elysia()
 					{ description: 'How far the album is' }
 				),
 				401: loginNeeded,
-				403: notStaff,
+				403: notHere,
 				404: noAlbum,
 				409: problem('`face-search-off`: the album does not have the search'),
 				422: problem('The slug or ID is too long'),
@@ -199,8 +199,8 @@ export const internalFaces = new Elysia()
 			}
 		},
 		async ({ params }) => {
-			requireScope('photos:upload');
-			return found(await facesToFind(db(), params.album, 60));
+			const { id: album } = await requireAlbum('photos:upload', params.album);
+			return found(await facesToFind(db(), album, 60));
 		}
 	)
 	.post(
@@ -209,7 +209,7 @@ export const internalFaces = new Elysia()
 			detail: {
 				summary: 'Save the faces that were found in photos',
 				description:
-					'Takes the place of what was saved for these photos before. Photos that are not in the album are left out. For staff.',
+					'Takes the place of what was saved for these photos before. Photos that are not in the album are left out. For staff, and the owner and the helpers of the album.',
 				tags: ['Faces']
 			},
 			params,
@@ -231,7 +231,7 @@ export const internalFaces = new Elysia()
 					{ description: 'The faces are saved' }
 				),
 				401: loginNeeded,
-				403: notStaff,
+				403: notHere,
 				404: noAlbum,
 				409: problem('`face-search-off`: the album does not have the search'),
 				422: problem('A value is missing or has the wrong form'),
@@ -239,11 +239,11 @@ export const internalFaces = new Elysia()
 			}
 		},
 		async ({ params, body }) => {
-			requireScope('photos:upload');
+			const { id: album } = await requireAlbum('photos:upload', params.album);
 			const photos = body.photos.map(({ id, faces }) => ({
 				id,
 				faces: faces.map((face) => ({ ...face, vector: toVector(face.vector) }))
 			}));
-			return found(await addFaces(db(), params.album, photos));
+			return found(await addFaces(db(), album, photos));
 		}
 	);

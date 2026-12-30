@@ -69,6 +69,8 @@ export type SentPhoto = {
 	thumbUrl: string | null;
 	takenAt: string;
 	sections: string[];
+	/** Whether this person may delete it. Always, because they just added it. */
+	canDelete: boolean;
 };
 /**
  * `photo` is missing when the album had it already. Then only its section can be new. `unsaved` is
@@ -365,7 +367,12 @@ export class Uploads {
 			await catchUp();
 			item.progress = 100;
 			item.status = 'done';
-			tell({ ...photo, name: file.name, sections: section ? [section] : [] });
+			tell({
+				...photo,
+				name: file.name,
+				sections: section ? [section] : [],
+				canDelete: true
+			});
 			this.#toWarmUp.push(`/api/internal/albums/${target.album.id}/photos/${id}/warm-up`);
 			this.#warmUp();
 		} catch (error) {

@@ -1,12 +1,14 @@
 // Draws the character pictures in src/lib/assets, src/error.html and docs/pictures. Run it again after changing scripts/art.
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
+	asking,
 	brokenLaptop,
 	building,
 	crew,
 	disconnecting,
 	farewell,
 	framing,
+	inviting,
 	keepsake,
 	labelFalling,
 	labels,
@@ -45,10 +47,12 @@ writeFileSync(new URL('broken-laptop.svg', assets), brokenLaptop());
 writeFileSync(new URL('../docs/pictures/welcome.svg', import.meta.url), welcome());
 // The still ones are for people who ask their device for less motion.
 for (const [name, draw] of Object.entries({
+	asking,
 	building,
 	disconnecting,
 	farewell,
 	framing,
+	inviting,
 	keepsake,
 	'label-falling': labelFalling,
 	labels,

@@ -78,7 +78,7 @@ const storage = async () =>
 	(await db.select(storageColumns).from(storageConnection))[0] as Parameters<typeof openStorage>[0];
 
 const newAlbum = async () =>
-	(await run(() => createAlbum(db, { name: 'Album', storage: 'creasy-file' }, 'u1'))).id;
+	(await run(() => createAlbum(db, { name: 'Album', storage: 'creasy-file' }, 'u1', false))).id;
 
 const send = (albumId: string, content: string, promised = content) =>
 	run(() =>

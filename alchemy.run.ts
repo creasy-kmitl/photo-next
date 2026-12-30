@@ -5,6 +5,7 @@ import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Redacted from 'effect/Redacted';
 import { devPort } from './scripts/dev-port';
+import { emailSender } from './src/lib/server/email/sender';
 import { earlierHost, oldApiHost } from './src/lib/server/old-links';
 
 const optional = (name: string) => Config.String(name).pipe(Config.withDefault(''));
@@ -107,6 +108,8 @@ export const Website = Cloudflare.Website.SvelteKit(
 				FACES: site?.inAsia ? AsiaFaces : Faces,
 				// Opens HEIC photos for browsers that cannot. On this computer it cannot open them either.
 				IMAGES: Cloudflare.Images.Images('IMAGES'),
+				// Tells super admins about new requests. `bun run dev` writes the emails to .alchemy/local/email.
+				EMAIL: Cloudflare.Email.SendEmail('EMAIL', { allowedSenderAddresses: [emailSender] }),
 				// Elysia sends error details to the client unless this is set.
 				NODE_ENV: 'production',
 				BETTER_AUTH_URL: site

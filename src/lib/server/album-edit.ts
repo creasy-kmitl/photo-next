@@ -1,10 +1,11 @@
-import { and, asc, eq, inArray, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, ne, notExists, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { HTTPError } from 'elysia';
 import { longestSlug, slugify } from '../slug';
 import { findAlbumId } from './album';
+import { AlbumLimit, albumLimit, albumsMade } from './album-limit';
 import type { createDb } from './db';
-import { album, albumPhoto, albumTag, category, earlierSlug, photo, tag } from './db/schema';
+import { album, albumPhoto, albumTag, category, earlierSlug, photo, tag, user } from './db/schema';
 import { ownStorage, type StorageChoice } from './storage/connection';
 
 type Db = ReturnType<typeof createDb>;
@@ -130,11 +131,15 @@ async function setTags(db: Db, albumId: string, names: string[]) {
 	]);
 }
 
-/** Makes an album that keeps its photos in this person's own storage. That never changes afterwards. */
+/**
+ * Makes an album that keeps its photos in this person's own storage. That never changes afterwards.
+ * `limited`: whether this person may only have a certain number of albums.
+ */
 export async function createAlbum(
 	db: Db,
 	{ storage: provider, ...values }: AlbumValues & { storage: StorageChoice },
-	userId: string
+	userId: string,
+	limited: boolean
 ) {
 	const storage = await ownStorage(db, userId, provider);
 	if (!storage) throw new NoStorage();
@@ -142,7 +147,7 @@ export async function createAlbum(
 	if (values.slug && !(await isSlugFree(db, values.slug))) throw new SlugTaken();
 	const { visibility = 'hide' } = values;
 	const id = crypto.randomUUID();
-	const [made] = await db
+	const make = db
 		.insert(album)
 		.values({
 			id,
@@ -161,6 +166,27 @@ export async function createAlbum(
 		})
 		.onConflictDoNothing({ target: album.slug })
 		.returning({ id: album.id, slug: album.slug });
+	// In one transaction, so that two albums at once cannot both take the last place.
+	const [[made], tooMany] = await db.batch([
+		make,
+		db
+			.delete(album)
+			.where(
+				and(
+					eq(album.id, id),
+					limited
+						? exists(
+								db
+									.select({ id: user.id })
+									.from(user)
+									.where(and(eq(user.id, userId), sql`${albumsMade(db)} > ${albumLimit}`))
+							)
+						: sql`0`
+				)
+			)
+			.returning({ id: album.id })
+	]);
+	if (tooMany.length) throw new AlbumLimit();
 	if (!made) throw new SlugTaken();
 	if (values.tags) await setTags(db, id, values.tags);
 	return made;

@@ -18,6 +18,7 @@
 	import DateField from './date-field.svelte';
 	import DeleteAlbum from './delete-album.svelte';
 	import FacesField from './faces-field.svelte';
+	import LeaveAlbum from './leave-album.svelte';
 	import PicturesField from './pictures-field.svelte';
 	import SlugField from './slug-field.svelte';
 	import StorageMeter from './storage-meter.svelte';
@@ -29,12 +30,14 @@
 	type Props = {
 		/** As it is saved. */
 		album: StudioAlbum;
+		/** ID of the person who looks at it. */
+		me: string;
 		draft: AlbumDraft;
 		categories: Category[];
-		isAdmin: boolean;
-		ondeleted: () => void;
+		/** The album was deleted, or this person does not help with it any more. */
+		ongone: () => void;
 	};
-	let { album, draft, categories, isAdmin, ondeleted }: Props = $props();
+	let { album, me, draft, categories, ongone }: Props = $props();
 	const id = $props.id();
 
 	const text = (key: 'name' | 'nameEn' | 'description' | 'descriptionEn') => ({
@@ -49,7 +52,7 @@
 	const english = $derived(
 		showEnglish || Boolean(draft.get('nameEn') || draft.get('descriptionEn'))
 	);
-	const disabled = $derived(!isAdmin);
+	const disabled = $derived(!album.canEdit);
 	const chosen = $derived(categories.find(({ slug }) => slug === draft.get('category')));
 
 	let slugField = $state<{ focus: () => void }>();
@@ -68,7 +71,7 @@
 	<div class="grid auto-cols-fr grid-flow-col gap-3">
 		<VisibilityMenu
 			value={draft.get('visibility')}
-			{disabled}
+			disabled={!album.canManage}
 			onchoose={(value: Visibility) => draft.set('visibility', value)}
 		/>
 		<Button
@@ -170,7 +173,7 @@
 					{disabled}
 				/>
 			</Field.Field>
-		{:else if isAdmin}
+		{:else if album.canEdit}
 			<Button
 				variant="outline"
 				size="sm"
@@ -181,7 +184,7 @@
 				{m.album_add_english()}
 			</Button>
 		{/if}
-		{#if isAdmin || album.tags.length}
+		{#if album.canEdit || album.tags.length}
 			<Field.Field data-disabled={disabled}>
 				<Field.Label for="{id}-tags"><TagIcon />{m.album_tags()}</Field.Label>
 				<TagsField
@@ -193,9 +196,14 @@
 			</Field.Field>
 		{/if}
 		<PicturesField {draft} {disabled} />
-		{#if album.faceSearch !== null}<FacesField {album} {draft} {disabled} />{/if}
+		{#if album.faceSearch !== null}<FacesField
+				{album}
+				{draft}
+				disabled={!(album.canOpenFaces || (album.canManage && album.faceSearch))}
+			/>{/if}
 	</Field.Group>
 
 	<div class="border-t pt-5"><StorageMeter album={album.id} photos={album.photos} /></div>
-	{#if isAdmin}<DeleteAlbum {album} {ondeleted} />{/if}
+	{#if album.canManage}<DeleteAlbum {album} ondeleted={ongone} />
+	{:else if album.isHelper}<LeaveAlbum {album} {me} onleft={ongone} />{/if}
 </div>

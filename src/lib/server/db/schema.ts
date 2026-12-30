@@ -18,7 +18,7 @@ const createdAt = () =>
 		.$defaultFn(() => new Date());
 const updatedAt = () => createdAt().$onUpdate(() => new Date());
 
-export const roles = ['user', 'staff', 'admin', 'super_admin'] as const;
+export const roles = ['user', 'creator', 'staff', 'admin', 'super_admin'] as const;
 
 // Better Auth reads and writes the next five tables. Its field names must stay as they are.
 
@@ -37,6 +37,8 @@ export const user = snakeCase.table(
 		/** Off when the person does not want their name on the photos they uploaded. */
 		showCredit: integer({ mode: 'boolean' }).notNull().default(true),
 		role: text({ enum: roles }).notNull().default('user'),
+		/** How many albums they may have. Null for the usual number: `album-limit.ts`. */
+		albumLimit: integer(),
 		/** Set while the account is suspended. */
 		suspendedAt: time(),
 		/**
@@ -187,6 +189,36 @@ export const appeal = snakeCase.table(
 	]
 );
 
+/** Someone with an address of KMITL asks to become a creator, or a creator asks for more albums. */
+export const creatorRequest = snakeCase.table(
+	'creator_request',
+	{
+		id: id(),
+		userId: text()
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		/** The club, faculty or team that the photos are for. */
+		team: text().notNull(),
+		purpose: text().notNull(),
+		/** How many albums they want to have in all. */
+		albums: integer().notNull(),
+		status: text({ enum: ['open', 'approved', 'rejected'] })
+			.notNull()
+			.default('open'),
+		reviewedBy: text().references(() => user.id),
+		reviewNote: text(),
+		reviewedAt: time(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('creator_request_by_user').on(t.userId, t.createdAt),
+		index('creator_request_by_status').on(t.status, t.createdAt),
+		uniqueIndex('one_open_creator_request')
+			.on(t.userId)
+			.where(sql`status = 'open'`)
+	]
+);
+
 // Where the original photos live, and the files we serve ourselves.
 
 export const storageConnection = snakeCase.table(
@@ -254,7 +286,7 @@ export const album = snakeCase.table(
 		slug: text().notNull().unique(),
 		description: text(),
 		descriptionEn: text(),
-		/** `hide`: staff only. `unlist`: anyone with the link. `publish`: also in the album list. */
+		/** `hide`: staff and the people who look after it. `unlist`: anyone with the link. `publish`: also in the album list. */
 		visibility: text({ enum: ['hide', 'unlist', 'publish'] })
 			.notNull()
 			.default('hide'),
@@ -284,8 +316,24 @@ export const album = snakeCase.table(
 		index('album_list').on(t.visibility, t.eventDate),
 		index('album_by_category').on(t.categoryId),
 		index('album_by_thumbnail').on(t.thumbnailFileId),
-		index('album_by_storage').on(t.storageConnectionId)
+		index('album_by_storage').on(t.storageConnectionId),
+		index('album_by_owner').on(t.createdBy)
 	]
+);
+
+/** People who were invited to add photos to one album and to edit it, whatever their role is. */
+export const albumHelper = snakeCase.table(
+	'album_helper',
+	{
+		albumId: text()
+			.notNull()
+			.references(() => album.id, { onDelete: 'cascade' }),
+		userId: text()
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.albumId, t.userId] }), index('helper_by_user').on(t.userId)]
 );
 
 /** Slugs that albums had before, so that links with them go on working. No other album may take one. */
@@ -377,7 +425,10 @@ export const photo = snakeCase.table(
 		exif: text({ mode: 'json' }).$type<Exif>(),
 		createdAt: createdAt()
 	},
-	(t) => [index('photo_by_storage').on(t.storageConnectionId)]
+	(t) => [
+		index('photo_by_storage').on(t.storageConnectionId),
+		index('photo_by_uploader').on(t.uploadedBy)
+	]
 );
 
 /** `checksum` and `takenAt` are copied from the photo, to stop duplicates and to sort. */

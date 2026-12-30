@@ -10,10 +10,12 @@
 	import building from '#lib/assets/building.svg';
 	import buildingStill from '#lib/assets/building-still.svg';
 	import MovingPicture from '#lib/components/moving-picture.svelte';
+	import AlbumsFull from '#lib/components/studio/albums-full.svelte';
 	import { AlbumDraft } from '#lib/components/studio/album-draft.svelte.js';
 	import AlbumDetails from '#lib/components/studio/album-details.svelte';
 	import AlbumList from '#lib/components/studio/album-list.svelte';
 	import { Dragging } from '#lib/components/studio/dragging.svelte.js';
+	import Helpers from '#lib/components/studio/helpers.svelte';
 	import NewAlbum from '#lib/components/studio/new-album.svelte';
 	import PhotoBench from '#lib/components/studio/photo-bench.svelte';
 	import SaveBar from '#lib/components/studio/save-bar.svelte';
@@ -184,7 +186,7 @@
 	/** The album is only made once its storage is chosen, because that never changes afterwards. */
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
 	const choose = () => void goto(address({ album: 'new' }));
-	async function deleted() {
+	async function gone() {
 		draft?.reset();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- address() starts at the root
 		await goto(address({}), { invalidate: ['studio:albums'] });
@@ -319,7 +321,7 @@
 						query={data.query}
 						page={data.page}
 						open={otherAlbum ? coming?.album : album?.id}
-						isAdmin={data.isAdmin}
+						canCreate={data.canCreate}
 						{dragging}
 						address={(place: Place) => address({ album: album?.id, ...place })}
 						onsearch={(query: string) =>
@@ -374,6 +376,7 @@
 											{@render back()}
 											<h1 class="min-w-0 flex-1 truncate text-lg font-semibold">{albumName}</h1>
 											{@render sides()}
+											{#if album.canManage}<Helpers album={album.id} />{/if}
 											<UploadButton to={target} disabled={album.storage !== 'active'} />
 										</div>
 										{#key draft}
@@ -382,7 +385,6 @@
 												{draft}
 												photos={asked}
 												coming={otherAlbum ? {} : otherPhotos}
-												isAdmin={data.isAdmin}
 												{dragging}
 												address={(place: Place) => address({ album: album.id, ...place })}
 												{say}
@@ -418,10 +420,10 @@
 												<AlbumDetails
 													bind:this={details}
 													{album}
+													me={data.user?.id ?? ''}
 													{draft}
 													categories={data.categories}
-													isAdmin={data.isAdmin}
-													ondeleted={() => void deleted()}
+													ongone={() => void gone()}
 												/>
 											{/key}
 										</div>
@@ -445,11 +447,15 @@
 									{m.studio_new_album()}
 								</h1>
 							</div>
-							<NewAlbum
-								{...data.choices}
-								{creating}
-								oncreate={(storage: StorageChoice) => void create(storage)}
-							/>
+							{#if data.choices.full}
+								<AlbumsFull {...data.choices.full} />
+							{:else}
+								<NewAlbum
+									{...data.choices}
+									{creating}
+									oncreate={(storage: StorageChoice) => void create(storage)}
+								/>
+							{/if}
 						</main>
 					{:else}
 						<main class="relative flex min-w-0 flex-1">

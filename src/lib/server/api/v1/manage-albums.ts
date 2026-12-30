@@ -1,7 +1,9 @@
 import { Elysia, HTTPError, t } from 'elysia';
 import { longestSlug, slugPattern } from '../../../slug';
 import { coverSide, largestCopy, logoSide } from '../../../picture-sizes';
+import { mayIn } from '../../access';
 import { createAlbum, updateAlbum } from '../../album-edit';
+import { hasAlbumLimit } from '../../album-limit';
 import { removeLogo, setAlbumPicture } from '../../album-pictures';
 import { createDb } from '../../db';
 import { afterwards, getEnv } from '../../env';
@@ -16,7 +18,7 @@ import {
 import { storageChoices } from '../../storage/connection';
 import { blur, text } from '../fields';
 import { problem } from '../problem';
-import { found, requireScope } from '../request';
+import { found, NotAllowed, requireAlbum, requireScope } from '../request';
 import { albumParams } from './albums';
 
 const loginNeeded = problem('Nobody is logged in');
@@ -47,13 +49,13 @@ const optionalFields = {
 	visibility: t.Optional(
 		t.UnionEnum(['hide', 'unlist', 'publish'], {
 			description:
-				'`hide` for staff only, `unlist` for everyone with the link, `publish` to list it as well'
+				'`hide` for staff and the people who look after it, `unlist` for everyone with the link, `publish` to list it as well'
 		})
 	),
 	faceSearch: t.Optional(
 		t.Boolean({
 			description:
-				'Whether people who are logged in can look for photos by a face. Off for a new album. Turning it off deletes what was kept about the faces.'
+				'Whether people who are logged in can look for photos by a face. Off for a new album. Turning it off deletes what was kept about the faces. Turning it on is only for admins: scope `albums:open_faces`.'
 		})
 	)
 };
@@ -77,7 +79,7 @@ const sectionLink = (description: string) =>
 	t.Object({ slug: text('Slug of the section, which never changes') }, { description });
 const sectionProblems = {
 	401: loginNeeded,
-	403: problem('The person is not staff, or the account is suspended'),
+	403: problem('The person may not do this in this album, or the account is suspended'),
 	404: problem('There is no such album, or no such section in it'),
 	422: problem('A value is missing, too long or has the wrong form'),
 	500: noDatabase
@@ -85,14 +87,14 @@ const sectionProblems = {
 const photoIds = (description: string) =>
 	t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 500, description }));
 
-const notAdmin = problem('The person is not an admin, or the account is suspended');
+const notHere = problem('The person may not do this in this album, or the account is suspended');
 const newPicture = {
 	200: t.Object(
 		{ url: text('Address of the picture. A new picture always has a new one.') },
 		{ description: 'The album has the picture' }
 	),
 	401: loginNeeded,
-	403: notAdmin,
+	403: notHere,
 	404: noAlbum,
 	413: problem('`picture-too-large`: over 5 MB, or the size is missing'),
 	422: problem('`picture-unusable`: another type of file, or too many pixels'),
@@ -114,11 +116,11 @@ async function takePicture(
 	request: Request,
 	blur?: string
 ) {
-	const user = requireScope('albums:write');
+	const { user, id } = await requireAlbum('albums:write', album);
 	const size = Number(request.headers.get('content-length') ?? Infinity);
 	if (!(size <= largestCopy)) throw new PictureTooLarge();
 	const picture = { bytes: new Uint8Array(await request.arrayBuffer()), blur };
-	const stored = found(await setAlbumPicture(db(), album, which, picture, user.id));
+	const stored = found(await setAlbumPicture(db(), id, which, picture, user.id));
 	afterwards(() => cleanUp(db()));
 	return stored;
 }
@@ -130,7 +132,7 @@ export const manageAlbums = new Elysia()
 			detail: {
 				summary: 'Create an album',
 				description:
-					'Makes an empty album whose photos will be kept in the storage of the person who asks. The storage cannot be changed afterwards. Only staff can see it unless `visibility` says otherwise. For admins. Scope: `albums:write`.',
+					'Makes an empty album whose photos will be kept in the storage of the person who asks. The storage cannot be changed afterwards. Only staff and the people who look after it can see it unless `visibility` says otherwise. For creators and above. Scope: `albums:create`.',
 				tags: ['Albums']
 			},
 			body: t.Object({
@@ -147,17 +149,18 @@ export const manageAlbums = new Elysia()
 			response: {
 				201: albumLink('The album was made'),
 				401: loginNeeded,
-				403: notAdmin,
+				403: problem('The person may not make albums, or the account is suspended'),
 				409: problem(
-					'`slug-taken` when another album has this slug, or `storage-needed` when the person has not connected this storage, or has to connect it again'
+					'`slug-taken` when another album has this slug, or `storage-needed` when the person has not connected this storage, or has to connect it again, or `album-limit` when the person has as many albums as they may have'
 				),
 				422: problem('A value has the wrong form, or `no-such-category` for an unknown category'),
 				500: noDatabase
 			}
 		},
 		async ({ body, status }) => {
-			const user = requireScope('albums:write');
-			return status(201, await createAlbum(db(), body, user.id));
+			const user = requireScope('albums:create');
+			if (body.faceSearch) requireScope('albums:open_faces');
+			return status(201, await createAlbum(db(), body, user.id, hasAlbumLimit(user)));
 		}
 	)
 	.patch(
@@ -166,7 +169,7 @@ export const manageAlbums = new Elysia()
 			detail: {
 				summary: 'Change an album',
 				description:
-					'Changes the fields that are sent and leaves the rest. A new slug breaks links with the old one, but not links with the ID. For admins. Scope: `albums:write`.',
+					'Changes the fields that are sent and leaves the rest. A new slug breaks links with the old one, but not links with the ID. For admins, and the owner and the helpers of the album. Helpers cannot change `visibility` and `faceSearch`, which need the scope `albums:manage`. Scope: `albums:write`.',
 				tags: ['Albums']
 			},
 			params: albumParams,
@@ -184,7 +187,7 @@ export const manageAlbums = new Elysia()
 			response: {
 				200: albumLink('The album was changed'),
 				401: loginNeeded,
-				403: notAdmin,
+				403: notHere,
 				404: noAlbum,
 				409: problem('`slug-taken`: another album has this slug'),
 				422: problem(
@@ -194,8 +197,12 @@ export const manageAlbums = new Elysia()
 			}
 		},
 		async ({ params, body }) => {
-			requireScope('albums:write');
-			const changed = found(await updateAlbum(db(), params.album, body));
+			const { user, id, part } = await requireAlbum('albums:write', params.album);
+			// Who can see the photos, and find people in them, is not for helpers to decide.
+			const manages = body.visibility !== undefined || body.faceSearch !== undefined;
+			if (manages && !mayIn(user, part, 'albums:manage')) throw new NotAllowed();
+			if (body.faceSearch && !mayIn(user, part, 'albums:open_faces')) throw new NotAllowed();
+			const changed = found(await updateAlbum(db(), id, body));
 			// The cover before this one may have been uploaded only for this album. Its faces go as well.
 			if (body.cover || body.faceSearch === false) afterwards(() => cleanUp(db()));
 			return changed;
@@ -207,7 +214,7 @@ export const manageAlbums = new Elysia()
 			parse: 'none',
 			detail: {
 				summary: 'Upload a cover of its own for an album',
-				description: `A JPEG with at most ${coverSide} pixels on the longer side. To use a photo of the album, change \`cover\` of the album instead. For admins. Scope: \`albums:write\`.`,
+				description: `A JPEG with at most ${coverSide} pixels on the longer side. To use a photo of the album, change \`cover\` of the album instead. For admins, and the owner and the helpers of the album. Scope: \`albums:write\`.`,
 				tags: ['Albums'],
 				requestBody: pictureBody('image/jpeg')
 			},
@@ -223,7 +230,7 @@ export const manageAlbums = new Elysia()
 			parse: 'none',
 			detail: {
 				summary: 'Upload the logo of an album',
-				description: `A PNG with at most ${logoSide} pixels on the longer side. It can be see-through. For admins. Scope: \`albums:write\`.`,
+				description: `A PNG with at most ${logoSide} pixels on the longer side. It can be see-through. For admins, and the owner and the helpers of the album. Scope: \`albums:write\`.`,
 				tags: ['Albums'],
 				requestBody: pictureBody('image/png')
 			},
@@ -237,22 +244,23 @@ export const manageAlbums = new Elysia()
 		{
 			detail: {
 				summary: 'Remove the logo of an album',
-				description: 'Does nothing when it has none. For admins. Scope: `albums:write`.',
+				description:
+					'Does nothing when it has none. For admins, and the owner and the helpers of the album. Scope: `albums:write`.',
 				tags: ['Albums']
 			},
 			params: albumParams,
 			response: {
 				204: t.Void({ description: 'The album has no logo' }),
 				401: loginNeeded,
-				403: notAdmin,
+				403: notHere,
 				404: noAlbum,
 				422: problem('The slug or ID is too long'),
 				500: noDatabase
 			}
 		},
 		async ({ params, status }) => {
-			requireScope('albums:write');
-			found(await removeLogo(db(), params.album));
+			const { id: album } = await requireAlbum('albums:write', params.album);
+			found(await removeLogo(db(), album));
 			afterwards(() => cleanUp(db()));
 			return status(204, undefined);
 		}
@@ -262,7 +270,8 @@ export const manageAlbums = new Elysia()
 		{
 			detail: {
 				summary: 'Add a section',
-				description: 'Adds an empty section after the others. For staff. Scope: `sections:write`.',
+				description:
+					'Adds an empty section after the others. For staff, and the owner and the helpers of the album. Scope: `sections:write`.',
 				tags: ['Sections']
 			},
 			params: albumParams,
@@ -277,8 +286,8 @@ export const manageAlbums = new Elysia()
 			}
 		},
 		async ({ params, body, status }) => {
-			requireScope('sections:write');
-			return status(201, found(await addSection(db(), params.album, body)));
+			const { id: album } = await requireAlbum('sections:write', params.album);
+			return status(201, found(await addSection(db(), album, body)));
 		}
 	)
 	.put(
@@ -286,7 +295,8 @@ export const manageAlbums = new Elysia()
 		{
 			detail: {
 				summary: 'Put the sections in order',
-				description: 'For staff. Scope: `sections:write`.',
+				description:
+					'For staff, and the owner and the helpers of the album. Scope: `sections:write`.',
 				tags: ['Sections']
 			},
 			params: albumParams,
@@ -311,8 +321,8 @@ export const manageAlbums = new Elysia()
 			}
 		},
 		async ({ params, body }) => {
-			requireScope('sections:write');
-			return found(await orderSections(db(), params.album, body.sections));
+			const { id: album } = await requireAlbum('sections:write', params.album);
+			return found(await orderSections(db(), album, body.sections));
 		}
 	)
 	.patch(
@@ -320,7 +330,8 @@ export const manageAlbums = new Elysia()
 		{
 			detail: {
 				summary: 'Rename a section',
-				description: 'The slug stays the same. For staff. Scope: `sections:write`.',
+				description:
+					'The slug stays the same. For staff, and the owner and the helpers of the album. Scope: `sections:write`.',
 				tags: ['Sections']
 			},
 			params: sectionParams,
@@ -331,8 +342,8 @@ export const manageAlbums = new Elysia()
 			response: { 200: sectionLink('The section was renamed'), ...sectionProblems }
 		},
 		async ({ params, body }) => {
-			requireScope('sections:write');
-			return found(await renameSection(db(), params.album, params.section, body));
+			const { id: album } = await requireAlbum('sections:write', params.album);
+			return found(await renameSection(db(), album, params.section, body));
 		}
 	)
 	.delete(
@@ -340,15 +351,16 @@ export const manageAlbums = new Elysia()
 		{
 			detail: {
 				summary: 'Delete a section',
-				description: 'The photos in it stay in the album. For staff. Scope: `sections:write`.',
+				description:
+					'The photos in it stay in the album. For staff, and the owner and the helpers of the album. Scope: `sections:write`.',
 				tags: ['Sections']
 			},
 			params: sectionParams,
 			response: { 200: sectionLink('The section was deleted'), ...sectionProblems }
 		},
 		async ({ params }) => {
-			requireScope('sections:write');
-			return found(await deleteSection(db(), params.album, params.section));
+			const { id: album } = await requireAlbum('sections:write', params.album);
+			return found(await deleteSection(db(), album, params.section));
 		}
 	)
 	.patch(
@@ -357,7 +369,7 @@ export const manageAlbums = new Elysia()
 			detail: {
 				summary: 'Put photos in a section or take them out',
 				description:
-					'A photo can be in several sections. IDs that are not in the album are left out. For staff. Scope: `sections:write`.',
+					'A photo can be in several sections. IDs that are not in the album are left out. For staff, and the owner and the helpers of the album. Scope: `sections:write`.',
 				tags: ['Sections']
 			},
 			params: sectionParams,
@@ -374,7 +386,7 @@ export const manageAlbums = new Elysia()
 			}
 		},
 		async ({ params, body }) => {
-			requireScope('sections:write');
-			return found(await changeSection(db(), params.album, params.section, body));
+			const { id: album } = await requireAlbum('sections:write', params.album);
+			return found(await changeSection(db(), album, params.section, body));
 		}
 	);

@@ -1,12 +1,12 @@
 import { error } from '@sveltejs/kit';
 import { createApi } from '#lib/api.js';
-import { mayOpenStudio } from '#lib/server/studio-access.js';
+import { studioPerson } from '#lib/server/studio-access.js';
 import type { LayoutServerLoad } from './$types';
 
 // Apart from the photos, so that a saved change does not load those again.
-export const load: LayoutServerLoad = async ({ depends, fetch, locals, params, url }) => {
+export const load: LayoutServerLoad = async ({ depends, fetch, locals, params, platform, url }) => {
 	depends('studio:album');
-	if (!mayOpenStudio(locals.user) || !params.album || params.album === 'new')
+	if (!(await studioPerson(locals, platform)) || !params.album || params.album === 'new')
 		return { album: null, categories: [] };
 
 	const api = createApi(url.origin, fetch).internal;

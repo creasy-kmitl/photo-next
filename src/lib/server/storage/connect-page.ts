@@ -27,8 +27,8 @@ const back = (from: ConnectFrom, problem?: string) => {
 export async function mayConnectStorage(event: RequestEvent, viewer: Viewer & { id: string }) {
 	const { env } = event.platform!;
 	if (!loginProviders(env).creasy) return false;
-	// Someone who is no longer an admin can still repair the connection of their old albums.
-	return can(viewer, 'albums:write') || hasCreasyFile(createDb(env.DB), viewer.id);
+	// Someone who may no longer make albums can still repair the connection of their old albums.
+	return can(viewer, 'albums:create') || hasCreasyFile(createDb(env.DB), viewer.id);
 }
 
 /** Sends the person to Creasy, to let this site keep photos in their Creasy File. */

@@ -1,6 +1,8 @@
 import { and, asc, count, desc, eq, exists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { AlbumSort } from '../album-sort';
+import { canSeeHidden } from './access';
+import { lookedAfterBy, type Person } from './album-access';
 import type { createDb } from './db';
 import { album, albumPhoto, albumTag, category, file, photo, tag } from './db/schema';
 
@@ -98,9 +100,16 @@ export async function listAlbums(db: Db, filter: AlbumFilter) {
 	return { albums, total, pages: Math.ceil(total / limit) };
 }
 
-/** One page of every album, hidden ones too, the one that was made last first. Only for staff. */
-export async function listAllAlbums(db: Db, { q = '', page = 1, limit = 30 }: AlbumFilter) {
-	const matches = and(...hasWords(q));
+/**
+ * One page of the albums for the studio, hidden ones too, the one that was made last first. Staff get
+ * every album, and other people those they look after.
+ */
+export async function listStudioAlbums(
+	db: Db,
+	viewer: Person,
+	{ q = '', page = 1, limit = 30 }: AlbumFilter
+) {
+	const matches = and(canSeeHidden(viewer) ? undefined : lookedAfterBy(db, viewer), ...hasWords(q));
 	const [albums, [{ total }]] = await Promise.all([
 		db
 			.select({
