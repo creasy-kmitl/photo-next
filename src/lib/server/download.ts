@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { localized } from '#lib/localized.js';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import { getOriginal, getOriginals } from './album';
+import { getOriginal, getOriginals, type SeeHidden } from './album';
 import type { createDb } from './db';
 import { openStorage, readOriginal, StorageError } from './storage';
 import { zip } from './zip';
@@ -11,7 +11,7 @@ import { zip } from './zip';
 export async function downloadPhoto(
 	db: ReturnType<typeof createDb>,
 	id: string,
-	seeHidden: boolean
+	seeHidden: SeeHidden
 ) {
 	const original = await getOriginal(db, id, seeHidden);
 	if (!original?.ref) return;
@@ -24,7 +24,7 @@ export async function downloadPhotos(
 	db: ReturnType<typeof createDb>,
 	album: string,
 	ids: string[],
-	seeHidden: boolean
+	seeHidden: SeeHidden
 ) {
 	const found = await getOriginals(db, album, ids, seeHidden);
 	if (!found) return;

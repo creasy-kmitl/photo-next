@@ -1,8 +1,15 @@
 import { error } from '@sveltejs/kit';
-import { canSeeHidden, type Viewer } from './access';
+import { hasStudio, type Person } from './album-access';
+import { createDb } from './db';
 
-/** Whether to show the studio. Not to visitors, who are asked to log in. For people below staff there is no such page. */
-export function mayOpenStudio(viewer: Viewer) {
-	if (viewer && !canSeeHidden(viewer)) error(404);
-	return viewer !== null;
+/**
+ * The person to show the studio to. Null for visitors, who are asked to log in. For people who may not
+ * make albums and were invited to none, there is no such page.
+ */
+export async function studioPerson<T extends Person>(
+	{ user }: { user: T | null },
+	platform: App.Platform | undefined
+) {
+	if (user && !(await hasStudio(createDb(platform!.env.DB), user))) error(404);
+	return user;
 }

@@ -1,22 +1,25 @@
 <script lang="ts">
 	import ImagesIcon from '@lucide/svelte/icons/images';
+	import InboxIcon from '@lucide/svelte/icons/inbox';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
 	import UserRoundIcon from '@lucide/svelte/icons/user-round';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import PersonAvatar from '#lib/components/person-avatar.svelte';
+	import RequestDialog from '#lib/components/request-dialog.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { roleName } from '#lib/components/studio-admin/roles.js';
 	import type { Me } from '#lib/me.js';
 	import { m } from '#lib/paraglide/messages.js';
 
 	let { user }: { user: Me } = $props();
 
-	const roles = { staff: m.role_staff(), admin: m.role_admin(), super_admin: m.role_super_admin() };
-	const role = $derived(user.role === 'user' ? undefined : roles[user.role]);
+	const role = $derived(user.role === 'user' ? undefined : roleName[user.role]());
 
+	let asking = $state(false);
 	let logOut: HTMLFormElement;
 	let leaving = $state(false);
 </script>
@@ -61,10 +64,16 @@
 			</div>
 		</div>
 		<DropdownMenu.Separator />
-		{#if role}
+		{#if user.studio}
 			<DropdownMenu.Item onSelect={() => goto(resolve('/studio/albums/[[album]]', {}))}>
 				<ImagesIcon />
 				{m.studio()}
+			</DropdownMenu.Item>
+		{/if}
+		{#if user.mayAsk}
+			<DropdownMenu.Item onSelect={() => (asking = true)}>
+				<InboxIcon />
+				{m.ask_title()}
 			</DropdownMenu.Item>
 		{/if}
 		<DropdownMenu.Item onSelect={() => goto(resolve('/account/[[section]]', {}))}>
@@ -77,3 +86,5 @@
 		</DropdownMenu.Item>
 	</DropdownMenu.Content>
 </DropdownMenu.Root>
+
+{#if asking}<RequestDialog onclose={() => (asking = false)} />{/if}

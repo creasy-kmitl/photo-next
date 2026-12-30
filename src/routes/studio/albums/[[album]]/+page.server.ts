@@ -1,12 +1,13 @@
 import { error, redirect } from '@sveltejs/kit';
 import { createApi } from '#lib/api.js';
 import { can } from '#lib/server/access.js';
+import { hasAlbumLimit, readAlbumLimit } from '#lib/server/album-limit.js';
 import { loginProviders } from '#lib/server/auth.js';
 import { createDb } from '#lib/server/db/index.js';
 import { withEnv } from '#lib/server/env.js';
 import { connectProblems } from '#lib/server/storage/connect-creasy-file.js';
 import { ownCreasyFile } from '#lib/server/storage/own.js';
-import { mayOpenStudio } from '#lib/server/studio-access.js';
+import { studioPerson } from '#lib/server/studio-access.js';
 import { photoSortCookie, readPhotoSort } from '#lib/photo-sort.js';
 import type { PageServerLoad } from './$types';
 
@@ -20,23 +21,27 @@ export const load: PageServerLoad = async ({
 	url
 }) => {
 	depends('studio:photos');
-	if (!mayOpenStudio(locals.user) || !params.album) return { photos: null, choices: null };
+	const person = await studioPerson(locals, platform);
+	if (!person || !params.album) return { photos: null, choices: null };
 	// Not an album yet. People choose where its photos will be, and only then it is made.
 	if (params.album === 'new') {
-		if (!can(locals.user, 'albums:write')) error(404);
+		if (!can(person, 'albums:create')) error(404);
 		const { env, ctx } = platform!;
-		const { id } = locals.user;
+		const { id } = person;
+		const albums = hasAlbumLimit(person) && (await readAlbumLimit(createDb(env.DB), id));
 		const hasCreasy = loginProviders(env).creasy;
 		const connection =
 			hasCreasy &&
 			(await withEnv(
 				env,
 				() => ownCreasyFile(createDb(env.DB), id),
-				locals.user,
+				person,
 				(work) => ctx.waitUntil(work)
 			));
 		const asked = url.searchParams.get('problem');
 		const choices = {
+			/** For someone who has as many albums as they may have. */
+			full: albums && albums.made >= albums.limit ? albums : null,
 			/** Null when it is not connected, and false when this server cannot connect it. */
 			creasyFile: connection,
 			chosen: hasCreasy && url.searchParams.get('storage') === 'creasy-file',

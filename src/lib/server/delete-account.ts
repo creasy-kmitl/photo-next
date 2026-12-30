@@ -5,6 +5,8 @@ import type { createDb } from './db';
 import {
 	account,
 	album,
+	albumHelper,
+	creatorRequest,
 	faceSearchCount,
 	favorite,
 	passkey,
@@ -64,6 +66,8 @@ export async function deleteAccount(
 		db.delete(account).where(eq(account.userId, id)),
 		db.delete(passkey).where(eq(passkey.userId, id)),
 		db.delete(favorite).where(eq(favorite.userId, id)),
+		db.delete(albumHelper).where(eq(albumHelper.userId, id)),
+		db.delete(creatorRequest).where(eq(creatorRequest.userId, id)),
 		db.delete(faceSearchCount).where(eq(faceSearchCount.userId, id)),
 		db
 			.update(storageConnection)
@@ -84,6 +88,7 @@ export async function deleteAccount(
 				username: null,
 				showCredit: false,
 				role: 'user',
+				albumLimit: null,
 				deletedAt: new Date()
 			})
 			.where(eq(user.id, id))

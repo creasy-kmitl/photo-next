@@ -7,7 +7,8 @@ const photo = (id: string, ...sections: string[]) => ({
 	name: `${id}.jpg`,
 	thumbUrl: `/${id}.jpg`,
 	takenAt: '2026-01-01T00:00:00.000Z',
-	sections
+	sections,
+	canDelete: true
 });
 const saved: StudioAlbum = {
 	id: 'one',
@@ -24,6 +25,9 @@ const saved: StudioAlbum = {
 	logoUrl: null,
 	storage: 'active',
 	ownStorage: true,
+	canEdit: true,
+	canManage: true,
+	isHelper: false,
 	photos: 4,
 	unsorted: 2,
 	tags: [],

@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { deleteWord } from '#lib/delete-word.js';
+import { addsPhotos } from '#lib/server/album-access.js';
 import { createAuth } from '#lib/server/auth.js';
 import { createDb } from '#lib/server/db/index.js';
 import { user as users } from '#lib/server/db/schema.js';
@@ -39,7 +40,7 @@ export const load: PageServerLoad = async (event) => {
 	if (suspension) return section === undefined ? nothing : redirect(303, '/account');
 
 	if (section === undefined || section === 'profile') {
-		if (user.role === 'user') return nothing;
+		if (!(await addsPhotos(db, user))) return nothing;
 		const [{ showCredit }] = await db
 			.select({ showCredit: users.showCredit })
 			.from(users)
@@ -58,7 +59,11 @@ export const load: PageServerLoad = async (event) => {
 		return { ...nothing, storage: { connection, problem: known } };
 	}
 	if (section === 'delete') {
-		const deletion = { word: deleteWord(user), storage: await storageInUse(db, user.id) };
+		const deletion = {
+			word: deleteWord(user),
+			storage: await storageInUse(db, user.id),
+			photos: await addsPhotos(db, user)
+		};
 		return { ...nothing, deletion };
 	}
 	if (section !== 'sign-in') error(404);

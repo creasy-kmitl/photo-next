@@ -8,7 +8,7 @@
 
 	let { data, children }: LayoutProps = $props();
 	/** On phones an open album or person has the whole page. */
-	const deep = $derived(Boolean(page.params.album ?? page.params.person));
+	const deep = $derived(Boolean(page.params.album ?? page.params.person ?? page.params.request));
 	/** Another part of the studio is on its way. */
 	const waiting = slowNavigation(
 		(from, to) => to.route.id?.startsWith('/studio') === true && from?.route.id !== to.route.id,
@@ -19,9 +19,9 @@
 <div class="flex h-dvh flex-col">
 	<div class="border-b px-4"><SiteHeader user={data.user} /></div>
 	<div class="flex min-h-0 flex-1 max-md:flex-col">
-		{#if data.appeals !== null}
+		{#if data.waiting}
 			<StudioMenu
-				appeals={data.appeals}
+				waiting={data.waiting}
 				path={(waiting.current && navigating.to?.url.pathname) || page.url.pathname}
 				class={{ 'max-md:hidden': deep }}
 			/>

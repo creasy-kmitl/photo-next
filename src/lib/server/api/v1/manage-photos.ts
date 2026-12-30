@@ -7,11 +7,11 @@ import { cleanUp, removePhotos } from '../../remove';
 import { largestPhoto, uploadPhoto } from '../../upload';
 import { blur, text, textOrNull } from '../fields';
 import { problem } from '../problem';
-import { found, requireScope } from '../request';
+import { found, onlyOwn, requireAlbum } from '../request';
 import { albumParams } from './albums';
 
 const loginNeeded = problem('Nobody is logged in');
-const notStaff = problem('The person is not staff, or the account is suspended');
+const notHere = problem('The person may not do this in this album, or the account is suspended');
 const noAlbum = problem('There is no such album');
 const photoParams = t.Object({
 	...albumParams.properties,
@@ -33,7 +33,7 @@ export const managePhotos = new Elysia()
 			detail: {
 				summary: 'Upload a photo to an album',
 				description:
-					'The body is the file itself, not a form, with its type as `Content-Type`. JPEG, PNG and WebP can have up to 50 MB, HEIC up to 20 MB. A photo that the album already has is skipped, but still put in `section`. A new photo stays out of sight until its small copies are sent to `/albums/{album}/photos/{photo}/copies`. For staff. Scope: `photos:upload`.',
+					'The body is the file itself, not a form, with its type as `Content-Type`. JPEG, PNG and WebP can have up to 50 MB, HEIC up to 20 MB. A photo that the album already has is skipped, but still put in `section`. A new photo stays out of sight until its small copies are sent to `/albums/{album}/photos/{photo}/copies`. For staff, and the owner and the helpers of the album. Scope: `photos:upload`.',
 				tags: ['Photos'],
 				requestBody: {
 					required: true,
@@ -73,7 +73,7 @@ export const managePhotos = new Elysia()
 					{ description: 'The original was stored' }
 				),
 				401: loginNeeded,
-				403: notStaff,
+				403: notHere,
 				404: noAlbum,
 				409: problem("`storage-disconnected`: the album's storage must be connected again"),
 				411: problem('The size of the file is missing'),
@@ -88,14 +88,14 @@ export const managePhotos = new Elysia()
 			}
 		},
 		async ({ params, query, request, status }) => {
-			const user = requireScope('photos:upload');
+			const { user, id: album } = await requireAlbum('photos:upload', params.album);
 			const db = createDb(getEnv().DB);
 			const size = Number(request.headers.get('content-length'));
 			try {
 				const { id, duplicate, ready } = found(
 					await uploadPhoto(
 						db,
-						params.album,
+						album,
 						{ ...query, size, type: request.headers.get('content-type') ?? '' },
 						request.body ?? new Blob().stream(),
 						user.id
@@ -115,7 +115,7 @@ export const managePhotos = new Elysia()
 			detail: {
 				summary: 'Send the small copies of an uploaded photo',
 				description:
-					'The last step of an upload: after it, the photo is in the album for everyone who can see that. Turn both copies the way the photo is shown. Does nothing when the photo has its copies already. For staff. Scope: `photos:upload`.',
+					'The last step of an upload: after it, the photo is in the album for everyone who can see that. Turn both copies the way the photo is shown. Does nothing when the photo has its copies already. For staff, and the owner and the helpers of the album. Scope: `photos:upload`.',
 				tags: ['Photos']
 			},
 			params: photoParams,
@@ -170,7 +170,7 @@ export const managePhotos = new Elysia()
 					{ description: 'The photo is in the album' }
 				),
 				401: loginNeeded,
-				403: notStaff,
+				403: notHere,
 				404: problem('There is no such album, or no such photo in it'),
 				409: problem('`original-missing`: the original did not arrive. Upload it again.'),
 				422: problem(
@@ -180,7 +180,7 @@ export const managePhotos = new Elysia()
 			}
 		},
 		async ({ params, body: { thumb, preview, blur, details } }) => {
-			const user = requireScope('photos:upload');
+			const { user, id: album } = await requireAlbum('photos:upload', params.album);
 			const read = async (file: File) => new Uint8Array(await file.arrayBuffer());
 			const { takenAt, ...rest } = details;
 			const copies = {
@@ -190,9 +190,7 @@ export const managePhotos = new Elysia()
 				blur,
 				takenAt: takenAt ? new Date(takenAt) : undefined
 			};
-			return found(
-				await finishPhoto(createDb(getEnv().DB), params.album, params.photo, copies, user.id)
-			);
+			return found(await finishPhoto(createDb(getEnv().DB), album, params.photo, copies, user.id));
 		}
 	)
 	.post(
@@ -200,14 +198,14 @@ export const managePhotos = new Elysia()
 		{
 			detail: {
 				summary: 'Get a JPEG of an uploaded HEIC photo',
-				description: `For a browser that cannot open HEIC: make the small copies from this JPEG, and send them. It has at most ${previewSide} pixels on the longer side. There is a monthly limit, so only ask for it when needed. A photo that cannot be converted is taken out of the album again. For staff. Scope: \`photos:upload\`.`,
+				description: `For a browser that cannot open HEIC: make the small copies from this JPEG, and send them. It has at most ${previewSide} pixels on the longer side. There is a monthly limit, so only ask for it when needed. A photo that cannot be converted is taken out of the album again. For staff, and the owner and the helpers of the album. Scope: \`photos:upload\`.`,
 				tags: ['Photos']
 			},
 			params: photoParams,
 			response: {
 				200: t.File({ description: 'The JPEG' }),
 				401: loginNeeded,
-				403: notStaff,
+				403: notHere,
 				404: problem('There is no such album, or no such photo in it'),
 				409: problem('`original-missing`: the original did not arrive. Upload it again.'),
 				422: problem(
@@ -221,10 +219,10 @@ export const managePhotos = new Elysia()
 			}
 		},
 		async ({ params, set }) => {
-			requireScope('photos:upload');
+			const { id: album } = await requireAlbum('photos:upload', params.album);
 			const db = createDb(getEnv().DB);
 			try {
-				const jpeg = found(await convertPhoto(db, params.album, params.photo));
+				const jpeg = found(await convertPhoto(db, album, params.photo));
 				set.headers['cache-control'] = 'no-store';
 				return new File([jpeg], 'photo.jpg', { type: 'image/jpeg' });
 			} finally {
@@ -238,7 +236,7 @@ export const managePhotos = new Elysia()
 			detail: {
 				summary: 'Take photos out of an album',
 				description:
-					'A photo that is in no other album is deleted for good, with its original. There is no way back. For staff. Scope: `photos:delete`.',
+					'A photo that is in no other album is deleted for good, with its original. There is no way back. Helpers only take out what they added themselves, and other photos are left. For staff, and the owner and the helpers of the album. Scope: `photos:delete`.',
 				tags: ['Photos']
 			},
 			params: albumParams,
@@ -246,7 +244,8 @@ export const managePhotos = new Elysia()
 				photos: t.Array(t.String({ maxLength: 100 }), {
 					minItems: 1,
 					maxItems: 500,
-					description: 'IDs of the photos. Those that are not in the album are left out.'
+					description:
+						'IDs of the photos. Those that are not in the album, or that the person may not delete, are left out.'
 				})
 			}),
 			response: {
@@ -258,16 +257,16 @@ export const managePhotos = new Elysia()
 					{ description: 'The photos are out of the album' }
 				),
 				401: loginNeeded,
-				403: notStaff,
+				403: notHere,
 				404: noAlbum,
 				422: problem('There are no IDs, or too many, or one is too long'),
 				500: problem('The database cannot be reached')
 			}
 		},
 		async ({ params, body }) => {
-			requireScope('photos:delete');
+			const { user, id, part } = await requireAlbum('photos:delete', params.album);
 			const db = createDb(getEnv().DB);
-			const result = found(await removePhotos(db, params.album, body.photos));
+			const result = found(await removePhotos(db, id, body.photos, onlyOwn(user, part)));
 			afterwards(() => cleanUp(db));
 			return result;
 		}

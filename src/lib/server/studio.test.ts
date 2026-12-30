@@ -205,12 +205,16 @@ afterAll(async () => {
 test('each action is only for the roles that may do it', async () => {
 	const { id, photos } = await albumWith('Roles', 'one');
 	const name = 'Roles';
-	const admins = [
+	const creators = [
 		['POST', 'v1/albums', { name, storage }],
-		['PATCH', `v1/albums/${id}`, { name }],
 		['GET', 'internal/album-slug?name=a'],
-		['GET', 'internal/tags'],
+		['GET', 'internal/tags']
+	] as const;
+	const admins = [
+		['PATCH', `v1/albums/${id}`, { name }],
 		['DELETE', `internal/albums/${id}`, { name: 'Wrong' }],
+		['GET', `internal/albums/${id}/helpers`],
+		['POST', `internal/albums/${id}/helpers`, { who: 'staff' }],
 		['PUT', `v1/albums/${id}/cover`],
 		['PUT', `v1/albums/${id}/logo`],
 		['DELETE', `v1/albums/${id}/logo`]
@@ -231,7 +235,7 @@ test('each action is only for the roles that may do it', async () => {
 		['GET', `internal/albums/${id}/photos`],
 		['GET', 'internal/categories']
 	] as const;
-	for (const [method, path, json] of [...admins, ...staff]) {
+	for (const [method, path, json] of [...creators, ...admins, ...staff]) {
 		expect((await ask(method, path, { as: null, json })).status, path).toBe(401);
 		expect((await ask(method, path, { as: 'user', json })).body, path).toMatchObject({
 			code: 'not-allowed'
@@ -239,6 +243,11 @@ test('each action is only for the roles that may do it', async () => {
 	}
 	for (const [method, path, json] of admins)
 		expect((await ask(method, path, { as: 'staff', json })).status, path).toBe(403);
+	for (const [method, path, json] of [...admins, ...staff])
+		if (path.includes(id))
+			expect((await ask(method, path, { as: 'creator', json })).status, path).toBe(403);
+	for (const [method, path, json] of creators)
+		expect((await ask(method, path, { as: 'creator', json })).status, path).toBeLessThan(300);
 	for (const [method, path, json] of staff)
 		expect((await ask(method, path, { as: 'staff', json })).status, path).not.toBe(403);
 });

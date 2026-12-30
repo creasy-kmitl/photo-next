@@ -4,6 +4,7 @@ import { HTTPError, NotFound } from 'elysia';
 import { canManage, rolesBelow, type Role } from './access';
 import type { AuthUser } from './auth';
 import type { createDb } from './db';
+import { albumLimit, albumsMade, hasAlbumLimit } from './album-limit';
 import { appeal, photo, roleChange, roles, suspension, user } from './db/schema';
 
 type Db = ReturnType<typeof createDb>;
@@ -246,12 +247,14 @@ export async function getPerson(db: Db, viewer: Viewer, id: string) {
 			role: user.role,
 			joined: user.createdAt,
 			suspendedAt: user.suspendedAt,
+			made: albumsMade(db),
+			limit: albumLimit,
 			photos: sql<number>`(select count(*) from ${photo} where ${photo.uploadedBy} = ${user.id} and ${photo.status} = 'ready')`
 		})
 		.from(user)
 		.where(and(eq(user.id, id), present));
 	if (!found) return;
-	const { joined, suspendedAt, ...person } = found;
+	const { joined, suspendedAt, made, limit, ...person } = found;
 	const [suspension, history] = await Promise.all([
 		readSuspension(db, id, suspendedAt),
 		listHistory(db, { person: id, limit: 50 })
@@ -262,6 +265,8 @@ export async function getPerson(db: Db, viewer: Viewer, id: string) {
 		joinedAt: joined.toISOString(),
 		isYou: viewer.id === id,
 		canSuspend: manage,
+		/** Null for people who may make none, or as many as they like. */
+		albums: hasAlbumLimit(person) ? { made, limit, canChange: manage } : null,
 		/** Not while suspended, so that lifting it gives back what the person had. */
 		roles: manage && !suspension ? rolesBelow(viewer) : [],
 		suspension,
@@ -305,6 +310,17 @@ export async function setRole(db: Db, viewer: Viewer, id: string, role: Role) {
 		),
 		db.update(user).set({ role }).where(same).returning({ id: user.id })
 	]);
+	if (!changed.length) throw new PersonChanged();
+}
+
+/** How many albums this person may have. Those they made stay, also when there are more. */
+export async function setAlbumLimit(db: Db, viewer: Viewer, id: string, albums: number) {
+	const { role } = await managed(db, viewer, id);
+	const changed = await db
+		.update(user)
+		.set({ albumLimit: albums })
+		.where(and(eq(user.id, id), eq(user.role, role), present))
+		.returning({ id: user.id });
 	if (!changed.length) throw new PersonChanged();
 }
 

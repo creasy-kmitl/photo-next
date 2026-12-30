@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { mostAlbums } from '#lib/creator-request.js';
 import { createDb } from '../db';
 import { roles } from '../db/schema';
 import { getEnv } from '../env';
@@ -12,6 +13,7 @@ import {
 	longestReason,
 	peopleFilters,
 	refuseAppeal,
+	setAlbumLimit,
 	setRole,
 	suspend
 } from '../people';
@@ -195,6 +197,19 @@ export const internalPeople = new Elysia({ prefix: '/people' })
 						canSuspend: t.Boolean({
 							description: 'Whether the person who asks may suspend them and answer their appeals'
 						}),
+						albums: t.Union(
+							[
+								t.Object({
+									made: t.Integer({ description: 'How many albums they have' }),
+									limit: t.Integer({ description: 'How many albums they may have' }),
+									canChange: t.Boolean({
+										description: 'Whether the person who asks may change the number'
+									})
+								}),
+								t.Null()
+							],
+							{ description: 'Null for people who may make none, or as many as they like' }
+						),
 						roles: t.Array(role('A role'), {
 							description:
 								'The roles that the person who asks may give them. Empty when they may not, and during a suspension.'
@@ -249,7 +264,7 @@ export const internalPeople = new Elysia({ prefix: '/people' })
 				...detail,
 				summary: 'Change the role of a person',
 				description:
-					'Admins can make people `user` or `staff`, and super admins also `admin`. Nobody can change themselves or a person of their own rank. Not during a suspension.'
+					'Admins can make people `user`, `creator` or `staff`, and super admins also `admin`. Nobody can change themselves or a person of their own rank. Not during a suspension.'
 			},
 			params,
 			body: t.Object({ role: role('The new role') }),
@@ -267,6 +282,38 @@ export const internalPeople = new Elysia({ prefix: '/people' })
 		},
 		async ({ params, body, status }) => {
 			await setRole(db(), requireScope('people:manage'), params.person, body.role);
+			return status(204, undefined);
+		}
+	)
+	.put(
+		'/:person/album-limit',
+		{
+			detail: {
+				...detail,
+				summary: 'Change how many albums a person may have',
+				description:
+					'Albums that they have already stay, also when there are more. For admins who rank above them.'
+			},
+			params,
+			body: t.Object({
+				albums: t.Integer({
+					minimum: 0,
+					maximum: mostAlbums,
+					description: 'How many albums they may have in all'
+				})
+			}),
+			response: {
+				204: t.Void({ description: 'The person may have this many albums' }),
+				401: loginNeeded,
+				403: notBelow,
+				404: noPerson,
+				409: changed,
+				422: problem(`The number is missing, or not from 0 to ${mostAlbums}`),
+				500: noDatabase
+			}
+		},
+		async ({ params, body, status }) => {
+			await setAlbumLimit(db(), requireScope('people:manage'), params.person, body.albums);
 			return status(204, undefined);
 		}
 	)

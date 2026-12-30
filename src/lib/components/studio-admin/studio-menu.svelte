@@ -4,9 +4,13 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { studioSections } from './sections';
 
-	/** Beside the page, and on phones a row above it. `appeals`: how many wait for an answer. `path`: the page that is open or on its way. */
-	type Props = { appeals: number; path: string; class?: ClassValue };
-	let { appeals, path: at, class: className }: Props = $props();
+	/** Beside the page, and on phones a row above it. `waiting`: how many wait for an answer. `path`: the page that is open or on its way. */
+	type Props = { waiting: { requests: number; appeals: number }; path: string; class?: ClassValue };
+	let { waiting, path: at, class: className }: Props = $props();
+	const counts = $derived<Record<string, number>>({
+		'/studio/requests': waiting.requests,
+		'/studio/appeals': waiting.appeals
+	});
 	const current = $derived(studioSections.find(({ path }) => `${at}/`.startsWith(`${path}/`)));
 </script>
 
@@ -28,9 +32,9 @@
 				>
 					<section.icon class="size-4 md:size-5" />
 					{section.name()}
-					{#if section.path === '/studio/appeals' && appeals}
+					{#if counts[section.path]}
 						<Badge class="tabular-nums md:absolute md:top-1 md:right-3 md:h-4 md:px-1.5">
-							{appeals}
+							{counts[section.path]}
 						</Badge>
 					{/if}
 				</a>

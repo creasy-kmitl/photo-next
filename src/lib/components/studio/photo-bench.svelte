@@ -44,7 +44,6 @@
 		photos: { filter: StudioFilter; sort: PhotoSort; first: StudioPhotoPage };
 		/** Other photos that are on their way. */
 		coming?: StudioFilter;
-		isAdmin: boolean;
 		dragging: Dragging;
 		address: (place: StudioFilter) => string;
 		/** Shows a short message. */
@@ -52,7 +51,7 @@
 		/** Lies over the photos while files are dragged. */
 		cover: Snippet;
 	};
-	let { draft, photos: asked, coming, isAdmin, dragging, address, say, cover }: Props = $props();
+	let { draft, photos: asked, coming, dragging, address, say, cover }: Props = $props();
 	const album = $derived(draft.album);
 
 	const { filter, sort, first } = $derived(asked);
@@ -99,6 +98,8 @@
 		selection?: PhotoSelection;
 		/** Undefined when some of them could not be loaded. */
 		load: () => Promise<StudioPhoto[] | undefined>;
+		/** How many of them it loads, when some are left out. */
+		count?: number;
 	};
 	function pick(places: number[]): Picked {
 		const from = photos;
@@ -218,7 +219,7 @@
 		);
 		if ((event.key === 'Delete' || event.key === 'Backspace') && inPage && selection?.size) {
 			event.preventDefault();
-			askToDelete(pick(selection.places));
+			void askToDelete(pick(selection.places));
 		}
 	}
 
@@ -256,10 +257,18 @@
 		const text = { count: showNumber(done), section: localized(name, nameEn) };
 		say(into ? m.photos_dropped(text) : m.photos_taken_out(text));
 	}
-	function askToDelete(picked: Picked) {
+	/** Helpers only delete what they added, so for them the others are left out before asking. */
+	async function askToDelete(picked: Picked) {
 		if (busy || !picked.places.length) return;
 		deleted = false;
-		leaving = picked;
+		if (!album.isHelper) return void (leaving = picked);
+		busy = true;
+		const found = await picked.load();
+		busy = false;
+		if (!found) return say(m.photos_change_failed(), true);
+		const own = found.filter(({ canDelete }) => canDelete);
+		if (!own.length) return say(m.photos_delete_own_only(), true);
+		leaving = { ...picked, load: () => Promise.resolve(own), count: own.length };
 	}
 	/** Does not wait for saving, and leaves everything else that is not saved as it is. */
 	async function remove() {
@@ -325,7 +334,7 @@
 		allIn={(slug: string) => allIn(slug, places)}
 		onput={(slug: string, into: boolean) => void put(slug, picked(), into)}
 		onnew={() => askForName(picked())}
-		oncover={isAdmin ? () => useAsCover(picked()) : undefined}
+		oncover={album.canEdit ? () => useAsCover(picked()) : undefined}
 		single={places.length === 1}
 	/>
 {/snippet}
@@ -362,7 +371,7 @@
 					<Button
 						variant="destructive"
 						disabled={!selection.size || busy}
-						onclick={() => askToDelete(pick(selection!.places))}
+						onclick={() => void askToDelete(pick(selection!.places))}
 					>
 						<TrashIcon data-icon="inline-start" />
 						{m.photos_delete()}
@@ -454,7 +463,7 @@
 						<ContextMenu.Separator />
 						{@render arrange(menuPlaces, () => menuPicked)}
 						<ContextMenu.Separator />
-						<ContextMenu.Item variant="destructive" onSelect={() => askToDelete(menuPicked)}>
+						<ContextMenu.Item variant="destructive" onSelect={() => void askToDelete(menuPicked)}>
 							<TrashIcon />
 							{m.photos_delete()}
 							<ContextMenu.Shortcut>Delete</ContextMenu.Shortcut>
@@ -561,7 +570,8 @@
 	oncreate={(name: string) => void put(draft.sections.add(name), subject, true)}
 />
 <DeletePhotos
-	count={leaving?.places.length ?? 0}
+	count={leaving ? (leaving.count ?? leaving.places.length) : 0}
+	others={leaving?.count === undefined ? 0 : leaving.places.length - leaving.count}
 	{busy}
 	onconfirm={() => void remove()}
 	oncancel={() => (leaving = undefined)}

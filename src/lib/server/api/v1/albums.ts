@@ -205,6 +205,9 @@ export const albums = new Elysia()
 						faceSearch: t.Boolean({
 							description: 'Whether people who are logged in can look for photos in it by a face'
 						}),
+						canEdit: t.Boolean({
+							description: 'Whether the person who asks can open the album in the studio'
+						}),
 						category: t.Union(
 							[
 								t.Object({

@@ -25,8 +25,10 @@
 		word: string;
 		/** What keeps photos in this person's own storage. */
 		storage: { albums: number; inUse: boolean };
+		/** Whether there are photos of theirs that stay. */
+		photos: boolean;
 	};
-	let { user, word, storage }: Props = $props();
+	let { user, word, storage, photos }: Props = $props();
 	const id = $props.id();
 
 	const blocked = $derived(
@@ -71,12 +73,12 @@
 />
 <ul class="mt-6 flex list-disc flex-col gap-2 pl-5">
 	<li>{m.account_delete_all()}</li>
-	{#if user.role !== 'user'}<li>{m.account_delete_photos()}</li>{/if}
+	{#if photos}<li>{m.account_delete_photos()}</li>{/if}
 </ul>
 {#if blocked}
 	<div class="mt-6 flex flex-col items-start gap-4 rounded-2xl bg-muted p-5">
 		<p>{blocked}</p>
-		{#if user.role !== 'super_admin' && user.role !== 'user'}
+		{#if user.role !== 'super_admin' && user.studio}
 			<Button
 				variant="outline"
 				class="bg-background"

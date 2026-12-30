@@ -1,7 +1,10 @@
-// What the studio shows. All of it is only for staff, because it includes hidden albums.
+// What the studio shows. All of it is only for staff and the people who look after the album, because
+// it includes hidden albums.
 import { and, asc, count, eq, exists, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import type { PhotoSort } from '../photo-sort';
+import { mayIn, type AlbumPart } from './access';
+import type { Person } from './album-access';
 import { besidePhoto, findAlbumId, photoOrder } from './album';
 import type { createDb } from './db';
 import {
@@ -35,8 +38,11 @@ const inAnySection = (db: Db) =>
 			)
 		);
 
-/** Everything about an album that can be changed. Undefined when it does not exist. */
-export async function getStudioAlbum(db: Db, slugOrId: string, viewerId: string) {
+/**
+ * Everything about an album that can be changed, and what this viewer may change. `part`: what they
+ * are to the album. Undefined when it does not exist.
+ */
+export async function getStudioAlbum(db: Db, slugOrId: string, viewer: Person, part: AlbumPart) {
 	const id = await findAlbumId(db, slugOrId, true);
 	if (!id) return;
 	const photosWhere = (condition?: ReturnType<typeof exists>) =>
@@ -93,13 +99,16 @@ export async function getStudioAlbum(db: Db, slugOrId: string, viewerId: string)
 	]);
 	if (!found) return;
 	const { storageOwner, ...rest } = found;
-	const ownStorage = storageOwner === viewerId;
+	const ownStorage = storageOwner === viewer.id;
 	// Null where this site has no face search at all.
 	const faceSearch = canSearchFaces() ? rest.faceSearch : null;
 	return {
 		...rest,
 		faceSearch,
 		ownStorage,
+		canEdit: mayIn(viewer, part, 'albums:write'),
+		canManage: mayIn(viewer, part, 'albums:manage'),
+		isHelper: part === 'helper',
 		photos,
 		unsorted,
 		tags: tags.map(({ name }) => name),
@@ -115,6 +124,8 @@ type PhotoFilter = {
 	/** The `next` of the page before, which had the same `sort`. */
 	after?: string;
 	limit?: number;
+	/** The person who may delete only what they added. Left out for someone who may delete all. */
+	onlyOf?: string;
 };
 
 /**
@@ -125,7 +136,7 @@ type PhotoFilter = {
 export async function listStudioPhotos(
 	db: Db,
 	slugOrId: string,
-	{ section: slug, unsorted, sort, after, limit = 60 }: PhotoFilter
+	{ section: slug, unsorted, sort, after, limit = 60, onlyOf }: PhotoFilter
 ) {
 	const id = await findAlbumId(db, slugOrId, true);
 	if (!id) return;
@@ -157,6 +168,10 @@ export async function listStudioPhotos(
 				name: photo.fileName,
 				thumbUrl: file.url,
 				takenAt: albumPhoto.takenAt,
+				canDelete: (onlyOf === undefined
+					? sql<boolean>`1`
+					: sql<boolean>`${eq(albumPhoto.addedBy, onlyOf)}`
+				).mapWith(Boolean),
 				sections: sql<string>`(
 					select json_group_array(${section.slug}) from ${photoSection}
 					inner join ${section} on ${section.id} = ${photoSection.sectionId}

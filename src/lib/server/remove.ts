@@ -64,15 +64,22 @@ const takeOut = (db: Db, albumId: string, which?: SQL) =>
 
 /**
  * Takes photos out of an album, and deletes those that are in no other. Follow it with `cleanUp`.
- * Undefined when there is no such album.
+ * With `onlyOf`, leaves the photos that someone else added. Undefined when there is no such album.
  */
-export async function removePhotos(db: Db, slugOrId: string, ids: string[]) {
+export async function removePhotos(db: Db, slugOrId: string, ids: string[], onlyOf?: string) {
 	const albumId = await findAlbumId(db, slugOrId, true);
 	if (!albumId) return;
 	// One value, because D1 takes at most 100 in a query.
 	const chosen = sql`(select value from json_each(${JSON.stringify(ids)}))`;
 	const [deleted, removed] = await db.batch([
-		...takeOut(db, albumId, sql`${albumPhoto.photoId} in ${chosen}`),
+		...takeOut(
+			db,
+			albumId,
+			and(
+				sql`${albumPhoto.photoId} in ${chosen}`,
+				onlyOf === undefined ? undefined : eq(albumPhoto.addedBy, onlyOf)
+			)
+		),
 		db
 			.update(album)
 			.set({ thumbnailFileId: null })
@@ -84,7 +91,17 @@ export async function removePhotos(db: Db, slugOrId: string, ids: string[]) {
 						db
 							.select({ id: photo.thumbFileId })
 							.from(photo)
-							.where(sql`${photo.id} in ${chosen}`)
+							.where(
+								and(
+									sql`${photo.id} in ${chosen}`,
+									notExists(
+										db
+											.select({ id: albumPhoto.photoId })
+											.from(albumPhoto)
+											.where(and(eq(albumPhoto.albumId, albumId), eq(albumPhoto.photoId, photo.id)))
+									)
+								)
+							)
 					)
 				)
 			)

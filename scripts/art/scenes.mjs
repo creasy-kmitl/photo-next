@@ -1444,6 +1444,64 @@ ${nodding(cycle / 2)}
 	);
 }
 
+/** Inviting someone to help with an album: the big-bike rider comes in with a photo for the photographer. */
+export function inviting({ moving = false } = {}) {
+	reseed(98);
+	const cycle = 5;
+	const css = `
+${nodding(cycle / 2)}
+.come{animation:come ${cycle}s ease-in-out infinite}
+@keyframes come{0%{transform:translateX(190px)}30%,88%{transform:none}100%{transform:translateX(190px)}}
+.add{animation:add ${cycle}s ease-out infinite}
+@keyframes add{0%,34%{opacity:0;transform:scale(0)}44%{opacity:1;transform:scale(1.2)}50%,86%{opacity:1;transform:none}92%,100%{opacity:0;transform:scale(0)}}`;
+	const plus = F(E(0, 0, 17, 17, 14), C.lime) + S('M-8 0H8M0 -8V8', '#fff', 5);
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.93, 0.045, 150],
+			[0.95, 0.04, 80]
+		],
+		T(112, 158, 0.62, eventPhotographer(), 0, 'nod') +
+			T(196, 66, 0.62, photo(1, -8, 0)) +
+			T(236, 74, 0.62, photo(1, 6, 1)) +
+			T(276, 64, 1, T(0, 0, 0.62, photo(1, -4, 2)) + T(22, -20, 0.8, plus), 0, 'add') +
+			T(384, 127, 0.43, bigBikeRider(), 0, 'come')
+	);
+}
+
+/** Asking to make albums: the web coder watches a filled form go into the tray of the network keeper. */
+export function asking({ moving = false } = {}) {
+	reseed(99);
+	const cycle = 4.5;
+	const css = `
+${nodding(cycle / 2)}
+.send{animation:send ${cycle}s ease-in-out infinite}
+@keyframes send{0%,12%{opacity:1;transform:translate(-104px,-6px) rotate(-8deg)}34%{transform:translate(-34px,-24px) rotate(4deg)}50%{opacity:1;transform:none}58%,88%{opacity:1;transform:translateY(12px)}94%{opacity:0;transform:translateY(12px)}95%{opacity:0;transform:translate(-104px,-6px) rotate(-8deg)}100%{opacity:1;transform:translate(-104px,-6px) rotate(-8deg)}}`;
+	const form =
+		F(RR(-19, -25, 42, 54, 4), '#1c1b22', 0.14) +
+		F(RR(-21, -28, 42, 54, 4), '#fff') +
+		F(RR(-14, -20, 18, 6, 2), C.teal) +
+		[-8, 0, 8].map((y) => F(RR(-14, y, 28, 4, 1.5), C.ink, 0.35)).join('') +
+		F(RR(4, 15, 11, 6, 2), C.lime);
+	return stage(
+		moving,
+		css,
+		130,
+		[
+			[0.93, 0.045, 270],
+			[0.95, 0.04, 200]
+		],
+		T(92, 158, 0.62, webCoder({ nodding: true })) +
+			T(394, 158, 0.62, networkKeeper(), 0, 'nod') +
+			P(RR(214, 82, 92, 16, 4), [0.58, 0.06, 55], { s: 20 }) +
+			T(260, 66, 1, form, 0, 'send') +
+			P(RR(206, 92, 108, 24, 5), [0.72, 0.08, 62], { s: 24 }) +
+			F(RR(246, 99, 28, 7, 3), '#fff', 0.7)
+	);
+}
+
 /** Suspending an account: a padlock closes over its ID card. Lifting it, `open`, is the other way. */
 export function locking({ moving = false, open = false } = {}) {
 	reseed(97);

@@ -131,7 +131,7 @@ test('each rank changes only the ranks below, up to just under its own', async (
 	expect((await setRole('boss', 'fah', 'admin')).status).toBe(204);
 	expect((await person('fah')).role).toBe('admin');
 	expect((await show('nid', 'fah')).roles).toEqual([]);
-	expect((await show('boss', 'fah')).roles).toEqual(['user', 'staff', 'admin']);
+	expect((await show('boss', 'fah')).roles).toEqual(['user', 'creator', 'staff', 'admin']);
 	expect((await show('boss', 'fah')).history).toMatchObject([
 		{ kind: 'role', from: 'staff', to: 'admin', by: 'Name boss', person: { id: 'fah' } },
 		{ kind: 'role', from: 'user', to: 'staff', by: 'Name nid', reason: null }

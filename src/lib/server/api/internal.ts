@@ -3,9 +3,11 @@ import { getEnv } from '../env';
 import { checkHealth } from '../health';
 import { internalAlbums } from './internal-albums';
 import { internalFaces } from './internal-faces';
+import { internalHelpers } from './internal-helpers';
 import { internalLabels } from './internal-labels';
 import { internalPeople } from './internal-people';
 import { internalProfile } from './internal-profile';
+import { internalRequests } from './internal-requests';
 import { problem } from './problem';
 
 /** Only our own web app calls these, so they have no versions. */
@@ -35,6 +37,8 @@ export const internal = new Elysia({ prefix: '/internal' })
 	)
 	.use(internalAlbums)
 	.use(internalFaces)
+	.use(internalHelpers)
 	.use(internalProfile)
 	.use(internalPeople)
+	.use(internalRequests)
 	.use(internalLabels);

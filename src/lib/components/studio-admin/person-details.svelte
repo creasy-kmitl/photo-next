@@ -5,6 +5,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import AlbumLimit from './album-limit.svelte';
 	import AskDialog from './ask-dialog.svelte';
 	import { showDay } from './dates';
 	import HistoryEntries from './history-entries.svelte';
@@ -86,6 +87,9 @@
 			</span>
 		{/if}
 	</div>
+	{#if person.albums}
+		<AlbumLimit person={person.id} albums={person.albums} {ondone} />
+	{/if}
 	<dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
 		{#each facts as [label, value] (label)}
 			<dt class="text-muted-foreground">{label}</dt>
