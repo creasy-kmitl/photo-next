@@ -16,7 +16,7 @@
 		"db:generate": "drizzle-kit generate",
 		"prepare": "bun run generate",
 		"check": "bun run generate && svelte-check --tsgo --tsconfig ./tsconfig.svelte.json",
-		"lint": "prettier --check . && oxlint && eslint .",
+		"lint": "prettier --check . && oxlint --disable-nested-config && eslint .",
 		"format": "prettier --write .",
 		"test": "bun run test:unit && bun run test:e2e",
 		"test:unit": "vitest run",
