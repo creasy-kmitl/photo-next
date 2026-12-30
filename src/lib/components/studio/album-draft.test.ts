@@ -27,6 +27,7 @@ const saved: StudioAlbum = {
 	ownStorage: true,
 	canEdit: true,
 	canManage: true,
+	canOpenFaces: true,
 	isHelper: false,
 	photos: 4,
 	unsorted: 2,

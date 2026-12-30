@@ -108,6 +108,7 @@ export async function getStudioAlbum(db: Db, slugOrId: string, viewer: Person, p
 		ownStorage,
 		canEdit: mayIn(viewer, part, 'albums:write'),
 		canManage: mayIn(viewer, part, 'albums:manage'),
+		canOpenFaces: mayIn(viewer, part, 'albums:open_faces'),
 		isHelper: part === 'helper',
 		photos,
 		unsorted,

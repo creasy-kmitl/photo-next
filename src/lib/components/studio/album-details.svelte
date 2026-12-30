@@ -196,7 +196,11 @@
 			</Field.Field>
 		{/if}
 		<PicturesField {draft} {disabled} />
-		{#if album.faceSearch !== null}<FacesField {album} {draft} disabled={!album.canManage} />{/if}
+		{#if album.faceSearch !== null}<FacesField
+				{album}
+				{draft}
+				disabled={!(album.canOpenFaces || (album.canManage && album.faceSearch))}
+			/>{/if}
 	</Field.Group>
 
 	<div class="border-t pt-5"><StorageMeter album={album.id} photos={album.photos} /></div>

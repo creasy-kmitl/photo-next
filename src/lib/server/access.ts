@@ -13,8 +13,10 @@ export const scopes = {
 	/** New albums, which are then their own. */
 	'albums:create': 'creator',
 	'albums:write': 'admin',
-	/** Who can see an album, who helps with it, the search by face, and deleting it. */
+	/** Who can see an album, who helps with it, and deleting it. */
 	'albums:manage': 'admin',
+	/** Opening the search by face, which keeps something about everyone in the photos. Not for owners. */
+	'albums:open_faces': 'admin',
 	'sections:write': 'staff',
 	'photos:upload': 'staff',
 	'photos:delete': 'staff',
@@ -43,10 +45,10 @@ const helperScopes: readonly Scope[] = [
 	'photos:delete'
 ];
 
-/** The same as `can`, for one album. Owners may do everything in it as long as they may make albums. */
+/** The same as `can`, for one album. Owners may do all but one thing in it, as long as they may make albums. */
 export const mayIn = (viewer: Viewer, part: AlbumPart, scope: Scope) =>
 	can(viewer, scope) ||
-	(part === 'owner' && can(viewer, 'albums:create')) ||
+	(part === 'owner' && scope !== 'albums:open_faces' && can(viewer, 'albums:create')) ||
 	(part === 'helper' && viewer !== null && !viewer.suspendedAt && helperScopes.includes(scope));
 
 type Person = Pick<AuthUser, 'id' | 'role'>;

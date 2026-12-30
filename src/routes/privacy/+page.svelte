@@ -28,6 +28,8 @@
 				m.privacy_kept_activity(),
 				m.privacy_kept_searches(),
 				m.privacy_kept_history(),
+				m.privacy_kept_requests(),
+				m.privacy_kept_helpers(),
 				m.privacy_kept_storage()
 			]
 		},
@@ -49,6 +51,8 @@
 				m.privacy_seen_limited(),
 				m.privacy_seen_credit({ setting: m.credit_label() }),
 				m.privacy_seen_admins(),
+				m.privacy_seen_requests(),
+				m.privacy_seen_helpers(),
 				m.privacy_seen_storage(),
 				m.privacy_seen_favorites()
 			]

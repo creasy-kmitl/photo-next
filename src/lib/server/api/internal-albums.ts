@@ -121,7 +121,10 @@ export const internalAlbums = new Elysia()
 						}),
 						canManage: t.Boolean({
 							description:
-								'Whether they may also delete it, invite people, and change who sees it and whether people can search it by face'
+								'Whether they may also delete it, invite people, change who sees it and turn off the search by face'
+						}),
+						canOpenFaces: t.Boolean({
+							description: 'Whether they may also turn on the search by face'
 						}),
 						isHelper: t.Boolean({ description: 'Whether they were invited to the album' }),
 						photos: t.Integer({ description: 'How many photos are ready to view' }),

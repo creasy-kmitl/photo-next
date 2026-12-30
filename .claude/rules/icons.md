@@ -64,9 +64,11 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Add English     | `languages`                       |
 | Suspend         | `ban`                             |
 | Link, unlink    | `link`, `unlink`                  |
-| Send an appeal  | `send`                            |
+| Send a form     | `send`                            |
 | Members         | `users`                           |
 | Appeals         | `message-square`                  |
+| Ask for albums  | `inbox`                           |
+| Invite someone  | `user-plus`                       |
 | Labels          | `tag`                             |
 | History         | `history`                         |
 | Devices         | `monitor`, `smartphone`           |

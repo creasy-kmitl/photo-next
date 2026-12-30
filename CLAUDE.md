@@ -44,16 +44,19 @@ Put a new rule in the file of its topic. Only what every task needs goes in this
 
 Use the same words on the page, in code and in the database:
 
-| Word       | Meaning                                                                       |
-| ---------- | ----------------------------------------------------------------------------- |
-| `album`    | One event's photos. Never "project".                                          |
-| `section`  | A group of photos inside one album                                            |
-| `favorite` | A photo that one person has marked with a heart. Only that person sees which. |
-| `category` | The kind of event. An album has at most one.                                  |
-| `tag`      | A label on an album, which can have many                                      |
-| `hide`     | Only staff and above can see the album. For everyone else it does not exist.  |
-| `unlist`   | Anyone with the link can see the album, but it is not in lists or search      |
-| `publish`  | Everyone can see the album, and it is in lists and search                     |
+| Word       | Meaning                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `album`    | One event's photos. Never "project".                                                                    |
+| `section`  | A group of photos inside one album                                                                      |
+| `favorite` | A photo that one person has marked with a heart. Only that person sees which.                           |
+| `category` | The kind of event. An album has at most one.                                                            |
+| `tag`      | A label on an album, which can have many                                                                |
+| `owner`    | Who made an album                                                                                       |
+| `helper`   | Someone who was invited to one album. Not a role.                                                       |
+| `creator`  | The role that makes albums and manages only those. "ครีเอเตอร์" on the page.                              |
+| `hide`     | Only staff and above, its owner and its helpers can see the album. For everyone else it does not exist. |
+| `unlist`   | Anyone with the link can see the album, but it is not in lists or search                                |
+| `publish`  | Everyone can see the album, and it is in lists and search                                               |
 
 ## Names
 

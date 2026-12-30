@@ -12,6 +12,7 @@ import { layerRuntime, Runtime } from '@alchemy.run/cloudflare-runtime/core';
 import * as Assets from '@alchemy.run/cloudflare-runtime/core/bindings/assets/Assets';
 import * as D1 from '@alchemy.run/cloudflare-runtime/core/bindings/d1/D1';
 import * as Images from '@alchemy.run/cloudflare-runtime/core/bindings/images/Images';
+import * as SendEmail from '@alchemy.run/cloudflare-runtime/core/bindings/send-email/SendEmail';
 import * as R2 from '@alchemy.run/cloudflare-runtime/core/bindings/r2-bucket/R2Bucket';
 import * as Text from '@alchemy.run/cloudflare-runtime/core/bindings/Text';
 import * as WorkerProxy from '@alchemy.run/cloudflare-runtime/core/proxy/WorkerProxy';
@@ -24,6 +25,7 @@ import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as Layer from 'effect/Layer';
 import { addSamples } from '../samples/albums';
 import { createDb } from '../src/lib/server/db';
+import { emailSender } from '../src/lib/server/email/sender';
 import { openLocalD1 } from './local-d1';
 
 const port = 4173;
@@ -75,6 +77,8 @@ const preview = Effect.gen(function* () {
 			R2.local({ binding: 'FILES' }),
 			R2.local({ binding: 'FACES' }),
 			Images.local({ binding: 'IMAGES' }),
+			// Writes the emails to a file and logs where, instead of sending them.
+			SendEmail.local({ binding: 'EMAIL', allowedSenderAddresses: [emailSender] }),
 			Text.local('NODE_ENV', 'production'),
 			Text.local('BETTER_AUTH_URL', `http://localhost:${port}`),
 			Text.local('BETTER_AUTH_SECRET', randomBytes(32).toString('base64url')),

@@ -8,7 +8,7 @@ const from = { email: emailSender, name: siteName };
 
 /** Sends one email for each address, so that nobody sees the others. */
 export async function sendEmail<
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	// oxlint-disable-next-line typescript/no-explicit-any -- any component can be an email
 	C extends Component<any>
 >(to: string[], subject: string, email: C, props: ComponentProps<C>) {
 	const { EMAIL } = getEnv();

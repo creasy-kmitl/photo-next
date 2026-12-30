@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- the tests check what is in the answers */
+/* oxlint-disable typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return -- the tests check what is in the answers */
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
@@ -147,6 +147,18 @@ test('creators manage their own album, and nobody else’s', async () => {
 	const { albums } = (await ask('kla', 'GET', 'internal/albums')).body;
 	expect(albums.map(({ id }: { id: string }) => id)).toEqual([own]);
 	expect((await ask('kla', 'DELETE', `internal/albums/${own}`, { name: 'One' })).status).toBe(200);
+});
+
+test('only admins open the search by face, which owners can close', async () => {
+	const { id } = (await make('kla')).body;
+	const set = (as: string, faceSearch: boolean) =>
+		ask(as, 'PATCH', `v1/albums/${id}`, { faceSearch });
+	expect((await set('kla', true)).status).toBe(403);
+	const open = { name: 'Two', storage: 'local', faceSearch: true };
+	await db.update(user).set({ albumLimit: 5 }).where(eq(user.id, 'kla'));
+	expect((await ask('kla', 'POST', 'v1/albums', open)).status).toBe(403);
+	expect((await set('nid', true)).status).toBe(200);
+	expect((await set('kla', false)).status).toBe(200);
 });
 
 test('someone who is no creator any more keeps the album, but cannot change it', async () => {

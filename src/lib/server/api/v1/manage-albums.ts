@@ -55,7 +55,7 @@ const optionalFields = {
 	faceSearch: t.Optional(
 		t.Boolean({
 			description:
-				'Whether people who are logged in can look for photos by a face. Off for a new album. Turning it off deletes what was kept about the faces.'
+				'Whether people who are logged in can look for photos by a face. Off for a new album. Turning it off deletes what was kept about the faces. Turning it on is only for admins: scope `albums:open_faces`.'
 		})
 	)
 };
@@ -159,6 +159,7 @@ export const manageAlbums = new Elysia()
 		},
 		async ({ body, status }) => {
 			const user = requireScope('albums:create');
+			if (body.faceSearch) requireScope('albums:open_faces');
 			return status(201, await createAlbum(db(), body, user.id, hasAlbumLimit(user)));
 		}
 	)
@@ -200,6 +201,7 @@ export const manageAlbums = new Elysia()
 			// Who can see the photos, and find people in them, is not for helpers to decide.
 			const manages = body.visibility !== undefined || body.faceSearch !== undefined;
 			if (manages && !mayIn(user, part, 'albums:manage')) throw new NotAllowed();
+			if (body.faceSearch && !mayIn(user, part, 'albums:open_faces')) throw new NotAllowed();
 			const changed = found(await updateAlbum(db(), id, body));
 			// The cover before this one may have been uploaded only for this album. Its faces go as well.
 			if (body.cover || body.faceSearch === false) afterwards(() => cleanUp(db()));
