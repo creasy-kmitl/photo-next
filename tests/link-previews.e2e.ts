@@ -5,6 +5,7 @@ const site = 'http://localhost:4173';
 // In samples/albums.ts. The first is for people with the link, the second only for staff.
 const unlisted = 'old-town-photo-walk';
 const hidden = 'valentine-market-2027';
+const withFaceSearch = 'hack-night-2026';
 
 /** What an app reads when someone sends a link: it does not run JavaScript. */
 async function read(request: APIRequestContext, path: string) {
@@ -48,6 +49,12 @@ test('a link to an album shows its name on a card', async ({ request }) => {
 	expect(card.status()).toBe(200);
 	expect(card.headers()['content-type']).toBe('image/jpeg');
 	expect((await card.body()).byteLength).toBeGreaterThan(20_000);
+});
+
+test('an album with face search has a card too', async ({ request }) => {
+	const card = await request.get(`/album/${withFaceSearch}/card.jpg`);
+	expect(card.status()).toBe(200);
+	expect(card.headers()['content-type']).toBe('image/jpeg');
 });
 
 test('a link to a photo shows that photo', async ({ request }) => {

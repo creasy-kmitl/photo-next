@@ -13,7 +13,7 @@ const cache = (globalThis.caches as (CacheStorage & { default?: Cache }) | undef
 export const GET: RequestHandler = async ({ params, platform }) => {
 	const { env, ctx } = platform!;
 	// Never a hidden one, whoever asks, and the same answer as for an album that does not exist.
-	const album = await getAlbum(createDb(env.DB), params.album, false);
+	const album = await withEnv(env, () => getAlbum(createDb(env.DB), params.album, false));
 	if (!album) error(404);
 
 	const headers = {
