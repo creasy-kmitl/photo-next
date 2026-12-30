@@ -91,7 +91,10 @@
 </Button>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-md">
+	<Dialog.Content
+		showCloseButton={false}
+		class="max-h-dvh overflow-x-hidden overflow-y-auto sm:max-w-md"
+	>
 		<DialogPicture picture={{ moving: inviting, still: invitingStill }} low />
 		<Dialog.Header>
 			<Dialog.Title>{m.helpers_title()}</Dialog.Title>
@@ -155,5 +158,9 @@
 		{:else if people === undefined}
 			<RowSkeletons count={2} />
 		{/if}
+		<Button variant="outline" onclick={() => (open = false)}>
+			<XIcon data-icon="inline-start" />
+			{m.photo_close()}
+		</Button>
 	</Dialog.Content>
 </Dialog.Root>
