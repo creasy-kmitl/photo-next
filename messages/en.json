@@ -739,5 +739,11 @@
 	"terms_faces": "Search by face",
 	"terms_faces_use": "Use it to find event photos of yourself or your friends. Do not use it to look into, follow or harass anyone, and do not search with a picture of someone else’s face in place of your own selfie.",
 	"terms_faces_result": "Some photos may be missing or show the wrong person. Do not use the results as proof that someone was at an event.",
-	"privacy_faces_children": "Some albums have photos of children and school students. A parent or guardian can write to {email} to have a child’s data deleted."
+	"privacy_faces_children": "Some albums have photos of children and school students. A parent or guardian can write to {email} to have a child’s data deleted.",
+	"new_year_greeting": "Happy New Year {year}",
+	"new_year_countdown": "Countdown to {year}",
+	"new_year_left": "{seconds} seconds until {year}",
+	"new_year_skip": "Skip",
+	"new_year_pause": "Pause the moving bar and the fireworks",
+	"new_year_play": "Play the moving bar and the fireworks"
 }
