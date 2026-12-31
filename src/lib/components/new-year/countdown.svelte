@@ -40,6 +40,10 @@
 
 	function open(element: HTMLDialogElement) {
 		dialog = element;
+		// What is open on the page below, such as a photo in full screen, hears nothing of it. Otherwise
+		// Esc or a press here would close that too.
+		for (const type of ['keydown', 'pointerdown', 'focusin'])
+			element.addEventListener(type, (event) => event.stopPropagation());
 		element.showModal();
 		fetchAlbums().catch(() => {});
 	}
@@ -54,8 +58,8 @@
 
 	function run(canvas: HTMLCanvasElement) {
 		const draw = albumWall(canvas.getContext('2d')!, prefersReducedMotion.current);
-		let frame = 0;
-		(function next() {
+		// Not at once: the dialog around it opens after this.
+		let frame = requestAnimationFrame(function next() {
 			frame = requestAnimationFrame(next);
 			const now = seconds();
 			second = Math.max(0, Math.min(countdown, Math.ceil(-now)));
@@ -64,16 +68,15 @@
 				albums.map(({ photo }) => photo)
 			);
 			if (now >= party - 0.5) leave();
-		})();
+		});
 		return () => cancelAnimationFrame(frame);
 	}
 </script>
 
-<!-- Nothing on the page below hears the keys, such as a photo in full screen that Esc would close. -->
+<!-- An open photo or menu turns presses off for the whole page, which would reach in here. -->
 <dialog
-	class="m-0 size-full max-h-none max-w-none touch-none overflow-hidden overscroll-contain bg-background text-foreground"
+	class="pointer-events-auto m-0 size-full max-h-none max-w-none touch-none overflow-hidden overscroll-contain bg-background text-foreground"
 	aria-label={m.new_year_countdown({ year: newYear })}
-	onkeydown={(event) => event.stopPropagation()}
 	oncancel={(event) => {
 		event.preventDefault();
 		leave();

@@ -19,12 +19,12 @@ test('counts down over the page, and leaves the bar and the fireworks behind', a
 	await expect(wall(page)).toBeHidden();
 	await expect(bar(page)).toBeHidden();
 
-	await page.clock.runFor(35_000);
+	await page.clock.fastForward(35_000);
 	await expect(wall(page)).toBeVisible();
 	await expect(wall(page).getByText('อีก 60 วินาทีถึงปี 2027')).toBeAttached();
-	await page.clock.runFor(60_000);
+	await page.clock.fastForward(60_000);
 	await expect(wall(page).getByText('Happy New Year 2027')).toBeAttached();
-	await page.clock.runFor(15_000);
+	await page.clock.fastForward(15_000);
 	await expect(wall(page)).toBeHidden();
 	await expect(bar(page)).toBeInViewport();
 	await expect(sky(page)).toBeAttached();
@@ -46,6 +46,22 @@ test('can be skipped with Esc or the button, also after a reload', async ({ page
 	await page.clock.runFor(1000);
 	await expect(wall(page)).toBeHidden();
 });
+
+for (const way of ['Esc', 'the button'])
+	test(`leaves an open photo as it was when skipped with ${way}`, async ({ page }) => {
+		await openAt(page, '2026-12-31T23:58:30');
+		await page.getByRole('main').locator('a[href*="/album/"]').first().click();
+		await page.getByRole('main').locator('a[href*="photo"]').first().click();
+		const photo = page.getByRole('dialog').first();
+		await expect(photo).toBeVisible();
+		await page.clock.fastForward(35_000);
+		await expect(wall(page)).toBeVisible();
+		if (way === 'Esc') await page.keyboard.press('Escape');
+		else await wall(page).getByRole('button', { name: 'ข้าม' }).click();
+		await page.clock.runFor(1000);
+		await expect(wall(page)).toBeHidden();
+		await expect(photo).toBeVisible();
+	});
 
 for (const [time, hasBar, hasSky] of [
 	['2027-01-03T23:59:00', true, true],
