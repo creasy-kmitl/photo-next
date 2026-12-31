@@ -163,3 +163,12 @@
 body:has([data-bottom-bar]) {
 	--bottom-bar: 3.75rem;
 }
+
+/* The bar for the new year is in every page, and only shows while its time has come. */
+html:not([data-new-year]) [data-new-year-bar] {
+	display: none;
+}
+/* Short pages still fit on the screen with the bar above them. */
+html[data-new-year] body:has([data-new-year-bar]) .min-h-dvh {
+	min-height: calc(100dvh - 2.75rem);
+}

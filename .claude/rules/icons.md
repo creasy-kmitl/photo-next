@@ -43,6 +43,8 @@ Use `@lucide/svelte` icons in the shadcn `Button`:
 | Details         | `info`                            |
 | Share           | `share-2`                         |
 | Slideshow       | `play`, `pause`                   |
+| Stop the motion | `play`, `pause`                   |
+| Skip            | `skip-forward`                    |
 | Settings        | `settings-2`                      |
 | Time per photo  | `timer`                           |
 | Show the badge  | `panel-bottom`                    |

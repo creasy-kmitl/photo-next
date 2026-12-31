@@ -7,6 +7,8 @@
 	import { forgetArrivals, startArriving } from '#lib/arriving.svelte.js';
 	import LoadingBar from '#lib/components/loading-bar.svelte';
 	import LoadingScene from '#lib/components/loading-scene.svelte';
+	import NewYear from '#lib/components/new-year/new-year.svelte';
+	import { belowBar } from '#lib/new-year/below-bar.js';
 	import PageComing from '#lib/components/page-coming.svelte';
 	import { foundFaces } from '#lib/found-faces.svelte.js';
 	import { preloadLoadingPicture } from '#lib/loading-picture.js';
@@ -50,10 +52,15 @@
 	<link rel="apple-touch-icon" href={touchIcon} />
 </svelte:head>
 
+<NewYear />
 <div class="contents" inert={waiting.current}>{@render children()}</div>
 {#if waiting.current && !slow.current}
 	<!-- Lies over the old page, which keeps its height, so that people find their place on the way back. -->
-	<div class="fixed inset-0 z-40 overflow-hidden bg-background" data-page-coming>
+	<div
+		class="fixed inset-0 z-40 overflow-hidden bg-background"
+		style:top="{belowBar()}px"
+		data-page-coming
+	>
 		<PageComing route={navigating.to?.route.id ?? ''} user={data.user} />
 	</div>
 {/if}
